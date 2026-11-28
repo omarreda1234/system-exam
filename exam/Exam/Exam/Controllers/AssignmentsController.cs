@@ -35,6 +35,8 @@ namespace Exam.Controllers
                         ALTER TABLE dbo.StudentAssignmentAttempts ADD TrainerCommentUpdatedAt DATETIME NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.StudentAssignmentAttempts') AND name = 'TrainerCommentBy')
                         ALTER TABLE dbo.StudentAssignmentAttempts ADD TrainerCommentBy NVARCHAR(256) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'Description')
+                        ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
                 ");
                 _assignmentFeedbackColumnsEnsured = true;
             }
@@ -59,6 +61,7 @@ namespace Exam.Controllers
             var studentRole = GetStudentRole();
 
             using var conn = new SqlConnection(_connectionString);
+            await EnsureAssignmentFeedbackColumnsAsync(conn);
             
             // Get all enrolled waves for student
             var waves = (await conn.QueryAsync<dynamic>(@"
@@ -88,7 +91,7 @@ namespace Exam.Controllers
 
             // List assignments for student across all enrolled waves, plus any with existing attempts
             var list = await conn.QueryAsync<dynamic>(@"
-                SELECT a.Id, a.Title, a.Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
+                SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                        a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                        ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                        att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId, att.TrainerComment
@@ -109,6 +112,7 @@ namespace Exam.Controllers
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
             using var conn = new SqlConnection(_connectionString);
+            await EnsureAssignmentFeedbackColumnsAsync(conn);
 
             var assignment = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
                 SELECT * FROM dbo.Assignments WHERE Id = @Id",
@@ -186,6 +190,7 @@ namespace Exam.Controllers
             }
 
             using var conn = new SqlConnection(_connectionString);
+            await EnsureAssignmentFeedbackColumnsAsync(conn);
             await conn.OpenAsync();
 
             // Check if attempt exists and belongs to user
@@ -357,6 +362,7 @@ namespace Exam.Controllers
         {
             if (string.IsNullOrWhiteSpace(q)) return Json(new List<object>());
             using var conn = new SqlConnection(_connectionString);
+            await EnsureAssignmentFeedbackColumnsAsync(conn);
             var items = await conn.QueryAsync<dynamic>("dbo.sp_GetItemsForSearch", new { SearchQuery = q }, commandType: CommandType.StoredProcedure);
             
             var result = items.Select(x => new {

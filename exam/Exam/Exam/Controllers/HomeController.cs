@@ -492,10 +492,15 @@ namespace Exam.Controllers
 
                 profile.ActiveWaveName = activeWaveNames.Count == 1 ? activeWaveNames.First() : string.Join(" | ", activeWaveNames);
 
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'Description')
+                        ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
+                ");
+
                 if (waveIds.Any())
                 {
                     var assignments = (await conn.QueryAsync<dynamic>(@"
-                        SELECT a.Id, a.Title, a.Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
+                        SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                                a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                                ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                                att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
@@ -513,7 +518,7 @@ namespace Exam.Controllers
                 else
                 {
                     var assignments = (await conn.QueryAsync<dynamic>(@"
-                        SELECT a.Id, a.Title, a.Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
+                        SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                                a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                                ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                                att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,

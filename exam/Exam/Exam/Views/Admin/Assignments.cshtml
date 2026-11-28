@@ -1077,8 +1077,11 @@
                                    </button>`)
                             : `<span class="text-xs text-slate-300">-</span>`;
 
-                        const actionBtn = att.status === 'Completed'
-                            ? `<a href="/Assignments/Result/${att.attemptId}" target="_blank" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</a>`
+                        const actionBtn = att.attemptId
+                            ? `<div class="flex items-center justify-end gap-1.5">
+                                   ${att.status === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" target="_blank" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</a>` : ''}
+                                   <button onclick="deleteStudentAttempt(${att.attemptId}, '${escapeQuote(att.fullName || att.userName)}')" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all hover:shadow-xs" title="حذف محاولة التكليف وإعادة التكليف للمتدرب"><i class="fas fa-trash-alt"></i> حذف</button>
+                               </div>`
                             : `<span class="text-xs text-slate-300">-</span>`;
 
                         const row = `
@@ -1204,6 +1207,52 @@
             if (activeAssignmentId > 0) {
                 window.location = '/Admin/ExportAssignmentAttemptsToExcel/' + activeAssignmentId;
             }
+        }
+
+        function deleteStudentAttempt(attemptId, studentName) {
+            Swal.fire({
+                title: 'حذف محاولة التكليف؟',
+                text: `هل أنت متأكد من حذف محاولة المتدرب (${studentName})؟ سيتم مسح الإجابات والدرجة المسجلة بالكامل، مما يتيح له إعادة أداء التكليف من جديد.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: '<i class="fas fa-trash-alt ml-1"></i> نعم، احذف المحاولة',
+                cancelButtonText: 'إلغاء',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'جارٍ الحذف...',
+                        allowOutsideClick: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+
+                    $.post('/Admin/DeleteAssignmentAttempt/' + attemptId, function(res) {
+                        Swal.close();
+                        if (res && res.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'تم الحذف بنجاح',
+                                text: res.message,
+                                timer: 2000,
+                                showConfirmButton: false
+                            });
+                            if (activeAssignmentId) {
+                                viewAttempts(activeAssignmentId);
+                            }
+                            if (typeof table !== 'undefined' && table.ajax) {
+                                table.ajax.reload(null, false);
+                            }
+                        } else {
+                            Swal.fire('خطأ', (res && res.message) ? res.message : 'فشل حذف المحاولة.', 'error');
+                        }
+                    }).fail(function() {
+                        Swal.close();
+                        Swal.fire('خطأ', 'تعذر الاتصال بالسيرفر لحذف المحاولة.', 'error');
+                    });
+                }
+            });
         }
 
         function closeAttemptsModal() {
