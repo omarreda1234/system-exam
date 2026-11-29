@@ -12,6 +12,8 @@ jobs:
     steps:
     - name: Checkout Code
       uses: actions/checkout@v4
+      with:
+        clean: false
 
     - name: Restore Dependencies
       run: dotnet restore exam/Exam/Exam/Exam.csproj
