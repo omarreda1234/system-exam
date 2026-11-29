@@ -1479,6 +1479,9 @@
                                             <option value="true" selected>Active / نشط (شغال)</option>
                                             <option value="false">Done / منتهي (انتهت)</option>
                                         </select>
+                                        <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1.5 flex items-center gap-1">
+                                            <i class="fas fa-check-circle"></i> تفعيل تلقائي: الويف تكون نشطة وتعمل تلقائياً طوال فترة التدريب دون الحاجة لتفعيل يدوي.
+                                        </p>
                                     </div>
                                 </div>
 
@@ -1885,6 +1888,17 @@ Eltarshoubi Training Academy Team`
                             updateWzSessionsPreview();
                         };
 
+                        function autoUpdateWzActiveStatus() {
+                            const startVal = $('#wz-date').val();
+                            const endVal = $('#wz-enddate').val();
+                            if (startVal) {
+                                const todayStr = new Date().toISOString().split('T')[0];
+                                if (!endVal || (todayStr >= startVal && todayStr <= endVal) || todayStr < startVal) {
+                                    $('#wz-active').val('true');
+                                }
+                            }
+                        }
+
                         // When Start Date changes:
                         $('#wz-date').on('change', function() {
                             const startVal = $(this).val();
@@ -1893,6 +1907,7 @@ Eltarshoubi Training Academy Team`
                                 const newEnd = calcEndDateFromTrainingDays(startVal, days);
                                 $('#wz-enddate').val(newEnd);
                             }
+                            autoUpdateWzActiveStatus();
                             updateWzSessionsPreview();
                         });
 
@@ -1904,6 +1919,7 @@ Eltarshoubi Training Academy Team`
                                 const newEnd = calcEndDateFromTrainingDays(startVal, days);
                                 $('#wz-enddate').val(newEnd);
                             }
+                            autoUpdateWzActiveStatus();
                             $('.wz-dur-btn').each(function() {
                                 const d = parseInt($(this).text(), 10);
                                 if (d === days) {
@@ -1925,6 +1941,7 @@ Eltarshoubi Training Academy Team`
                                 const days = countTrainingDays(startVal, endVal);
                                 $('#wz-days-count').val(days);
                             }
+                            autoUpdateWzActiveStatus();
                             updateWzSessionsPreview();
                         });
 
@@ -1935,6 +1952,7 @@ Eltarshoubi Training Academy Team`
                             const initialEnd = calcEndDateFromTrainingDays(todayIso, 12);
                             $('#wz-enddate').val(initialEnd);
                         }
+                        autoUpdateWzActiveStatus();
 
                         // Initial preview setup
                         updateWzSessionsPreview();

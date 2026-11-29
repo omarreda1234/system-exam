@@ -38,11 +38,14 @@
                     <div class="space-y-6">
                         <div>
                              <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 px-1">Start Time</label>
-                             <input name="StartTime" type="datetime-local" class="block w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:border-brand-500 outline-none" />
+                             <input name="StartTime" id="StartTime" type="datetime-local" value="@(Model?.StartTime?.ToString("yyyy-MM-ddTHH:mm") ?? DateTime.Now.ToString("yyyy-MM-ddTHH:mm"))" class="block w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:border-brand-500 outline-none" />
                         </div>
                         <div>
                              <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 px-1">End Time</label>
-                             <input name="EndTime" type="datetime-local" class="block w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:border-brand-500 outline-none" />
+                             <input name="EndTime" id="EndTime" type="datetime-local" value="@(Model?.EndTime?.ToString("yyyy-MM-ddTHH:mm") ?? DateTime.Now.AddDays(7).ToString("yyyy-MM-ddTHH:mm"))" class="block w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:border-brand-500 outline-none" />
+                             <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1.5 flex items-center gap-1">
+                                 <i class="fas fa-check-circle"></i> تفعيل تلقائي: نشط ومتاح للطلاب تلقائياً طوال هذه الفترة (Auto-Active During Period)
+                             </p>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-4 h-fit">

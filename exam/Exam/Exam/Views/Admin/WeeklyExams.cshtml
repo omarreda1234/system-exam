@@ -96,18 +96,30 @@
                             </div>
                         </td>
                         <td class="text-center">
-                            @if (exam.IsActive)
+                            @{
+                                bool isWithinPeriod = DateTime.Now >= exam.StartTime && DateTime.Now <= exam.EndTime;
+                                bool isUpcoming = DateTime.Now < exam.StartTime;
+                                bool isEffectiveActive = exam.IsActive || isWithinPeriod;
+                            }
+                            @if (isEffectiveActive)
                             {
-                                <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="@exam.Id" data-active="true" title="Click to Deactivate">
+                                <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="@exam.Id" data-active="true" title="نشط حالياً (Auto-Active)">
                                     <i class="fas fa-circle text-[6px] animate-pulse"></i>
                                     ACTIVE
                                 </span>
                             }
+                            else if (isUpcoming)
+                            {
+                                <span class="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="@exam.Id" data-active="true" title="مجدول وسيفعل تلقائياً عند حلول موعد البدء (Scheduled)">
+                                    <i class="fas fa-clock text-[8px]"></i>
+                                    SCHEDULED
+                                </span>
+                            }
                             else
                             {
-                                <span class="inline-flex items-center gap-1.5 text-slate-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-slate-100 dark:bg-slate-800/50 rounded-full cursor-pointer toggle-status-btn hover:text-emerald-600 hover:bg-emerald-50 transition-all shadow-sm" data-examid="@exam.Id" data-active="false" title="Click to Activate & Auto-Assign">
-                                    <i class="fas fa-circle text-[6px]"></i>
-                                    INACTIVE
+                                <span class="inline-flex items-center gap-1.5 text-slate-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-slate-100 dark:bg-slate-800/50 rounded-full cursor-pointer toggle-status-btn hover:text-emerald-600 hover:bg-emerald-50 transition-all shadow-sm" data-examid="@exam.Id" data-active="false" title="انتهت مدة الامتحان (Ended)">
+                                    <i class="fas fa-check-circle text-[8px]"></i>
+                                    ENDED
                                 </span>
                             }
                         </td>
@@ -208,7 +220,20 @@
                                 </div>
                             </td>
                             <td class="text-center">
-                                ${isActive ? '<span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="' + id + '" data-active="true" title="Click to Deactivate"><i class="fas fa-circle text-[6px] animate-pulse"></i>ACTIVE</span>' : '<span class="inline-flex items-center gap-1.5 text-slate-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-slate-100 dark:bg-slate-800/50 rounded-full cursor-pointer toggle-status-btn hover:text-emerald-600 hover:bg-emerald-50 transition-all shadow-sm" data-examid="' + id + '" data-active="false" title="Click to Activate & Auto-Assign"><i class="fas fa-circle text-[6px]"></i>INACTIVE</span>'}
+                                ${(() => {
+                                    const now = new Date();
+                                    const sTime = (exam.startTime ?? exam.StartTime) ? new Date(exam.startTime ?? exam.StartTime) : null;
+                                    const eTime = (exam.endTime ?? exam.EndTime) ? new Date(exam.endTime ?? exam.EndTime) : null;
+                                    const isWithin = sTime && eTime && now >= sTime && now <= eTime;
+                                    const isUpcoming = sTime && now < sTime;
+                                    if (isActive || isWithin) {
+                                        return `<span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="${id}" data-active="true" title="نشط حالياً (Auto-Active)"><i class="fas fa-circle text-[6px] animate-pulse"></i>ACTIVE</span>`;
+                                    } else if (isUpcoming) {
+                                        return `<span class="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 rounded-full cursor-pointer toggle-status-btn hover:opacity-80 transition-all shadow-sm" data-examid="${id}" data-active="true" title="مجدول وسيفعل تلقائياً (Scheduled)"><i class="fas fa-clock text-[8px]"></i>SCHEDULED</span>`;
+                                    } else {
+                                        return `<span class="inline-flex items-center gap-1.5 text-slate-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 bg-slate-100 dark:bg-slate-800/50 rounded-full cursor-pointer toggle-status-btn hover:text-emerald-600 hover:bg-emerald-50 transition-all shadow-sm" data-examid="${id}" data-active="false" title="انتهت مدة الامتحان (Ended)"><i class="fas fa-check-circle text-[8px]"></i>ENDED</span>`;
+                                    }
+                                })()}
                             </td>
                             <td class="text-right px-8">
                                 <div class="flex items-center justify-end gap-2">

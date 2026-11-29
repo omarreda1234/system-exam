@@ -56,6 +56,8 @@ namespace Exam.Controllers
 
         public async Task<IActionResult> Waves()
         {
+            await _examService.AutoSyncActivePeriodsAsync();
+
             using (var connection = new SqlConnection(_connectionString))
             {
                 await connection.OpenAsync();
@@ -175,11 +177,32 @@ namespace Exam.Controllers
                 await EnsureWaveModeColumnAsync(connection);
 
                 var modeValue = string.IsNullOrWhiteSpace(wave.Mode) ? (wave.IsOnline ? "Online" : "Off") : wave.Mode.Trim();
+                
+                // Auto-determine active status: active by default if within StartDate-EndDate or scheduled for future
+                bool effectiveIsActive = wave.IsActive;
+                if (wave.StartDate.HasValue)
+                {
+                    var startDate = wave.StartDate.Value.Date;
+                    var endDate = (wave.EndDate.HasValue && wave.EndDate.Value.Date >= startDate)
+                        ? wave.EndDate.Value.Date
+                        : startDate.AddDays(13);
+
+                    var today = DateTime.Today;
+                    if (today >= startDate && today <= endDate)
+                    {
+                        effectiveIsActive = true;
+                    }
+                    else if (startDate > today)
+                    {
+                        effectiveIsActive = true; // Scheduled upcoming wave is active by default
+                    }
+                }
+
                 var newWaveId = await connection.ExecuteScalarAsync<int>(@"
                     INSERT INTO dbo.TrainingWaves (WaveName, StartDate, EndDate, IsOnline, Mode, IsActive)
                     VALUES (@WaveName, @StartDate, @EndDate, @IsOnline, @Mode, @IsActive);
                     SELECT SCOPE_IDENTITY();",
-                    new { wave.WaveName, wave.StartDate, wave.EndDate, wave.IsOnline, Mode = modeValue, IsActive = wave.IsActive }
+                    new { wave.WaveName, wave.StartDate, wave.EndDate, wave.IsOnline, Mode = modeValue, IsActive = effectiveIsActive }
                 );
 
                 // Auto-generate daily attendance sessions if StartDate is provided (default 2 weeks, 9:00 AM - 12:00 PM, excluding Fridays)
@@ -340,9 +363,20 @@ namespace Exam.Controllers
                     await EnsureWaveModeColumnAsync(connection);
 
                     var modeValue = string.IsNullOrWhiteSpace(wave.Mode) ? (wave.IsOnline ? "Online (ON)" : "Offline (Off)") : wave.Mode.Trim();
+                    
+                    bool effectiveIsActive = wave.IsActive;
+                    if (wave.StartDate.HasValue && wave.EndDate.HasValue)
+                    {
+                        var today = DateTime.Today;
+                        if (today >= wave.StartDate.Value.Date && today <= wave.EndDate.Value.Date)
+                        {
+                            effectiveIsActive = true;
+                        }
+                    }
+
                     int rows = await connection.ExecuteAsync(
                         "UPDATE dbo.TrainingWaves SET WaveName = @WaveName, StartDate = @StartDate, EndDate = @EndDate, IsOnline = @IsOnline, Mode = @Mode, IsActive = @IsActive WHERE Id = @Id",
-                        new { WaveName = wave.WaveName.Trim(), StartDate = wave.StartDate, EndDate = wave.EndDate, IsOnline = wave.IsOnline, Mode = modeValue, IsActive = wave.IsActive, Id = wave.Id }
+                        new { WaveName = wave.WaveName.Trim(), StartDate = wave.StartDate, EndDate = wave.EndDate, IsOnline = wave.IsOnline, Mode = modeValue, IsActive = effectiveIsActive, Id = wave.Id }
                     );
 
                     if (rows > 0)

@@ -1161,6 +1161,7 @@ namespace Exam.Services
 
         public async Task<IEnumerable<adminExamDto>> GetAllExamsWithDetailsAsync()
         {
+            await AutoSyncActivePeriodsAsync();
             using var conn = new SqlConnection(_connectionString);
             var rows = (await conn.QueryAsync<adminExamDto>(
                 "sp_GetAllExamsWithDetails",
@@ -1682,9 +1683,70 @@ WHERE U.Id = @UserId;";
 
         public async Task<IEnumerable<adminExamDto>> GetAllExamsAsync()
         {
+            await AutoSyncActivePeriodsAsync();
             using var conn = new SqlConnection(_connectionString);
             var exams = await conn.QueryAsync<adminExamDto>("sp_GetAllExams", commandType: CommandType.StoredProcedure);
             return exams;
+        }
+
+        public async Task AutoSyncActivePeriodsAsync()
+        {
+            try
+            {
+                using var conn = new SqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                // 1. Auto-activate waves currently within their period [StartDate, EndDate]
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.TrainingWaves
+                    SET IsActive = 1
+                    WHERE StartDate IS NOT NULL AND EndDate IS NOT NULL
+                      AND CAST(GETDATE() AS DATE) >= CAST(StartDate AS DATE)
+                      AND CAST(GETDATE() AS DATE) <= CAST(EndDate AS DATE)
+                      AND IsActive = 0;
+
+                    UPDATE dbo.TrainingWaves
+                    SET IsActive = 0
+                    WHERE EndDate IS NOT NULL
+                      AND CAST(GETDATE() AS DATE) > CAST(EndDate AS DATE)
+                      AND IsActive = 1;
+                ");
+
+                // 2. Auto-activate weekly exams currently within their time window [StartTime, EndTime]
+                var activatedExamIds = (await conn.QueryAsync<int>(@"
+                    UPDATE Exams
+                    SET IsActive = 1
+                    OUTPUT INSERTED.Id
+                    WHERE (ExamTypeId = 1 OR Title LIKE '%Weekly%' OR (WaveId IS NULL AND IsQuiz = 0 AND ExamTypeId != 9))
+                      AND StartTime IS NOT NULL AND EndTime IS NOT NULL
+                      AND GETDATE() >= StartTime AND GETDATE() <= EndTime
+                      AND IsActive = 0;
+                ")).ToList();
+
+                // 3. Auto-deactivate weekly exams whose EndTime has passed
+                await conn.ExecuteAsync(@"
+                    UPDATE Exams
+                    SET IsActive = 0
+                    WHERE (ExamTypeId = 1 OR Title LIKE '%Weekly%')
+                      AND EndTime IS NOT NULL
+                      AND GETDATE() > EndTime
+                      AND IsActive = 1;
+                ");
+
+                // 4. Auto-assign candidates to any exams that were newly activated
+                foreach (var eid in activatedExamIds)
+                {
+                    try
+                    {
+                        await AutoAssignExamStudentsAsync(eid);
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AutoSyncActivePeriodsAsync] Non-critical error: {ex.Message}");
+            }
         }
 
         private async Task CleanupStaleAttemptsAsync()
@@ -1711,8 +1773,9 @@ WHERE U.Id = @UserId;";
 
         public async Task<IEnumerable<ExamDto>> GetStudentExamsByStudentIdAsync(string studentId)
         {
-            // Auto-cleanup stale attempts before showing the list
+            // Auto-cleanup stale attempts and auto-sync active wave/weekly periods
             await CleanupStaleAttemptsAsync();
+            await AutoSyncActivePeriodsAsync();
 
             using var conn = new SqlConnection(_connectionString);
             
@@ -1723,8 +1786,9 @@ WHERE U.Id = @UserId;";
                     INSERT INTO ExamAssignments (ExamId, StudentId, ScheduledStartTime, ScheduledEndTime, IsEmailSent)
                     SELECT E.Id, @StudentId, ISNULL(E.StartTime, GETDATE()), ISNULL(E.EndTime, DATEADD(day, 30, GETDATE())), 0
                     FROM Exams E WITH (NOLOCK)
-                    INNER JOIN dbo.UserWaves UW WITH (NOLOCK) ON E.WaveId = UW.WaveId AND UW.IsActive = 1
-                    WHERE UW.UserId = @StudentId AND E.IsActive = 1
+                    INNER JOIN dbo.UserWaves UW WITH (NOLOCK) ON E.WaveId = UW.WaveId AND (UW.IsActive = 1 OR UW.IsActive IS NULL)
+                    WHERE UW.UserId = @StudentId 
+                      AND (E.IsActive = 1 OR (E.StartTime IS NOT NULL AND E.EndTime IS NOT NULL AND GETDATE() >= E.StartTime AND GETDATE() <= E.EndTime))
                       AND NOT EXISTS (
                           SELECT 1 FROM ExamAssignments EA WITH (NOLOCK)
                           WHERE EA.ExamId = E.Id AND EA.StudentId = @StudentId
@@ -1741,11 +1805,11 @@ WHERE U.Id = @UserId;";
                     ISNULL((SELECT COUNT(*) FROM ExamAssignments WHERE StudentId = @StudentId AND ExamId = E.Id), 1) as AssignmentCount
                 FROM Exams E WITH (NOLOCK)
                 LEFT JOIN ExamAssignments A WITH (NOLOCK) ON A.ExamId = E.Id AND A.StudentId = @StudentId
-                WHERE E.IsActive = 1
+                WHERE (E.IsActive = 1 OR (E.StartTime IS NOT NULL AND E.EndTime IS NOT NULL AND GETDATE() >= E.StartTime AND GETDATE() <= E.EndTime))
                   AND (
                       A.StudentId = @StudentId
                       OR
-                      (E.WaveId IS NOT NULL AND E.WaveId IN (SELECT WaveId FROM dbo.UserWaves WITH (NOLOCK) WHERE UserId = @StudentId AND IsActive = 1))
+                      (E.WaveId IS NOT NULL AND E.WaveId IN (SELECT WaveId FROM dbo.UserWaves WITH (NOLOCK) WHERE UserId = @StudentId AND (IsActive = 1 OR IsActive IS NULL)))
                   )
                   AND (A.Id IS NULL OR A.Id = (SELECT TOP 1 Id FROM ExamAssignments WHERE StudentId = @StudentId AND ExamId = E.Id ORDER BY Id DESC))", 
                 new { StudentId = studentId });

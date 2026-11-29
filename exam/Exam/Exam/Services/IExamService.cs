@@ -102,6 +102,7 @@ namespace Exam.Services
         Task<UserWithRoleDto?> GetUserWithRoleByIdAsync(string userId);
         Task SendExamAssignmentEmailAsync(string userId, int examId, string siteUrl = "");
         Task<int> AutoAssignExamStudentsAsync(int examId, string siteUrl = "");
+        Task AutoSyncActivePeriodsAsync();
         Task WipeStudentExamDataAsync(int examId, string studentId);
         Task<UserAttemptSummaryDto?> GetAttemptByIdAsync(int attemptId);
         Task<int> GetAssignmentCountAsync(int examId, string studentId);

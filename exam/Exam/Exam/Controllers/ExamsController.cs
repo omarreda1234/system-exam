@@ -28,7 +28,7 @@ namespace Exam.Controllers
             var model = new ExamCreateDTO
             {
                 StartTime = System.DateTime.Now,
-                EndTime = System.DateTime.Now.AddHours(1),
+                EndTime = System.DateTime.Now.AddDays(7),
                 Duration = 60,
                 PassPercentage = 50,
                 IsActive = true,
@@ -93,6 +93,13 @@ namespace Exam.Controllers
                 m.WaveId = null;
             }
 
+            // Auto-activate weekly exams or any exam whose scheduled window covers now
+            bool isWeekly = m.ExamTypeId == 1 || (selectedType?.TypeName ?? "").IndexOf("weekly", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isWeekly || (m.StartTime.HasValue && m.EndTime.HasValue && DateTime.Now >= m.StartTime.Value && DateTime.Now <= m.EndTime.Value))
+            {
+                m.IsActive = true;
+            }
+
             if (!ModelState.IsValid)
             {
                 // collect model state errors and surface them via TempData so layout can show a SweetAlert
@@ -145,6 +152,13 @@ namespace Exam.Controllers
             if (dType != null && !dType.TypeName.ToLower().Contains("wave"))
             {
                 model.WaveId = null;
+            }
+
+            // Auto-activate weekly exams or any exam whose scheduled window covers now
+            bool isWeeklyDraft = model.ExamTypeId == 1 || (dType?.TypeName ?? "").IndexOf("weekly", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isWeeklyDraft || (model.StartTime.HasValue && model.EndTime.HasValue && DateTime.Now >= model.StartTime.Value && DateTime.Now <= model.EndTime.Value))
+            {
+                model.IsActive = true;
             }
 
             try
