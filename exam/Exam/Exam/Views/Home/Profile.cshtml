@@ -779,7 +779,7 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> قيد الحل
                                         </span>
                                     }
-                                    @if (!string.IsNullOrEmpty((string)a.TrainerComment))
+                                    @if (!string.IsNullOrWhiteSpace((string)a.TrainerComment))
                                     {
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/70 flex items-center gap-1 shadow-2xs" title="توجد ملاحظات وتوجيهات من المدرب">
                                             <i class="fas fa-comment-dots text-amber-500"></i> ملاحظات المدرب
@@ -796,6 +796,27 @@
                                     <strong class="@(isExpired ? "text-slate-600" : "text-slate-800")">@(((DateTime)a.ScheduledEndTime).ToString("dd/MM/yyyy hh:mm tt"))</strong>
                                 </div>
                             </div>
+
+                            @if (!string.IsNullOrWhiteSpace((string)a.TrainerComment))
+                            {
+                                <div class="bg-gradient-to-r from-amber-50/90 to-orange-50/70 dark:bg-amber-950/20 border-2 border-amber-300 dark:border-amber-700/60 rounded-xl p-3 text-xs space-y-1.5 text-right shadow-2xs" dir="rtl">
+                                    <div class="flex items-center justify-between gap-2 border-b border-amber-200/70 dark:border-amber-800/60 pb-1">
+                                        <span class="font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5 text-[11px]">
+                                            <i class="fas fa-comment-dots text-amber-600 text-sm"></i>
+                                            <span>ملاحظات وتوجيهات المدرب:</span>
+                                        </span>
+                                        @if (a.TrainerCommentUpdatedAt != null)
+                                        {
+                                            <span class="text-[10px] text-amber-700/80 dark:text-amber-300/80 font-mono">
+                                                <i class="far fa-clock text-[9px]"></i> @(((DateTime)a.TrainerCommentUpdatedAt).ToString("dd/MM/yyyy hh:mm tt"))
+                                            </span>
+                                        }
+                                    </div>
+                                    <p class="text-slate-800 dark:text-slate-200 text-xs font-semibold leading-relaxed whitespace-pre-line pr-0.5">
+                                        @a.TrainerComment
+                                    </p>
+                                </div>
+                            }
 
                             <div>
                                 @if (isSubmitted)

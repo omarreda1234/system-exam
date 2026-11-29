@@ -91,13 +91,23 @@ namespace Exam.Controllers
 
             // List assignments for student across all enrolled waves, plus any with existing attempts
             var list = await conn.QueryAsync<dynamic>(@"
+                WITH RankedAttempts AS (
+                    SELECT Id, AssignmentId, UserId, Status, Score, 
+                           TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
+                           ROW_NUMBER() OVER (PARTITION BY AssignmentId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) as rn
+                    FROM dbo.StudentAssignmentAttempts WITH (NOLOCK)
+                    WHERE UserId = @UserId
+                )
                 SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                        a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                        ISNULL(w.WaveName, N'غير محدد') AS WaveName,
-                       att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId, att.TrainerComment
+                       att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
+                       ISNULL(att.TrainerComment, N'') AS TrainerComment,
+                       att.TrainerCommentUpdatedAt,
+                       ISNULL(att.TrainerCommentBy, N'') AS TrainerCommentBy
                 FROM dbo.Assignments a
                 LEFT JOIN dbo.TrainingWaves w ON a.WaveId = w.Id
-                LEFT JOIN dbo.StudentAssignmentAttempts att ON a.Id = att.AssignmentId AND att.UserId = @UserId
+                LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                 WHERE (a.WaveId IN @WaveIds OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WHERE UserId = @UserId))
                 ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
                 new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId });

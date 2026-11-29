@@ -500,15 +500,24 @@ namespace Exam.Controllers
                 if (waveIds.Any())
                 {
                     var assignments = (await conn.QueryAsync<dynamic>(@"
+                        WITH RankedAttempts AS (
+                            SELECT Id, AssignmentId, UserId, Status, Score, 
+                                   TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
+                                   ROW_NUMBER() OVER (PARTITION BY AssignmentId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) as rn
+                            FROM dbo.StudentAssignmentAttempts WITH (NOLOCK)
+                            WHERE UserId = @UserId
+                        )
                         SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                                a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                                ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                                att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
-                               att.TrainerComment,
+                               ISNULL(att.TrainerComment, N'') AS TrainerComment,
+                               att.TrainerCommentUpdatedAt,
+                               ISNULL(att.TrainerCommentBy, N'') AS TrainerCommentBy,
                                (CASE WHEN att.Status = 'Completed' THEN 1 ELSE 0 END) AS SubmissionsCount
                         FROM dbo.Assignments a WITH (NOLOCK)
                         LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
-                        LEFT JOIN dbo.StudentAssignmentAttempts att WITH (NOLOCK) ON a.Id = att.AssignmentId AND att.UserId = @UserId
+                        LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                         WHERE (a.WaveId IN @WaveIds OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WITH (NOLOCK) WHERE UserId = @UserId))
                         ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
                         new { WaveIds = waveIds, UserId = userId })).ToList();
@@ -518,15 +527,24 @@ namespace Exam.Controllers
                 else
                 {
                     var assignments = (await conn.QueryAsync<dynamic>(@"
+                        WITH RankedAttempts AS (
+                            SELECT Id, AssignmentId, UserId, Status, Score, 
+                                   TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
+                                   ROW_NUMBER() OVER (PARTITION BY AssignmentId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) as rn
+                            FROM dbo.StudentAssignmentAttempts WITH (NOLOCK)
+                            WHERE UserId = @UserId
+                        )
                         SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
                                a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
                                ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                                att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
-                               att.TrainerComment,
+                               ISNULL(att.TrainerComment, N'') AS TrainerComment,
+                               att.TrainerCommentUpdatedAt,
+                               ISNULL(att.TrainerCommentBy, N'') AS TrainerCommentBy,
                                (CASE WHEN att.Status = 'Completed' THEN 1 ELSE 0 END) AS SubmissionsCount
                         FROM dbo.Assignments a WITH (NOLOCK)
                         LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
-                        INNER JOIN dbo.StudentAssignmentAttempts att WITH (NOLOCK) ON a.Id = att.AssignmentId AND att.UserId = @UserId
+                        INNER JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                         ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
                         new { UserId = userId })).ToList();
 
