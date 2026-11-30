@@ -369,7 +369,8 @@
                     const q = {
                         QuestionType: qType,
                         TargetRole: role,
-                        Points: points
+                        Points: points,
+                        CustomPrompt: ($(this).find('.q-custom-prompt').val() || '').trim()
                     };
 
                     if (qType === 'CategorySelect') {
@@ -598,6 +599,17 @@
                         </div>
                     </div>
 
+                    <!-- Custom Question Title / Prompt (رأس السؤال المخصص) -->
+                    <div class="space-y-1.5 mb-4 p-3.5 bg-brand-50/40 dark:bg-brand-950/20 border border-brand-200/60 dark:border-brand-900/40 rounded-2xl">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-[11px] font-black text-brand-800 dark:text-brand-300 uppercase tracking-widest flex items-center gap-1.5">
+                                <i class="fas fa-edit text-brand-600"></i> رأس ونَص السؤال (Question Title / Prompt):
+                            </label>
+                            <span class="text-[9px] font-bold text-slate-500 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800">اختياري - اكتب صيغة السؤال بنفسك للمتدرب</span>
+                        </div>
+                        <textarea class="q-custom-prompt bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full h-16 outline-none focus:border-brand-500 transition-all placeholder-slate-400" dir="auto" placeholder="اكتب هنا رأس أو صيغة السؤال بنفسك كما تريد أن تظهر للطالب (مثال: قم باستخراج صنفين مرطبين للبشرة الجافة وبسعر مناسب)..." oninput="updateCriteriaRulePreview(${id})"></textarea>
+                    </div>
+
                     <!-- Type 1 (CategorySelect) Fields -->
                     <div class="type1-fields grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
                         <div class="space-y-1">
@@ -783,6 +795,7 @@
                 $block.find('.q-type').val(qType);
                 $block.find('.q-role').val(targetRole);
                 $block.find('.q-points').val(points);
+                $block.find('.q-custom-prompt').val(qData.customPrompt || qData.CustomPrompt || '');
 
                 if (qType === 'CategorySelect') {
                     const categoryName = qData.categoryName || qData.CategoryName || '';
@@ -863,6 +876,7 @@
 
         function updateCriteriaRulePreview(id) {
             const $block = $(`.question-block[data-id="${id}"]`);
+            const customPrompt = ($block.find('.q-custom-prompt').val() || '').trim();
             const count = parseInt($block.find('.criteria-req-count').val()) || 1;
             const activeIng = ($block.find('.criteria-active-ing').val() || '').trim();
             const mfr = ($block.find('.criteria-mfr').val() || '').trim();
@@ -887,13 +901,21 @@
             if (keyFeature) filters.push(`المميزات: "${keyFeature}"`);
             if (howToUse) filters.push(`طريقة الاستخدام: "${howToUse}"`);
 
-            let text = `اختر ${count} صنف`;
-            if (filters.length > 0) {
-                text += ` يطابق الشروط: [ ${filters.join(' | ')} ]`;
+            let text = '';
+            if (customPrompt) {
+                text = `<span class="text-purple-700 dark:text-purple-300 font-black block mb-1"><i class="fas fa-heading ml-1"></i> ${escapeHtml(customPrompt)}</span>`;
+                if (filters.length > 0) {
+                    text += `<span class="text-[11px] text-slate-500 font-normal">المواصفات المحددة للتحقق: [ ${filters.join(' | ')} ] (العدد المطلوب: ${count})</span>`;
+                }
             } else {
-                text += ` (حدد شرطاً واحداً على الأقل للمواصفات أعلاه)`;
+                text = `اختر ${count} صنف`;
+                if (filters.length > 0) {
+                    text += ` يطابق الشروط: [ ${filters.join(' | ')} ]`;
+                } else {
+                    text += ` (حدد شرطاً واحداً على الأقل للمواصفات أعلاه)`;
+                }
             }
-            $block.find('.criteria-rule-text').text(text);
+            $block.find('.criteria-rule-text').html(text);
         }
 
         function toggleQuestionCustomDef(id) {
@@ -1403,6 +1425,19 @@
                             `;
                         }
 
+                        const customPrompt = q.customPrompt || q.CustomPrompt || '';
+                        let customPromptHtml = '';
+                        if (customPrompt) {
+                            customPromptHtml = `
+                                <div class="mt-4 p-3.5 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/40 rounded-xl text-xs">
+                                    <span class="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest block mb-1 flex items-center gap-1.5">
+                                        <i class="fas fa-heading text-purple-600"></i> رأس ونَص السؤال المخصص (Custom Prompt):
+                                    </span>
+                                    <p class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-relaxed" dir="auto">${escapeHtml(customPrompt)}</p>
+                                </div>
+                            `;
+                        }
+
                         const cardHtml = `
                             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1415,6 +1450,7 @@
                                         ${pointsLabel}
                                     </div>
                                 </div>
+                                ${customPromptHtml}
                                 ${contentHtml}
                             </div>
                         `;

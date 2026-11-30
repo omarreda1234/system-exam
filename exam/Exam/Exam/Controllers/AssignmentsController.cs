@@ -37,6 +37,8 @@ namespace Exam.Controllers
                         ALTER TABLE dbo.StudentAssignmentAttempts ADD TrainerCommentBy NVARCHAR(256) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'Description')
                         ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
                 ");
                 _assignmentFeedbackColumnsEnsured = true;
             }
@@ -167,7 +169,8 @@ namespace Exam.Controllers
             var questions = (await conn.QueryAsync<dynamic>(@"
                 SELECT Id, QuestionType, Points, CategoryName, GroupName, SubcategoryName, RequiredItemsCount, ItemDefinition,
                        CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
-                       CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse
+                       CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
+                       ISNULL(CustomPrompt, N'') AS CustomPrompt
                 FROM dbo.AssignmentQuestions
                 WHERE AssignmentId = @AssignmentId AND (TargetRole = @Role OR TargetRole = 'All')",
                 new { AssignmentId = id, Role = studentRole })).ToList();
@@ -313,6 +316,7 @@ namespace Exam.Controllers
                 SELECT q.Id AS QuestionId, q.QuestionType, q.Points, q.CategoryName, q.GroupName, q.SubcategoryName, q.RequiredItemsCount, q.ItemDefinition, q.CorrectItemNo,
                        q.CriteriaActiveIngredient, q.CriteriaManufacturer, q.CriteriaProductForm, 
                        q.CriteriaPriceMin, q.CriteriaPriceMax, q.CriteriaPriceOp, q.CriteriaKeyFeature, q.CriteriaHowToUse,
+                       ISNULL(q.CustomPrompt, N'') AS CustomPrompt,
                        ans.SelectedItemNos, ans.IsCorrect, ans.EarnedPoints
                 FROM dbo.AssignmentQuestions q
                 LEFT JOIN dbo.StudentAssignmentAnswers ans ON q.Id = ans.QuestionId AND ans.AttemptId = @AttemptId

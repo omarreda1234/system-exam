@@ -10290,6 +10290,11 @@ ORDER BY U.UserName ASC";
                     model.ScheduledEndTime
                 }, transaction: transaction);
 
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                ", transaction: transaction);
+
                 // Insert Questions
                 if (model.Questions != null && model.Questions.Any())
                 {
@@ -10298,12 +10303,14 @@ ORDER BY U.UserName ASC";
                             AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
                             RequiredItemsCount, ItemDefinition, CorrectItemNo,
                             CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
-                            CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse
+                            CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
+                            CustomPrompt
                         ) VALUES (
                             @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
                             @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
                             @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
-                            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse
+                            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
+                            @CustomPrompt
                         );";
 
                     foreach (var q in model.Questions)
@@ -10327,7 +10334,8 @@ ORDER BY U.UserName ASC";
                             q.CriteriaPriceMax,
                             CriteriaPriceOp = string.IsNullOrWhiteSpace(q.CriteriaPriceOp) ? null : q.CriteriaPriceOp.Trim(),
                             CriteriaKeyFeature = string.IsNullOrWhiteSpace(q.CriteriaKeyFeature) ? null : q.CriteriaKeyFeature.Trim(),
-                            CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim()
+                            CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim(),
+                            CustomPrompt = string.IsNullOrWhiteSpace(q.CustomPrompt) ? null : q.CustomPrompt.Trim()
                         }, transaction: transaction);
                     }
                 }
@@ -10453,6 +10461,11 @@ ORDER BY U.UserName ASC";
                 // Replace Questions
                 await conn.ExecuteAsync("DELETE FROM dbo.AssignmentQuestions WHERE AssignmentId = @AssignmentId", new { AssignmentId = model.Id }, transaction: transaction);
 
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                ", transaction: transaction);
+
                 if (model.Questions != null && model.Questions.Any())
                 {
                     string insertQuestionSql = @"
@@ -10460,12 +10473,14 @@ ORDER BY U.UserName ASC";
                             AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
                             RequiredItemsCount, ItemDefinition, CorrectItemNo,
                             CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
-                            CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse
+                            CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
+                            CustomPrompt
                         ) VALUES (
                             @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
                             @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
                             @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
-                            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse
+                            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
+                            @CustomPrompt
                         );";
 
                     foreach (var q in model.Questions)
@@ -10489,7 +10504,8 @@ ORDER BY U.UserName ASC";
                             q.CriteriaPriceMax,
                             CriteriaPriceOp = string.IsNullOrWhiteSpace(q.CriteriaPriceOp) ? null : q.CriteriaPriceOp.Trim(),
                             CriteriaKeyFeature = string.IsNullOrWhiteSpace(q.CriteriaKeyFeature) ? null : q.CriteriaKeyFeature.Trim(),
-                            CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim()
+                            CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim(),
+                            CustomPrompt = string.IsNullOrWhiteSpace(q.CustomPrompt) ? null : q.CustomPrompt.Trim()
                         }, transaction: transaction);
                     }
                 }
@@ -11331,6 +11347,7 @@ ORDER BY U.UserName ASC";
         public string CriteriaPriceOp { get; set; }
         public string CriteriaKeyFeature { get; set; }
         public string CriteriaHowToUse { get; set; }
+        public string? CustomPrompt { get; set; }
     }
 
     public class SyncRequest
