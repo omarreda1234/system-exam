@@ -454,20 +454,20 @@ namespace Exam.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateSession(int? waveId, int? companyId, DateTime sessionDate, string sessionName, TimeSpan? startTime, TimeSpan? endTime)
+        public async Task<IActionResult> CreateSession(int? waveId, int? companyId, DateTime sessionDate, string sessionName, TimeSpan? startTime, TimeSpan? endTime, string? returnUrl = null)
         {
             using var conn = new SqlConnection(_connectionString);
             if (companyId.HasValue)
             {
                 await conn.ExecuteAsync("INSERT INTO AttendanceSessions (CompanyId, SessionDate, SessionName, StartTime, EndTime) VALUES (@CompanyId, @Date, @Name, @Start, @End)", 
                     new { CompanyId = companyId, Date = sessionDate, Name = sessionName, Start = startTime, End = endTime });
-                return RedirectToAction(nameof(ManageSessions), new { companyId });
+                return RedirectToAction(nameof(ManageSessions), new { companyId, returnUrl });
             }
             else
             {
                 await conn.ExecuteAsync("INSERT INTO AttendanceSessions (WaveId, SessionDate, SessionName, StartTime, EndTime) VALUES (@WaveId, @Date, @Name, @Start, @End)", 
                     new { WaveId = waveId, Date = sessionDate, Name = sessionName, Start = startTime, End = endTime });
-                return RedirectToAction(nameof(ManageSessions), new { waveId });
+                return RedirectToAction(nameof(ManageSessions), new { waveId, returnUrl });
             }
         }
 

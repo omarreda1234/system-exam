@@ -159,7 +159,7 @@
                                         <i class="fas fa-capsules"></i> Products
                                     </button>
 
-                                    <a href="@Url.Action("ManageSessions", "Attendance", new { companyId = comp.Id })" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl transition-all shadow-md shadow-indigo-600/20 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shrink-0">
+                                    <a href="@Url.Action("ManageSessions", "Attendance", new { companyId = comp.Id, returnUrl = Url.Action("Companies", "Admin") })" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl transition-all shadow-md shadow-indigo-600/20 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shrink-0">
                                         <i class="fas fa-calendar-alt"></i> Sessions
                                     </a>
 

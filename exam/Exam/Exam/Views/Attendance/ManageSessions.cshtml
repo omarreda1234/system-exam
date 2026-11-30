@@ -7,6 +7,21 @@
     var title = isCompany ? company.Name : wave.WaveName;
     var subtitle = isCompany ? "Company Training Sessions" : "Wave Training Sessions";
     ViewData["Title"] = $"Manage Sessions - {title}";
+
+    var returnUrl = Context.Request.Query["returnUrl"].ToString();
+    string backUrl;
+    if (!string.IsNullOrEmpty(returnUrl))
+    {
+        backUrl = returnUrl;
+    }
+    else if (isCompany)
+    {
+        backUrl = Url.Action("Companies", "Admin");
+    }
+    else
+    {
+        backUrl = Url.Action("Index");
+    }
 }
 
 <div class="min-h-screen bg-slate-50/50 dark:bg-slate-950/20 pb-20">
@@ -15,7 +30,7 @@
         <div class="max-w-7xl mx-auto px-6">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-                    <a href="@Url.Action("Index")" class="w-10 h-10 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-all shrink-0">
+                    <a href="@backUrl" class="w-10 h-10 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-all shrink-0" title="@(isCompany ? "الرجوع لصفحة الشركات" : "الرجوع")">
                         <i class="fas fa-chevron-left"></i>
                     </a>
                     <div>
@@ -166,6 +181,10 @@
         </div>
         
         <form asp-action="CreateSession" method="post" class="space-y-5">
+            @if (!string.IsNullOrEmpty(backUrl))
+            {
+                <input type="hidden" name="returnUrl" value="@backUrl" />
+            }
             @if (isCompany)
             {
                 <input type="hidden" name="companyId" value="@company.Id" />
