@@ -41,9 +41,9 @@
                 </select>
             </div>
 
-            <button onclick="openWeightsModal()" type="button" class="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 text-xs font-bold transition-all flex items-center gap-2 shadow-xs">
+            <button onclick="openWeightsModal()" type="button" class="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 text-xs font-bold transition-all flex items-center gap-2 shadow-xs" title="Configure Certificate Grading Weights">
                 <i class="fas fa-sliders-h"></i>
-                <span>توزيع أوزان الشهادة</span>
+                <span>Grading Weights Matrix</span>
             </button>
 
             <button onclick="switchFlowTab('simulator')" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black transition-all flex items-center gap-2 shadow-sm">
@@ -462,62 +462,175 @@
 <!-- ============================================================ -->
 <!-- MODAL: CONFIGURE WEIGHTS & SCORING DISTRIBUTION              -->
 <!-- ============================================================ -->
-<div id="weightsModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden transform transition-all text-right" dir="rtl">
-        <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center">
-                    <i class="fas fa-sliders-h"></i>
+<style>
+    /* Clean modern number input without ugly native arrows */
+    .no-spin-arrows::-webkit-inner-spin-button,
+    .no-spin-arrows::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .no-spin-arrows {
+        -moz-appearance: textfield;
+    }
+</style>
+
+<div id="weightsModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md hidden flex items-center justify-center p-4 transition-all duration-300">
+    <div class="bg-white dark:bg-slate-900 rounded-[32px] shadow-2xl border border-slate-200/90 dark:border-slate-800 w-full max-w-xl overflow-hidden transform transition-all text-left" dir="ltr">
+        
+        <!-- Modal Header -->
+        <div class="px-7 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/20">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-purple-600/25">
+                    <i class="fas fa-sliders-h text-base"></i>
                 </div>
                 <div>
-                    <h3 class="text-base font-black text-slate-900 dark:text-white">توزيع أوزان درجات الشهادة للويف</h3>
-                    <p class="text-xs text-slate-400">يجب أن يكون إجمالي الأوزان 100 درجة بالضبط.</p>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white tracking-tight">Certificate Grading Weight Matrix</h3>
+                    <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Configure curriculum evaluation weights. Total must sum to exactly 100%.</p>
                 </div>
             </div>
-            <button onclick="closeWeightsModal()" type="button" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 flex items-center justify-center">
-                <i class="fas fa-times"></i>
+            <button onclick="closeWeightsModal()" type="button" class="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 dark:hover:text-slate-300 flex items-center justify-center transition-all">
+                <i class="fas fa-times text-sm"></i>
             </button>
         </div>
 
-        <form id="weightsForm" onsubmit="saveCurriculumWeights(event)" class="p-6 space-y-4">
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-bold text-purple-700 dark:text-purple-300 mb-1">وزن كويزات التوبيكس (درجة)</label>
-                    <input type="number" id="inpQuizzesWeight" min="0" max="100" required oninput="calcWeightsSum()"
-                           class="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        <form id="weightsForm" onsubmit="saveCurriculumWeights(event)" class="p-7 space-y-5">
+            
+            <!-- 4 Weights in 2x2 Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                
+                <!-- 1. Topic Quizzes -->
+                <div class="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 hover:border-purple-300 dark:hover:border-purple-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-tasks"></i>
+                            </span>
+                            <div>
+                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Topic Quizzes</span>
+                                <span class="text-[9px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Lesson Checks</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input type="number" id="inpQuizzesWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
+                        <span class="absolute right-3.5 text-xs font-black text-purple-600/70 dark:text-purple-400 pointer-events-none">%</span>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-sky-700 dark:text-sky-300 mb-1">وزن امتحانات الكاتيجوريز (درجة)</label>
-                    <input type="number" id="inpCatExamsWeight" min="0" max="100" required oninput="calcWeightsSum()"
-                           class="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+
+                <!-- 2. Category Exams -->
+                <div class="p-4 rounded-2xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/40 hover:border-sky-300 dark:hover:border-sky-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-layer-group"></i>
+                            </span>
+                            <div>
+                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Category Exams</span>
+                                <span class="text-[9px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">Major Modules</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input type="number" id="inpCatExamsWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
+                        <span class="absolute right-3.5 text-xs font-black text-sky-600/70 dark:text-sky-400 pointer-events-none">%</span>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-amber-700 dark:text-amber-300 mb-1">وزن التكليفات الدورية (درجة)</label>
-                    <input type="number" id="inpAssignmentsWeight" min="0" max="100" required oninput="calcWeightsSum()"
-                           class="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+
+                <!-- 3. Periodic Assignments -->
+                <div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 hover:border-amber-300 dark:hover:border-amber-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-clipboard-check"></i>
+                            </span>
+                            <div>
+                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Periodic Assignments</span>
+                                <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Practical Tasks</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input type="number" id="inpAssignmentsWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
+                        <span class="absolute right-3.5 text-xs font-black text-amber-600/70 dark:text-amber-400 pointer-events-none">%</span>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1">وزن الفاينال الشامل (درجة)</label>
-                    <input type="number" id="inpFinalExamWeight" min="0" max="100" required oninput="calcWeightsSum()"
-                           class="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+
+                <!-- 4. Final Comprehensive Exam -->
+                <div class="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-graduation-cap"></i>
+                            </span>
+                            <div>
+                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Wave Final Exam</span>
+                                <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Comprehensive</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input type="number" id="inpFinalExamWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
+                        <span class="absolute right-3.5 text-xs font-black text-emerald-600/70 dark:text-emerald-400 pointer-events-none">%</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Passing Score Threshold -->
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 text-base">
+                        <i class="fas fa-award"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-black text-slate-900 dark:text-white">Minimum Passing Threshold</h4>
+                        <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total composite score required for official certificate eligibility</p>
+                    </div>
+                </div>
+                <div class="relative flex items-center w-full sm:w-32 shrink-0">
+                    <input type="number" id="inpPassingThreshold" min="1" max="100" required
+                           class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500/30 transition-all no-spin-arrows pl-3.5 pr-10 text-center" />
+                    <span class="absolute right-3.5 text-xs font-black text-slate-400 pointer-events-none">%</span>
                 </div>
             </div>
 
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">حد النجاح الأدنى للاعتماد (Passing %)</label>
-                <input type="number" id="inpPassingThreshold" min="1" max="100" required
-                       class="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <!-- Live Progress / Distribution Visualizer & Status -->
+            <div class="p-4 rounded-2xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                        <i class="fas fa-chart-pie text-purple-400"></i> Total Configured Weight
+                    </span>
+                    <div id="lblWeightsSumBadge" class="flex items-center gap-2">
+                        <span id="lblWeightsSum" class="font-mono text-sm font-black text-emerald-400">100% / 100%</span>
+                        <span id="lblWeightsStatus" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            <i class="fas fa-check-circle mr-1"></i> Balanced
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Live visual segments bar -->
+                <div class="h-2.5 w-full bg-slate-800 rounded-full overflow-hidden flex gap-0.5 p-0.5">
+                    <div id="barQuizzes" class="h-full bg-purple-500 rounded-sm transition-all duration-300" style="width: 25%" title="Topic Quizzes"></div>
+                    <div id="barCatExams" class="h-full bg-sky-500 rounded-sm transition-all duration-300" style="width: 25%" title="Category Exams"></div>
+                    <div id="barAssignments" class="h-full bg-amber-500 rounded-sm transition-all duration-300" style="width: 15%" title="Assignments"></div>
+                    <div id="barFinalExam" class="h-full bg-emerald-500 rounded-sm transition-all duration-300" style="width: 35%" title="Wave Final Exam"></div>
+                </div>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs font-bold">
-                <span>إجمالي الأوزان:</span>
-                <span id="lblWeightsSum" class="font-mono text-sm text-emerald-600">100 / 100</span>
-            </div>
-
-            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
-                <button onclick="closeWeightsModal()" type="button" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100">إلغاء</button>
-                <button id="btnSaveWeights" type="submit" class="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm">
-                    حفظ الأوزان للويف
+            <!-- Modal Actions -->
+            <div class="pt-2 flex items-center justify-end gap-3">
+                <button onclick="closeWeightsModal()" type="button" 
+                        class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+                    Cancel
+                </button>
+                <button id="btnSaveWeights" type="submit" 
+                        class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 transition-all flex items-center gap-2">
+                    <i class="fas fa-check-circle"></i>
+                    <span>Save Weight Matrix</span>
                 </button>
             </div>
         </form>
@@ -944,14 +1057,38 @@
         const c = parseFloat(document.getElementById('inpCatExamsWeight').value) || 0;
         const a = parseFloat(document.getElementById('inpAssignmentsWeight').value) || 0;
         const f = parseFloat(document.getElementById('inpFinalExamWeight').value) || 0;
-        const sum = q + c + a + f;
+        const sum = Math.round((q + c + a + f) * 100) / 100;
 
         const lbl = document.getElementById('lblWeightsSum');
-        lbl.innerText = `${sum} / 100`;
+        const status = document.getElementById('lblWeightsStatus');
+        const btn = document.getElementById('btnSaveWeights');
+
+        // Update live progress bar segments
+        const barQ = document.getElementById('barQuizzes');
+        const barC = document.getElementById('barCatExams');
+        const barA = document.getElementById('barAssignments');
+        const barF = document.getElementById('barFinalExam');
+
+        if (barQ) barQ.style.width = Math.max(0, q) + '%';
+        if (barC) barC.style.width = Math.max(0, c) + '%';
+        if (barA) barA.style.width = Math.max(0, a) + '%';
+        if (barF) barF.style.width = Math.max(0, f) + '%';
+
+        if (lbl) lbl.innerText = `${sum}% / 100%`;
+
         if (Math.abs(sum - 100) < 0.01) {
-            lbl.className = 'font-mono text-sm text-emerald-600 font-black';
+            if (lbl) lbl.className = 'font-mono text-sm font-black text-emerald-400';
+            if (status) {
+                status.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                status.innerHTML = '<i class="fas fa-check-circle mr-1"></i> Balanced';
+            }
+            if (btn) btn.classList.remove('opacity-60', 'cursor-not-allowed');
         } else {
-            lbl.className = 'font-mono text-sm text-rose-600 font-black';
+            if (lbl) lbl.className = 'font-mono text-sm font-black text-rose-400';
+            if (status) {
+                status.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                status.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> Must Equal 100%';
+            }
         }
     }
 
@@ -965,13 +1102,22 @@
         const pass = parseFloat(document.getElementById('inpPassingThreshold').value) || 60;
 
         if (Math.abs(q + c + a + f - 100) > 0.01) {
-            alert('يجب أن يكون مجموع الأوزان 100 درجة بالضبط.');
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Invalid Weight Distribution',
+                    text: `Total weights must equal exactly 100%. Current sum: ${q + c + a + f}%`,
+                    confirmButtonColor: '#7c3aed'
+                });
+            } else {
+                alert(`Total weights must equal exactly 100%. Current sum: ${q + c + a + f}%`);
+            }
             return;
         }
 
         const btn = document.getElementById('btnSaveWeights');
         btn.disabled = true;
-        btn.innerText = 'جاري الحفظ...';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Saving...';
 
         try {
             const res = await fetch('/Admin/SaveCurriculumFlowWeights', {
@@ -988,19 +1134,48 @@
             });
             const data = await res.json();
             btn.disabled = false;
-            btn.innerText = 'حفظ الأوزان للويف';
+            btn.innerHTML = '<i class="fas fa-check-circle mr-1"></i> Save Weight Matrix';
 
             if (data.success) {
                 closeWeightsModal();
-                alert(data.message);
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Weights Saved',
+                        text: 'Wave grading weight matrix has been updated successfully.',
+                        confirmButtonColor: '#7c3aed',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                } else {
+                    alert('Wave grading weight matrix has been updated successfully.');
+                }
                 loadCurriculumFlowData();
             } else {
-                alert(data.message || 'فشل الحفظ.');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Save Failed',
+                        text: data.message || 'Failed to save weights.',
+                        confirmButtonColor: '#7c3aed'
+                    });
+                } else {
+                    alert(data.message || 'Failed to save weights.');
+                }
             }
         } catch (err) {
             btn.disabled = false;
-            btn.innerText = 'حفظ الأوزان للويف';
-            alert('حدث خطأ أثناء الحفظ.');
+            btn.innerHTML = '<i class="fas fa-check-circle mr-1"></i> Save Weight Matrix';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Network Error',
+                    text: 'An error occurred while saving weights: ' + err.message,
+                    confirmButtonColor: '#7c3aed'
+                });
+            } else {
+                alert('An error occurred while saving weights.');
+            }
         }
     }
 
