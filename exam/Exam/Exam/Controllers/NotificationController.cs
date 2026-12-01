@@ -370,6 +370,7 @@ namespace Exam.Controllers
                         tw.StartDate,
                         tw.EndDate,
                         tw.Mode,
+                        ISNULL(tw.IsOnline, 0) AS IsOnline,
                         uw.ApprovalStatus,
                         uw.JoinDate
                     FROM dbo.UserWaves uw WITH (NOLOCK)
@@ -388,30 +389,137 @@ namespace Exam.Controllers
                       AND (u.BranchId IN @BranchIds OR b.Id IN @BranchIds)
                     ORDER BY (CASE WHEN uw.ApprovalStatus = 'Pending' THEN 0 ELSE 1 END), tw.StartDate ASC, b.BranchName ASC, u.FullName ASC";
 
-                var waveNominations = (await conn.QueryAsync<dynamic>(sql, new
+                var rawWaveNominations = (await conn.QueryAsync<dynamic>(sql, new
                 {
                     WaveId = waveId,
                     BranchIds = branchIds,
                     Status = cleanStatus
-                })).Select(n => new
+                })).ToList();
+
+                // Fetch AttendanceSessions for all distinct waves to show accurate daily schedule & times
+                var distinctWaveIds = rawWaveNominations.Select(x => (int)x.WaveId).Distinct().ToList();
+                var sessionsByWave = new Dictionary<int, List<dynamic>>();
+                if (distinctWaveIds.Any())
                 {
-                    userWaveId = (int)n.UserWaveId,
-                    userId = (string)n.UserId,
-                    studentName = (string)n.StudentName,
-                    userName = (string)n.UserName,
-                    userCode = (string)n.UserCode,
-                    phoneNumber = (string)n.PhoneNumber,
-                    email = (string)n.Email,
-                    branchId = (int?)n.BranchId,
-                    branchName = (string)n.BranchName,
-                    waveId = (int)n.WaveId,
-                    waveName = (string)n.WaveName,
-                    mode = (string)(n.Mode ?? "Offline"),
-                    startDate = n.StartDate != null ? ((DateTime)n.StartDate).ToString("yyyy-MM-dd") : "--",
-                    endDate = n.EndDate != null ? ((DateTime)n.EndDate).ToString("yyyy-MM-dd") : "--",
-                    approvalStatus = (string)n.ApprovalStatus,
-                    joinDate = ((DateTime)n.JoinDate).ToString("yyyy-MM-dd"),
-                    type = "wave"
+                    var allWaveSessions = (await conn.QueryAsync<dynamic>(@"
+                        SELECT WaveId, SessionDate, StartTime, EndTime, SessionName
+                        FROM dbo.AttendanceSessions WITH (NOLOCK)
+                        WHERE WaveId IN @WaveIds
+                        ORDER BY SessionDate ASC, StartTime ASC",
+                        new { WaveIds = distinctWaveIds })).ToList();
+
+                    sessionsByWave = allWaveSessions
+                        .GroupBy(s => (int)s.WaveId)
+                        .ToDictionary(g => g.Key, g => g.ToList());
+                }
+
+                static string GetArabicDayName(DateTime dt) => dt.DayOfWeek switch
+                {
+                    DayOfWeek.Saturday => "السبت",
+                    DayOfWeek.Sunday => "الأحد",
+                    DayOfWeek.Monday => "الاثنين",
+                    DayOfWeek.Tuesday => "الثلاثاء",
+                    DayOfWeek.Wednesday => "الأربعاء",
+                    DayOfWeek.Thursday => "الخميس",
+                    DayOfWeek.Friday => "الجمعة",
+                    _ => ""
+                };
+
+                static string FormatTime12Ar(TimeSpan ts)
+                {
+                    var dt = DateTime.Today.Add(ts);
+                    string period = dt.Hour >= 12 ? "م" : "ص";
+                    return $"{dt:hh:mm} {period}";
+                }
+
+                var waveNominations = rawWaveNominations.Select(n =>
+                {
+                    int wId = (int)n.WaveId;
+                    DateTime? sDate = n.StartDate != null ? (DateTime?)n.StartDate : null;
+                    DateTime? eDate = n.EndDate != null ? (DateTime?)n.EndDate : null;
+
+                    string rawMode = n.Mode != null ? ((string)n.Mode).Trim() : "";
+                    string modeLower = rawMode.ToLowerInvariant();
+                    bool dbIsOnline = n.IsOnline != null && Convert.ToBoolean(n.IsOnline);
+                    bool isHybrid = modeLower.Contains("hybrid");
+                    bool isOnline = !isHybrid && (dbIsOnline || (modeLower.Contains("online") && !modeLower.Contains("offline")));
+
+                    string modeDisplay = !string.IsNullOrWhiteSpace(rawMode)
+                        ? rawMode
+                        : (isOnline ? "Online" : "Offline");
+
+                    string modeLabelAr = isHybrid
+                        ? "هايبرد (أونلاين + أوفلاين)"
+                        : (isOnline ? "أونلاين (Online)" : "أوفلاين - حضوري (Offline)");
+
+                    int trainingDaysCount = 0;
+                    if (sDate.HasValue && eDate.HasValue && eDate.Value.Date >= sDate.Value.Date)
+                    {
+                        for (var d = sDate.Value.Date; d <= eDate.Value.Date; d = d.AddDays(1))
+                        {
+                            if (d.DayOfWeek != DayOfWeek.Friday) trainingDaysCount++;
+                        }
+                    }
+
+                    sessionsByWave.TryGetValue(wId, out var wSessions);
+                    wSessions ??= new List<dynamic>();
+
+                    var distinctTimes = wSessions
+                        .Where(s => s.StartTime != null && s.EndTime != null)
+                        .Select(s => $"{FormatTime12Ar((TimeSpan)s.StartTime)} - {FormatTime12Ar((TimeSpan)s.EndTime)}")
+                        .Distinct()
+                        .ToList();
+
+                    string sessionTimeStr = distinctTimes.Any() ? string.Join(" / ", distinctTimes.Take(2)) : "";
+                    if (trainingDaysCount == 0 && wSessions.Count > 0)
+                    {
+                        trainingDaysCount = wSessions.Count;
+                    }
+
+                    var sessionItems = wSessions.Take(30).Select(s =>
+                    {
+                        DateTime? sd = s.SessionDate != null ? (DateTime?)s.SessionDate : null;
+                        string tRange = (s.StartTime != null && s.EndTime != null)
+                            ? $"{FormatTime12Ar((TimeSpan)s.StartTime)} - {FormatTime12Ar((TimeSpan)s.EndTime)}"
+                            : "";
+                        return new
+                        {
+                            name = (string)(s.SessionName ?? ""),
+                            date = sd.HasValue ? sd.Value.ToString("yyyy-MM-dd") : "--",
+                            dayName = sd.HasValue ? GetArabicDayName(sd.Value) : "",
+                            time = tRange
+                        };
+                    }).ToList();
+
+                    return new
+                    {
+                        userWaveId = (int)n.UserWaveId,
+                        userId = (string)n.UserId,
+                        studentName = (string)n.StudentName,
+                        userName = (string)n.UserName,
+                        userCode = (string)n.UserCode,
+                        phoneNumber = (string)n.PhoneNumber,
+                        email = (string)n.Email,
+                        branchId = (int?)n.BranchId,
+                        branchName = (string)n.BranchName,
+                        waveId = wId,
+                        waveName = (string)n.WaveName,
+                        mode = modeDisplay,
+                        modeLabelAr = modeLabelAr,
+                        isOnline = isOnline,
+                        isHybrid = isHybrid,
+                        startDate = sDate.HasValue ? sDate.Value.ToString("yyyy-MM-dd") : "--",
+                        endDate = eDate.HasValue ? eDate.Value.ToString("yyyy-MM-dd") : "--",
+                        startDayName = sDate.HasValue ? GetArabicDayName(sDate.Value) : "",
+                        endDayName = eDate.HasValue ? GetArabicDayName(eDate.Value) : "",
+                        trainingDaysCount = trainingDaysCount,
+                        sessionsCount = wSessions.Count,
+                        sessionTime = sessionTimeStr,
+                        sessions = sessionItems,
+                        approvalStatus = (string)n.ApprovalStatus,
+                        joinDate = ((DateTime)n.JoinDate).ToString("yyyy-MM-dd"),
+                        type = "wave"
+                    };
                 }).ToList();
 
                 // 2. Company sessions nominations (Pending and/or upcoming Approved)

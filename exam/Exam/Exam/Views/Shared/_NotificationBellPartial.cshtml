@@ -705,10 +705,107 @@
             }
 
             if (isWave) {
+                // Build distinct wave schedule summaries at the top so managers see full wave details at a glance
+                const uniqueWavesMap = new Map();
+                list.forEach(n => {
+                    if (!uniqueWavesMap.has(n.waveId)) {
+                        uniqueWavesMap.set(n.waveId, n);
+                    }
+                });
+                const uniqueWaves = Array.from(uniqueWavesMap.values());
+
+                const buildModeBadge = (n) => {
+                    if (n.isHybrid) {
+                        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <i class="fas fa-laptop-house"></i> هايبرد (Hybrid)
+                        </span>`;
+                    }
+                    if (n.isOnline) {
+                        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                            <i class="fas fa-globe"></i> أونلاين (Online)
+                        </span>`;
+                    }
+                    return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        <i class="fas fa-map-marker-alt"></i> أوفلاين - حضوري
+                    </span>`;
+                };
+
+                const waveSummaryHtml = uniqueWaves.map(w => {
+                    const hasEnd = w.endDate && w.endDate !== '--';
+                    const periodStr = hasEnd
+                        ? `من <span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}${w.startDate}</span> إلى <span class="font-mono font-black text-slate-900 dark:text-white">${w.endDayName ? w.endDayName + ' ' : ''}${w.endDate}</span>`
+                        : `<span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}${w.startDate}</span>`;
+                    const daysBadge = w.trainingDaysCount > 0
+                        ? `<span class="px-2 py-0.5 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 text-[10px] font-black">${w.trainingDaysCount} يوم تدريبي</span>`
+                        : '';
+                    const hasTime = w.sessionTime && w.sessionTime.trim() !== '';
+                    const sessionsList = Array.isArray(w.sessions) ? w.sessions : [];
+
+                    return `
+                        <div class="mb-4 p-4 rounded-2xl bg-gradient-to-l from-brand-50/70 via-white to-slate-50 dark:from-brand-950/30 dark:via-slate-900 dark:to-slate-800/60 border border-brand-200/80 dark:border-brand-800/50 shadow-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200/70 dark:border-slate-700/60">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center text-xs shadow-sm">
+                                        <i class="fas fa-layer-group"></i>
+                                    </span>
+                                    <span class="text-sm font-black text-slate-900 dark:text-white">${w.waveName}</span>
+                                    ${buildModeBadge(w)}
+                                    ${w.mode ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${w.mode}</span>` : ''}
+                                </div>
+                                ${sessionsList.length > 0 ? `
+                                    <button type="button" onclick="toggleWaveSessionsSchedule(${w.waveId})"
+                                            class="px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-black transition-all flex items-center gap-1.5 border border-indigo-200/70 dark:border-indigo-800/60">
+                                        <i class="fas fa-calendar-alt"></i>
+                                        <span>جدول الجلسات (${sessionsList.length})</span>
+                                        <i class="fas fa-chevron-down text-[9px]" id="waveSchedIcon_${w.waveId}"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <i class="far fa-calendar-check text-brand-600"></i>
+                                    <span class="text-slate-400 font-bold">الفترة:</span>
+                                    <span>${periodStr}</span>
+                                    ${daysBadge}
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <i class="far fa-clock text-indigo-500"></i>
+                                    <span class="text-slate-400 font-bold">مواعيد المحاضرات:</span>
+                                    ${hasTime
+                                        ? `<span class="font-bold text-indigo-700 dark:text-indigo-300">${w.sessionTime}</span>`
+                                        : `<span class="text-slate-400 font-medium">يُحدد حسب جدول الجلسات</span>`
+                                    }
+                                </div>
+                            </div>
+                            ${sessionsList.length > 0 ? `
+                                <div id="waveSchedDrawer_${w.waveId}" class="hidden mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                                        ${sessionsList.map(s => `
+                                            <div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2 text-[11px]">
+                                                <div class="truncate">
+                                                    <span class="font-black text-slate-800 dark:text-white">${s.name || 'محاضرة'}</span>
+                                                    <span class="text-slate-400 block font-mono text-[10px]">${s.dayName ? s.dayName + ' - ' : ''}${s.date}</span>
+                                                </div>
+                                                ${s.time ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold text-[10px] shrink-0">${s.time}</span>` : ''}
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+
                 wrapper.innerHTML = `
+                    ${waveSummaryHtml}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         ${list.map(n => {
                             const isApproved = (n.approvalStatus || '').toLowerCase() === 'approved';
+                            const hasEnd = n.endDate && n.endDate !== '--';
+                            const dateRangeText = hasEnd
+                                ? `من ${n.startDate} إلى ${n.endDate}`
+                                : n.startDate;
+                            const hasTime = n.sessionTime && n.sessionTime.trim() !== '';
                             return `
                             <div class="p-5 rounded-2xl bg-white dark:bg-slate-800 border ${isApproved ? 'border-emerald-200 dark:border-emerald-800/60' : 'border-slate-200/80 dark:border-slate-700'} shadow-sm hover:shadow-md transition-all flex flex-col justify-between" id="nomCard_${n.userWaveId}">
                                 <div>
@@ -723,27 +820,43 @@
                                             </div>
                                         </div>
                                         ${isApproved 
-                                            ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                                            ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shrink-0">
                                                  <i class="fas fa-check-circle"></i> معتمد (Approved)
                                                </span>`
-                                            : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                                            : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 shrink-0">
                                                  معلق (Pending)
                                                </span>`
                                         }
                                     </div>
 
-                                    <div class="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl text-xs space-y-1 mb-4 border border-slate-100 dark:border-slate-800">
-                                        <div class="flex justify-between text-slate-600 dark:text-slate-300">
-                                            <span class="text-slate-400">الدورة التدريبية:</span>
-                                            <span class="font-bold text-slate-800 dark:text-white">${n.waveName}</span>
+                                    <div class="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl text-xs space-y-1.5 mb-4 border border-slate-100 dark:border-slate-800">
+                                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span class="text-slate-400 shrink-0">الدورة التدريبية:</span>
+                                            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                                                <span class="font-black text-slate-800 dark:text-white">${n.waveName}</span>
+                                                ${buildModeBadge(n)}
+                                            </div>
                                         </div>
-                                        <div class="flex justify-between text-slate-600 dark:text-slate-300">
-                                            <span class="text-slate-400">تاريخ البدء:</span>
-                                            <span class="font-mono text-brand-600 dark:text-brand-400">${n.startDate}</span>
+                                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span class="text-slate-400 shrink-0">نظام / مكان الحضور:</span>
+                                            <span class="font-bold text-slate-700 dark:text-slate-200 text-left">${n.mode || (n.isOnline ? 'Online' : 'Offline')}</span>
                                         </div>
-                                        <div class="flex justify-between text-slate-600 dark:text-slate-300">
-                                            <span class="text-slate-400">الهاتف / الإيميل:</span>
-                                            <span class="text-slate-500 dark:text-slate-400">${n.phoneNumber}</span>
+                                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span class="text-slate-400 shrink-0">فترة الدورة:</span>
+                                            <span class="font-mono font-bold text-brand-600 dark:text-brand-400 text-left">
+                                                ${dateRangeText}
+                                                ${n.trainingDaysCount > 0 ? `<span class="font-sans text-[10px] text-slate-500 dark:text-slate-400 mr-1">(${n.trainingDaysCount} يوم)</span>` : ''}
+                                            </span>
+                                        </div>
+                                        ${hasTime ? `
+                                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span class="text-slate-400 shrink-0">توقيت المحاضرات:</span>
+                                            <span class="font-bold text-indigo-600 dark:text-indigo-400">${n.sessionTime}${n.sessionsCount > 0 ? ` (${n.sessionsCount} جلسة)` : ''}</span>
+                                        </div>
+                                        ` : ''}
+                                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span class="text-slate-400 shrink-0">الهاتف / الإيميل:</span>
+                                            <span class="text-slate-500 dark:text-slate-400 font-mono">${n.phoneNumber}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -901,6 +1014,18 @@
                     </div>`;
             }
         }
+
+        window.toggleWaveSessionsSchedule = function (waveId) {
+            const drawer = document.getElementById(`waveSchedDrawer_${waveId}`);
+            const icon = document.getElementById(`waveSchedIcon_${waveId}`);
+            if (drawer) {
+                const isHidden = drawer.classList.contains('hidden');
+                drawer.classList.toggle('hidden');
+                if (icon) {
+                    icon.className = isHidden ? 'fas fa-chevron-up text-[9px]' : 'fas fa-chevron-down text-[9px]';
+                }
+            }
+        };
 
         window.closeBranchNominationsModal = function () {
             document.getElementById('branchNominationsModal').classList.add('hidden');
