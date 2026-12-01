@@ -3332,6 +3332,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             var department = Request.Form["department"].FirstOrDefault();
             var shift = Request.Form["shift"].FirstOrDefault();
             var shiftGroup = Request.Form["shiftGroup"].FirstOrDefault();
+            var status = Request.Form["status"].FirstOrDefault();
 
             int start = string.IsNullOrEmpty(startStr) ? 0 : int.Parse(startStr);
             int length = string.IsNullOrEmpty(lengthStr) ? 10 : int.Parse(lengthStr);
@@ -3523,6 +3524,26 @@ WHERE 1 = 1";
                 }
             }
 
+            if (!string.IsNullOrEmpty(status))
+            {
+                var statusList = status.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                       .Select(s => s.Trim().ToUpperInvariant())
+                                       .Where(s => s != "ALL")
+                                       .Distinct()
+                                       .ToList();
+                bool wantActive = statusList.Contains("ACTIVE") || statusList.Contains("1") || statusList.Contains("TRUE");
+                bool wantInactive = statusList.Contains("INACTIVE") || statusList.Contains("0") || statusList.Contains("FALSE");
+
+                if (wantActive && !wantInactive)
+                {
+                    sqlBase += " AND ISNULL(U.IsActive, 1) = 1";
+                }
+                else if (wantInactive && !wantActive)
+                {
+                    sqlBase += " AND ISNULL(U.IsActive, 1) = 0";
+                }
+            }
+
             // Get total count (without filters)
             int totalRecords = await conn.ExecuteScalarAsync<int>("SELECT COUNT(1) FROM dbo.AspNetUsers U WITH(NOLOCK)");
 
@@ -3536,11 +3557,12 @@ WHERE 1 = 1";
             if (orderColumnIndex == "0") sortColumn = "U.UserName";
             else if (orderColumnIndex == "1") sortColumn = "U.Email";
             else if (orderColumnIndex == "2") sortColumn = "B.BranchName";
-            else if (orderColumnIndex == "3") sortColumn = "U.UserCode";
-            else if (orderColumnIndex == "4") sortColumn = "R.Name";
-            else if (orderColumnIndex == "5") sortColumn = "S.ShiftName";
-            else if (orderColumnIndex == "6") sortColumn = "D.Name";
-            else if (orderColumnIndex == "7" && isAdmin) sortColumn = "COALESCE(U.UpdatedAt, U.CreatedAt)";
+            else if (orderColumnIndex == "3") sortColumn = "ISNULL(U.IsActive, 1)";
+            else if (orderColumnIndex == "4") sortColumn = "U.UserCode";
+            else if (orderColumnIndex == "5") sortColumn = "R.Name";
+            else if (orderColumnIndex == "6") sortColumn = "S.ShiftName";
+            else if (orderColumnIndex == "7") sortColumn = "D.Name";
+            else if (orderColumnIndex == "8" && isAdmin) sortColumn = "COALESCE(U.UpdatedAt, U.CreatedAt)";
 
             string sortDirection = (orderDir == "desc") ? "DESC" : "ASC";
 
@@ -3632,12 +3654,15 @@ OFFSET @Start ROWS FETCH NEXT @Length ROWS ONLY";
                 string emailHtml = $"<span class='js-user-email text-xs font-medium text-slate-500 truncate max-w-[160px] inline-block' title='{email}'>{email}</span>";
 
                 // Branch Column
-                string activeBadge = !isActive ? "<span class='ml-1.5 text-[9px] font-bold text-rose-500 bg-rose-50 dark:bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-100 dark:border-rose-800 uppercase'>Inactive</span>" : "";
                 string branchHtml = $@"
                     <div class='flex items-center gap-1'>
                         <span class='js-user-branch-name text-[9px] font-bold text-brand-600 dark:text-brand-400 uppercase tracking-wider bg-brand-50 dark:bg-brand-500/10 px-2 py-0.5 rounded'>{branchNameVal}</span>
-                        {activeBadge}
                     </div>";
+
+                // Status Column (Active / Inactive)
+                string statusHtml = isActive
+                    ? "<span class='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs whitespace-nowrap'><span class='w-1.5 h-1.5 rounded-full bg-emerald-500'></span> Active</span>"
+                    : "<span class='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60 shadow-2xs whitespace-nowrap'><span class='w-1.5 h-1.5 rounded-full bg-rose-500'></span> Inactive</span>";
 
                 // Security Code Column
                 string codeHtml = $"<span class='js-user-code font-mono font-bold text-slate-400 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded text-xs'>{userCode}</span>";
@@ -3914,6 +3939,7 @@ OFFSET @Start ROWS FETCH NEXT @Length ROWS ONLY";
                     personnel = personnelHtml,
                     email = emailHtml,
                     branch = branchHtml,
+                    status = statusHtml,
                     code = codeHtml,
                     classification = roleHtml,
                     shift = shiftHtml,
@@ -3942,7 +3968,7 @@ OFFSET @Start ROWS FETCH NEXT @Length ROWS ONLY";
         }
 
         [HttpGet]
-        public async Task<IActionResult> ExportFilteredUsersToExcel(string? search, string? classification, string? branchName, string? department, string? shift, string? shiftGroup)
+        public async Task<IActionResult> ExportFilteredUsersToExcel(string? search, string? classification, string? branchName, string? department, string? shift, string? shiftGroup, string? status = null)
         {
             using var conn = new SqlConnection(_connectionString);
             var currentUser = await _userManager.GetUserAsync(User);
@@ -4128,6 +4154,26 @@ WHERE 1 = 1";
                 }
             }
 
+            if (!string.IsNullOrEmpty(status))
+            {
+                var statusList = status.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                       .Select(s => s.Trim().ToUpperInvariant())
+                                       .Where(s => s != "ALL")
+                                       .Distinct()
+                                       .ToList();
+                bool wantActive = statusList.Contains("ACTIVE") || statusList.Contains("1") || statusList.Contains("TRUE");
+                bool wantInactive = statusList.Contains("INACTIVE") || statusList.Contains("0") || statusList.Contains("FALSE");
+
+                if (wantActive && !wantInactive)
+                {
+                    sqlBase += " AND ISNULL(U.IsActive, 1) = 1";
+                }
+                else if (wantInactive && !wantActive)
+                {
+                    sqlBase += " AND ISNULL(U.IsActive, 1) = 0";
+                }
+            }
+
             string sqlQuery = $@"
 SELECT
     U.UserName,
@@ -4136,6 +4182,7 @@ SELECT
     U.PhoneNumber AS Phone,
     U.UserCode AS Code,
     B.BranchName,
+    ISNULL(U.IsActive, 1) AS IsActive,
     S.ShiftName,
     D.Name AS DepartmentName,
     D.Code AS DepartmentCode,
@@ -4158,17 +4205,18 @@ ORDER BY U.UserName ASC";
             worksheet.Cell(1, 3).Value = "E-Mail";
             worksheet.Cell(1, 4).Value = "Phone";
             worksheet.Cell(1, 5).Value = "Branch";
-            worksheet.Cell(1, 6).Value = "Security Code";
-            worksheet.Cell(1, 7).Value = "Classification";
-            worksheet.Cell(1, 8).Value = "Shift";
-            worksheet.Cell(1, 9).Value = "Department";
-            worksheet.Cell(1, 10).Value = "Created At";
-            worksheet.Cell(1, 11).Value = "Created By";
-            worksheet.Cell(1, 12).Value = "Creation Method";
-            worksheet.Cell(1, 13).Value = "Last Modified At";
-            worksheet.Cell(1, 14).Value = "Last Modified By";
+            worksheet.Cell(1, 6).Value = "Status";
+            worksheet.Cell(1, 7).Value = "Security Code";
+            worksheet.Cell(1, 8).Value = "Classification";
+            worksheet.Cell(1, 9).Value = "Shift";
+            worksheet.Cell(1, 10).Value = "Department";
+            worksheet.Cell(1, 11).Value = "Created At";
+            worksheet.Cell(1, 12).Value = "Created By";
+            worksheet.Cell(1, 13).Value = "Creation Method";
+            worksheet.Cell(1, 14).Value = "Last Modified At";
+            worksheet.Cell(1, 15).Value = "Last Modified By";
 
-            var headerRange = worksheet.Range("A1:N1");
+            var headerRange = worksheet.Range("A1:O1");
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Font.FontColor = XLColor.White;
             headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#0f172a");
@@ -4177,23 +4225,25 @@ ORDER BY U.UserName ASC";
             int rowIdx = 2;
             foreach (var u in users)
             {
+                bool isAct = u.IsActive == null || Convert.ToBoolean(u.IsActive);
                 worksheet.Cell(rowIdx, 1).Value = u.UserName ?? "";
                 worksheet.Cell(rowIdx, 2).Value = u.FullName ?? "";
                 worksheet.Cell(rowIdx, 3).Value = u.Email ?? "";
                 worksheet.Cell(rowIdx, 4).Value = u.Phone ?? "";
                 worksheet.Cell(rowIdx, 5).Value = u.BranchName ?? "GLOBAL";
-                worksheet.Cell(rowIdx, 6).Value = u.Code ?? "";
-                worksheet.Cell(rowIdx, 7).Value = (u.RoleName ?? "Trainee").ToString().ToUpper();
-                worksheet.Cell(rowIdx, 8).Value = u.ShiftName ?? "Unassigned";
-                worksheet.Cell(rowIdx, 9).Value = u.DepartmentName ?? "Unassigned";
+                worksheet.Cell(rowIdx, 6).Value = isAct ? "Active" : "Inactive";
+                worksheet.Cell(rowIdx, 7).Value = u.Code ?? "";
+                worksheet.Cell(rowIdx, 8).Value = (u.RoleName ?? "Trainee").ToString().ToUpper();
+                worksheet.Cell(rowIdx, 9).Value = u.ShiftName ?? "Unassigned";
+                worksheet.Cell(rowIdx, 10).Value = u.DepartmentName ?? "Unassigned";
 
                 DateTime? ca = u.CreatedAt != null ? (DateTime?)u.CreatedAt : null;
                 DateTime? ua = u.UpdatedAt != null ? (DateTime?)u.UpdatedAt : null;
-                worksheet.Cell(rowIdx, 10).Value = ca.HasValue ? ca.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
-                worksheet.Cell(rowIdx, 11).Value = (string?)u.CreatedBy ?? "";
-                worksheet.Cell(rowIdx, 12).Value = (string?)u.CreationSource ?? "Upload File";
-                worksheet.Cell(rowIdx, 13).Value = ua.HasValue ? ua.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
-                worksheet.Cell(rowIdx, 14).Value = (string?)u.UpdatedBy ?? "";
+                worksheet.Cell(rowIdx, 11).Value = ca.HasValue ? ca.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+                worksheet.Cell(rowIdx, 12).Value = (string?)u.CreatedBy ?? "";
+                worksheet.Cell(rowIdx, 13).Value = (string?)u.CreationSource ?? "Upload File";
+                worksheet.Cell(rowIdx, 14).Value = ua.HasValue ? ua.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+                worksheet.Cell(rowIdx, 15).Value = (string?)u.UpdatedBy ?? "";
                 rowIdx++;
             }
 

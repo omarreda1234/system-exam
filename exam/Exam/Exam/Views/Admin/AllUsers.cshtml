@@ -445,6 +445,46 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Multi-Select Status Dropdown (Active / Inactive) -->
+            <div class="relative inline-block text-left" id="multiSelectStatusWrapper">
+                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-1">
+                    <i class="fas fa-toggle-on mr-1"></i> Status / الحالة
+                </label>
+                <button type="button" id="btnMultiSelectStatus" onclick="toggleStatusDropdown()"
+                        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:border-brand-500 transition-all min-w-[180px] shadow-sm flex items-center justify-between gap-2">
+                    <span id="lblStatusSelected" class="truncate">All Statuses</span>
+                    <i class="fas fa-chevron-down text-[10px] text-slate-400"></i>
+                </button>
+
+                <!-- Dropdown Menu -->
+                <div id="dropdownStatusMenu" class="hidden absolute left-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 p-3 space-y-2">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Filter Status</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="selectAllStatuses(true)" class="text-[10px] font-extrabold text-brand-600 hover:underline">All</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="selectAllStatuses(false)" class="text-[10px] font-extrabold text-rose-500 hover:underline">Clear</button>
+                        </div>
+                    </div>
+                    <div class="space-y-1" id="statusOptionsContainer">
+                        <label class="flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox" value="ACTIVE" class="chk-status rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" onchange="onStatusFilterChange()" />
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span>Active / نشط</span>
+                            </div>
+                        </label>
+                        <label class="flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-rose-50/70 dark:hover:bg-rose-950/30 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox" value="INACTIVE" class="chk-status rounded border-slate-300 text-rose-600 focus:ring-rose-500" onchange="onStatusFilterChange()" />
+                                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                                <span>Inactive / غير نشط</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Export Filtered Excel Button -->
@@ -481,6 +521,7 @@
                     <th class="pl-3">Personnel</th>
                     <th class="hidden lg:table-cell">E-Mail</th>
                     <th class="hidden sm:table-cell">Branch</th>
+                    <th class="text-center">Status / الحالة</th>
                     <th class="hidden 2xl:table-cell">Code</th>
                     <th class="text-center">Classification</th>
                     <th class="hidden xl:table-cell">Shift Window</th>
@@ -517,6 +558,7 @@
             $('#dropdownDepartmentMenu').addClass('hidden');
             $('#dropdownShiftGroupMenu').addClass('hidden');
             $('#dropdownShiftMenu').addClass('hidden');
+            $('#dropdownStatusMenu').addClass('hidden');
         }
 
         function toggleBranchDropdown() {
@@ -525,6 +567,7 @@
             $('#dropdownDepartmentMenu').addClass('hidden');
             $('#dropdownShiftGroupMenu').addClass('hidden');
             $('#dropdownShiftMenu').addClass('hidden');
+            $('#dropdownStatusMenu').addClass('hidden');
         }
 
         function toggleDepartmentDropdown() {
@@ -533,6 +576,7 @@
             $('#dropdownBranchMenu').addClass('hidden');
             $('#dropdownShiftGroupMenu').addClass('hidden');
             $('#dropdownShiftMenu').addClass('hidden');
+            $('#dropdownStatusMenu').addClass('hidden');
         }
 
         function toggleShiftGroupDropdown() {
@@ -541,6 +585,7 @@
             $('#dropdownBranchMenu').addClass('hidden');
             $('#dropdownDepartmentMenu').addClass('hidden');
             $('#dropdownShiftMenu').addClass('hidden');
+            $('#dropdownStatusMenu').addClass('hidden');
         }
 
         function toggleShiftDropdown() {
@@ -549,6 +594,16 @@
             $('#dropdownBranchMenu').addClass('hidden');
             $('#dropdownDepartmentMenu').addClass('hidden');
             $('#dropdownShiftGroupMenu').addClass('hidden');
+            $('#dropdownStatusMenu').addClass('hidden');
+        }
+
+        function toggleStatusDropdown() {
+            $('#dropdownStatusMenu').toggleClass('hidden');
+            $('#dropdownClassificationMenu').addClass('hidden');
+            $('#dropdownBranchMenu').addClass('hidden');
+            $('#dropdownDepartmentMenu').addClass('hidden');
+            $('#dropdownShiftGroupMenu').addClass('hidden');
+            $('#dropdownShiftMenu').addClass('hidden');
         }
 
         $(document).click(function(e) {
@@ -566,6 +621,9 @@
             }
             if (!$(e.target).closest('#multiSelectShiftWrapper').length) {
                 $('#dropdownShiftMenu').addClass('hidden');
+            }
+            if (!$(e.target).closest('#multiSelectStatusWrapper').length) {
+                $('#dropdownStatusMenu').addClass('hidden');
             }
         });
 
@@ -634,6 +692,11 @@
             onShiftFilterChange();
         }
 
+        function selectAllStatuses(checkAll) {
+            $('.chk-status').prop('checked', checkAll);
+            onStatusFilterChange();
+        }
+
         function getSelectedClassifications() {
             let checked = [];
             $('.chk-classification:checked').each(function() {
@@ -669,6 +732,14 @@
         function getSelectedShifts() {
             let checked = [];
             $('.chk-shift:checked').each(function() {
+                checked.push($(this).val());
+            });
+            return checked;
+        }
+
+        function getSelectedStatuses() {
+            let checked = [];
+            $('.chk-status:checked').each(function() {
                 checked.push($(this).val());
             });
             return checked;
@@ -743,6 +814,19 @@
             if (table) table.draw();
         }
 
+        function onStatusFilterChange() {
+            let selected = getSelectedStatuses();
+            let total = $('.chk-status').length;
+            if (selected.length === 0 || selected.length === total) {
+                $('#lblStatusSelected').html('<span class="text-slate-500">All Statuses</span>');
+            } else if (selected[0] === 'ACTIVE') {
+                $('#lblStatusSelected').html('<span class="inline-flex items-center gap-1.5 text-emerald-600 font-extrabold"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Active / نشط</span>');
+            } else {
+                $('#lblStatusSelected').html('<span class="inline-flex items-center gap-1.5 text-rose-600 font-extrabold"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Inactive / غير نشط</span>');
+            }
+            if (table) table.draw();
+        }
+
         function exportFilteredUsersExcel() {
             let searchValue = table ? table.search() : '';
             let classification = getSelectedClassifications().join(',');
@@ -750,8 +834,9 @@
             let department = getSelectedDepartments().join(',');
             let shift = getSelectedShifts().join(',');
             let shiftGroup = getSelectedShiftGroups().join(',');
+            let status = getSelectedStatuses().join(',');
 
-            let url = `/Admin/ExportFilteredUsersToExcel?search=${encodeURIComponent(searchValue)}&classification=${encodeURIComponent(classification)}&branchName=${encodeURIComponent(branchName)}&department=${encodeURIComponent(department)}&shift=${encodeURIComponent(shift)}&shiftGroup=${encodeURIComponent(shiftGroup)}`;
+            let url = `/Admin/ExportFilteredUsersToExcel?search=${encodeURIComponent(searchValue)}&classification=${encodeURIComponent(classification)}&branchName=${encodeURIComponent(branchName)}&department=${encodeURIComponent(department)}&shift=${encodeURIComponent(shift)}&shiftGroup=${encodeURIComponent(shiftGroup)}&status=${encodeURIComponent(status)}`;
             window.location.href = url;
         }
 
@@ -769,6 +854,7 @@
                         d.department = getSelectedDepartments().join(',');
                         d.shift = getSelectedShifts().join(',');
                         d.shiftGroup = getSelectedShiftGroups().join(',');
+                        d.status = getSelectedStatuses().join(',');
                     },
                     headers: {
                         'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
@@ -809,6 +895,7 @@
                     { data: 'personnel', className: 'pl-3', orderable: true },
                     { data: 'email', className: 'hidden lg:table-cell', orderable: true },
                     { data: 'branch', className: 'hidden sm:table-cell', orderable: true },
+                    { data: 'status', className: 'text-center', orderable: true },
                     { data: 'code', className: 'hidden 2xl:table-cell', orderable: true },
                     { data: 'classification', className: 'text-center', orderable: true },
                     { data: 'shift', className: 'hidden xl:table-cell', orderable: false },
