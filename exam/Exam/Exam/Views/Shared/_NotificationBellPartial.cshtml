@@ -257,17 +257,17 @@
 <script>
     (function () {
         if (!window.showAppToast) {
-            window.showAppToast = function (type, title, message) {
+            window.showAppToast = function (type, title, message, customDurationMs) {
                 let container = document.getElementById('appGlobalToastContainer');
                 if (!container) {
                     container = document.createElement('div');
                     container.id = 'appGlobalToastContainer';
-                    container.className = 'fixed top-5 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-[999999] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0';
+                    container.className = 'fixed top-5 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-[999999] flex flex-col gap-2.5 pointer-events-none max-w-md w-full px-4 sm:px-0';
                     document.body.appendChild(container);
                 }
 
                 const toast = document.createElement('div');
-                toast.className = 'pointer-events-auto transform translate-y-[-16px] opacity-0 transition-all duration-300 ease-out flex items-start gap-3 p-4 rounded-2xl shadow-2xl backdrop-blur-xl border text-xs select-none';
+                toast.className = 'pointer-events-auto transform translate-y-[-16px] opacity-0 transition-all duration-300 ease-out flex items-start gap-3 p-4 rounded-2xl shadow-2xl backdrop-blur-xl border text-xs select-none relative overflow-hidden';
 
                 let iconHtml = '';
                 let bgBorder = '';
@@ -292,27 +292,42 @@
                     progressBg = 'bg-indigo-400';
                 }
 
+                const msgLen = String(message || '').length;
+                const durationMs = (typeof customDurationMs === 'number' && customDurationMs > 0)
+                    ? customDurationMs
+                    : ((t === 'error' || t === 'danger' || t === 'warning' || msgLen > 90) ? 8000 : 5000);
+
                 toast.className += ' ' + bgBorder;
                 toast.innerHTML = `
                     ${iconHtml}
                     <div class="flex-1 min-w-0 pr-1">
                         <h5 class="font-black text-xs text-white leading-snug">${title || ''}</h5>
-                        ${message ? `<p class="text-[11px] opacity-80 mt-0.5 leading-normal break-words">${message}</p>` : ''}
+                        ${message ? `<p class="text-[11px] opacity-85 mt-0.5 leading-relaxed break-words select-text">${message}</p>` : ''}
                     </div>
-                    <button type="button" class="text-white/40 hover:text-white transition-colors text-xs p-1 shrink-0" onclick="this.parentElement.remove()">
+                    <button type="button" class="text-white/50 hover:text-white transition-colors text-xs p-1 shrink-0" onclick="this.parentElement.remove()">
                         <i class="fas fa-times"></i>
                     </button>
                     <div class="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl overflow-hidden bg-white/10">
-                        <div class="h-full ${progressBg} transition-all ease-linear" style="width: 100%; transition-duration: 3500ms;"></div>
+                        <div class="toast-progress-bar h-full ${progressBg}" style="width: 100%; transition: width ${durationMs}ms linear;"></div>
                     </div>
                 `;
 
                 container.appendChild(toast);
 
+                const progressBar = toast.querySelector('.toast-progress-bar');
+                let remainingMs = durationMs;
+                let startedAt = Date.now();
+                let closeTimer = null;
+
+                const dismissToast = () => {
+                    toast.classList.remove('translate-y-0', 'opacity-100');
+                    toast.classList.add('translate-y-[-8px]', 'opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                };
+
                 requestAnimationFrame(() => {
                     toast.classList.remove('translate-y-[-16px]', 'opacity-0');
                     toast.classList.add('translate-y-0', 'opacity-100');
-                    const progressBar = toast.querySelector(`.${progressBg}`);
                     if (progressBar) {
                         requestAnimationFrame(() => {
                             progressBar.style.width = '0%';
@@ -320,11 +335,32 @@
                     }
                 });
 
-                setTimeout(() => {
-                    toast.classList.remove('translate-y-0', 'opacity-100');
-                    toast.classList.add('translate-y-[-8px]', 'opacity-0');
-                    setTimeout(() => toast.remove(), 300);
-                }, 3500);
+                closeTimer = setTimeout(dismissToast, remainingMs);
+
+                toast.addEventListener('mouseenter', () => {
+                    if (closeTimer) {
+                        clearTimeout(closeTimer);
+                        closeTimer = null;
+                    }
+                    const elapsed = Date.now() - startedAt;
+                    remainingMs = Math.max(2000, remainingMs - elapsed);
+                    if (progressBar) {
+                        const pct = Math.max(5, Math.min(100, (remainingMs / durationMs) * 100));
+                        progressBar.style.transition = 'none';
+                        progressBar.style.width = `${pct}%`;
+                    }
+                });
+
+                toast.addEventListener('mouseleave', () => {
+                    startedAt = Date.now();
+                    if (progressBar) {
+                        requestAnimationFrame(() => {
+                            progressBar.style.transition = `width ${remainingMs}ms linear`;
+                            progressBar.style.width = '0%';
+                        });
+                    }
+                    closeTimer = setTimeout(dismissToast, remainingMs);
+                });
             };
         }
 

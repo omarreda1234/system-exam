@@ -35,7 +35,23 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
             <h2 class="text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Batch Management</h2>
-            <p class="text-xl font-bold">Training Cycles</p>
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <p class="text-xl font-bold">Training Cycles</p>
+                @{
+                    var totalBatchesCount = Model?.Count() ?? 0;
+                    var activeBatchesCount = Model?.Count(w => w.IsActive) ?? 0;
+                }
+                <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+                    @totalBatchesCount Total Waves
+                </span>
+                <span id="wavesHeaderActiveBadge" data-active-count="@activeBatchesCount" class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider @(activeBatchesCount > 0 ? "bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800" : "bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800 dark:border-slate-700") flex items-center gap-1.5">
+                    @if (activeBatchesCount > 0)
+                    {
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    }
+                    @activeBatchesCount @(activeBatchesCount == 1 ? "Active Wave" : "Active Waves")
+                </span>
+            </div>
         </div>
         
         <div class="flex items-center gap-3 flex-wrap">
@@ -2964,6 +2980,14 @@ Eltarshoubi Training Academy Team`
                                     Done / انتهت
                                 </span>
                             `;
+                        }
+                        const activeBadge = document.getElementById('wavesHeaderActiveBadge');
+                        if (activeBadge) {
+                            let curCount = parseInt(activeBadge.getAttribute('data-active-count') || '0', 10);
+                            curCount = Math.max(0, curCount + (targetIsActive ? 1 : -1));
+                            activeBadge.setAttribute('data-active-count', curCount);
+                            activeBadge.className = `px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${curCount > 0 ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800' : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800 dark:border-slate-700'} flex items-center gap-1.5`;
+                            activeBadge.innerHTML = `${curCount > 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>' : ''}${curCount} ${curCount === 1 ? 'Active Wave' : 'Active Waves'}`;
                         }
                     }
                 } else {

@@ -76,7 +76,7 @@ namespace Exam.Controllers
         public async Task<IActionResult> GetWaveCurriculumFlowData(int waveId)
         {
             if (waveId <= 0)
-                return Json(new { success = false, message = "معرّف الويف غير صالح." });
+                return Json(new { success = false, message = "Invalid wave identifier." });
 
             try
             {
@@ -91,7 +91,7 @@ namespace Exam.Controllers
                     WHERE Id = @WaveId", new { WaveId = waveId });
 
                 if (wave == null)
-                    return Json(new { success = false, message = "الويف المحدد غير موجود." });
+                    return Json(new { success = false, message = "Selected training wave was not found." });
 
                 // 2. Fetch Weights
                 var weightsRow = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
@@ -242,7 +242,7 @@ namespace Exam.Controllers
                             JOIN dbo.AspNetRoles r WITH (NOLOCK) ON ur.RoleId = r.Id 
                             WHERE ur.UserId = u.Id
                         ), 'Trainee') AS RoleName,
-                        ISNULL(b.BranchName, N'غير محدد') AS BranchName,
+                        ISNULL(b.BranchName, 'Unassigned') AS BranchName,
                         uwc.Score AS CurrentCertScore,
                         uwc.CertificateCode,
                         ISNULL(uwc.FileUploaded, 0) AS FileUploaded
@@ -373,7 +373,7 @@ namespace Exam.Controllers
                     if (isPassed) eligibleCount++;
                     if (hasCert) certifiedCount++;
 
-                    string eligibilityStatus = isPassed ? "مؤهل للاعتماد والشهادة" : "أقل من درجة النجاح المطلوبة";
+                    string eligibilityStatus = isPassed ? "Eligible for Certification" : "Below Passing Threshold";
 
                     traineesGradebook.Add(new
                     {
@@ -463,7 +463,7 @@ namespace Exam.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "حدث خطأ أثناء تحميل بيانات فلو المنهج: " + ex.Message });
+                return Json(new { success = false, message = "Failed to load curriculum flow data: " + ex.Message });
             }
         }
 
@@ -485,12 +485,12 @@ namespace Exam.Controllers
         public async Task<IActionResult> SaveCurriculumFlowWeights([FromBody] CurriculumWeightsModel model)
         {
             if (model == null || model.WaveId <= 0)
-                return Json(new { success = false, message = "معرّف الويف غير صالح." });
+                return Json(new { success = false, message = "Invalid wave identifier." });
 
             decimal totalWeights = model.QuizzesWeight + model.CategoryExamsWeight + model.AssignmentsWeight + model.FinalExamWeight;
             if (Math.Abs(totalWeights - 100m) > 0.01m)
             {
-                return Json(new { success = false, message = $"مجموع الأوزان والدرجات يجب أن يساوي 100 درجة بالضبط (المجموع الحالي: {totalWeights} درجة)." });
+                return Json(new { success = false, message = $"Total grading weights must equal exactly 100% (current sum: {totalWeights}%)." });
             }
 
             try
@@ -524,11 +524,11 @@ namespace Exam.Controllers
                     PassingPercentage = model.PassingPercentage > 0 ? model.PassingPercentage : 60m
                 });
 
-                return Json(new { success = true, message = "تم حفظ توزيع درجات فلو المنهج بنجاح." });
+                return Json(new { success = true, message = "Curriculum grading weight matrix saved successfully." });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "خطأ في حفظ الأوزان: " + ex.Message });
+                return Json(new { success = false, message = "Failed to save grading weights: " + ex.Message });
             }
         }
 
@@ -566,27 +566,27 @@ namespace Exam.Controllers
 
             bool isPassed = totalDegree >= model.PassingThreshold;
 
-            string gradeRating = "راسب (Fail)";
+            string gradeRating = "Fail";
             string ratingColor = "rose";
-            if (totalDegree >= 85m) { gradeRating = "ممتاز (Excellent)"; ratingColor = "emerald"; }
-            else if (totalDegree >= 75m) { gradeRating = "جيد جداً (Very Good)"; ratingColor = "blue"; }
-            else if (totalDegree >= 65m) { gradeRating = "جيد (Good)"; ratingColor = "indigo"; }
-            else if (totalDegree >= model.PassingThreshold) { gradeRating = "مقبول (Pass)"; ratingColor = "amber"; }
+            if (totalDegree >= 85m) { gradeRating = "Excellent"; ratingColor = "emerald"; }
+            else if (totalDegree >= 75m) { gradeRating = "Very Good"; ratingColor = "blue"; }
+            else if (totalDegree >= 65m) { gradeRating = "Good"; ratingColor = "indigo"; }
+            else if (totalDegree >= model.PassingThreshold) { gradeRating = "Pass"; ratingColor = "amber"; }
 
             string mockCertificateCode = isPassed 
                 ? $"WTTA-{DateTime.Now.Year}-SIM-{new Random().Next(1000, 9999)}"
-                : "غير مؤهل لصدور الشهادة";
+                : "Not Eligible for Issuance";
 
             var stepsLog = new List<string>
             {
-                $"المرحلة 1: كويزات التوبيكس ({model.QuizzesAvg}% × وزن {model.QuizzesWeight}%) = {qContrib} درجة من إجمالي الشهادة.",
-                $"المرحلة 2: امتحانات الكاتيجوريز ({model.CategoryExamsAvg}% × وزن {model.CategoryExamsWeight}%) = {cContrib} درجة من إجمالي الشهادة.",
-                $"المرحلة 3: التكليفات الدورية ({model.AssignmentsAvg}% × وزن {model.AssignmentsWeight}%) = {aContrib} درجة من إجمالي الشهادة.",
-                $"المرحلة 4: الامتحان الفاينال الشامل ({model.WaveFinalScore}% × وزن {model.FinalExamWeight}%) = {fContrib} درجة من إجمالي الشهادة.",
-                $"النتيجة المركبة: {qContrib} + {cContrib} + {aContrib} + {fContrib} = {totalDegree} / 100 درجة.",
+                $"Stage 1 — Topic Quizzes: {model.QuizzesAvg}% × {model.QuizzesWeight}% weight = {qContrib} pts.",
+                $"Stage 2 — Category Exams: {model.CategoryExamsAvg}% × {model.CategoryExamsWeight}% weight = {cContrib} pts.",
+                $"Stage 3 — Periodic Assignments: {model.AssignmentsAvg}% × {model.AssignmentsWeight}% weight = {aContrib} pts.",
+                $"Stage 4 — Wave Final Exam: {model.WaveFinalScore}% × {model.FinalExamWeight}% weight = {fContrib} pts.",
+                $"Composite Weighted Score: {qContrib} + {cContrib} + {aContrib} + {fContrib} = {totalDegree} / 100 pts.",
                 isPassed 
-                    ? $"القرار: المتدرب حقق {totalDegree}% (أعلى من حد النجاح {model.PassingThreshold}%) ⬅️ اعتماد الشهادة بنجاح!"
-                    : $"القرار: المتدرب حقق {totalDegree}% (أقل من حد النجاح {model.PassingThreshold}%) ⬅️ يتطلب إعادة أو تحسين إحدى المراحل."
+                    ? $"Outcome: Composite score ({totalDegree}%) meets minimum threshold ({model.PassingThreshold}%) — Official Certificate Approved."
+                    : $"Outcome: Composite score ({totalDegree}%) is below minimum threshold ({model.PassingThreshold}%) — Remediation required."
             };
 
             return Json(new

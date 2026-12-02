@@ -1,288 +1,360 @@
 @{
     Layout = "~/Views/Shared/_DashboardLayout.cshtml";
-    ViewData["Title"] = "Wave Curriculum & Assessment Flow Tracker";
+    ViewData["Title"] = "Curriculum & Assessment Flow";
     var waves = ViewBag.Waves as IEnumerable<dynamic> ?? new List<dynamic>();
     int activeWaveId = ViewBag.ActiveWaveId != null ? (int)ViewBag.ActiveWaveId : 0;
 }
 
-<div class="space-y-6 animate-fade-in" dir="rtl">
-    <!-- Header & Breadcrumbs -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div>
-            <div class="flex items-center gap-2 text-xs text-slate-400 mb-1 font-medium">
-                <a href="@Url.Action("Dashboard", "Admin")" class="hover:text-purple-600 transition-colors">لوحة التحكم</a>
-                <span>/</span>
-                <span>عمليات الويفات</span>
-                <span>/</span>
-                <span class="text-slate-700 dark:text-slate-300 font-bold">متابعة فلو المنهج والتقييمات</span>
-            </div>
-            <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-purple-500/20">
-                    <i class="fas fa-project-diagram text-lg"></i>
+<style>
+    .no-spin-arrows::-webkit-inner-spin-button,
+    .no-spin-arrows::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .no-spin-arrows {
+        -moz-appearance: textfield;
+    }
+</style>
+
+<div class="space-y-6 animate-fade-in text-left" dir="ltr">
+    <!-- Executive Header Card -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+            <div>
+                <div class="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 mb-2">
+                    <a href="@Url.Action("Index", "Admin")" class="hover:text-brand-600 transition-colors">Dashboard</a>
+                    <span>/</span>
+                    <a href="@Url.Action("Waves", "Admin")" class="hover:text-brand-600 transition-colors">Training Batches</a>
+                    <span>/</span>
+                    <span class="text-brand-600 dark:text-brand-400">Curriculum Flow</span>
                 </div>
-                <div>
-                    <h1 class="text-xl font-black text-slate-900 dark:text-white">Wave Curriculum & Assessment Flow Tracker</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        متابعة شجرة المنهج: كويزات التوبيكس ⬅️ امتحانات الكاتيجوريز ⬅️ التكليفات ⬅️ الفاينال الشامل ⬅️ رصد الدرجة النهائية والشهادة.
-                    </p>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-900 dark:bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0">
+                        <i class="fas fa-sitemap text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">Curriculum & Assessment Flow</h1>
+                            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Weighted Pipeline
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                            End-to-end academic progression across Topic Quizzes, Category Exams, Periodic Assignments, Wave Final, and Certification.
+                        </p>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Wave Selector -->
-            <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <i class="fas fa-water text-purple-600 text-sm"></i>
-                <select id="curriculumWaveSelect" onchange="loadCurriculumFlowData()" class="bg-transparent text-xs font-bold text-slate-800 dark:text-white focus:outline-none cursor-pointer">
-                    @foreach (var w in waves)
-                    {
-                        <option value="@w.Id" selected="@(w.Id == activeWaveId)">@w.WaveName</option>
-                    }
-                </select>
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Wave Selector -->
+                <div class="flex items-center gap-2.5 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <i class="fas fa-water text-brand-600 dark:text-brand-400 text-xs"></i>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Batch:</span>
+                    <select id="curriculumWaveSelect" onchange="loadCurriculumFlowData()" class="bg-transparent text-xs font-black text-slate-900 dark:text-white focus:outline-none cursor-pointer pr-2">
+                        @foreach (var w in waves)
+                        {
+                            <option value="@w.Id" selected="@(w.Id == activeWaveId)" class="bg-white dark:bg-slate-900">@w.WaveName</option>
+                        }
+                    </select>
+                </div>
+
+                <button onclick="openWeightsModal()" type="button" class="px-5 py-3 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-2xs active:scale-95" title="Configure Certificate Grading Weights">
+                    <i class="fas fa-sliders-h text-brand-600 dark:text-brand-400"></i>
+                    <span>Grading Weights</span>
+                </button>
+
+                <button onclick="switchFlowTab('simulator')" type="button" class="px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-2 shadow-md shadow-brand-600/20 active:scale-95">
+                    <i class="fas fa-flask"></i>
+                    <span>Score Simulator</span>
+                </button>
             </div>
-
-            <button onclick="openWeightsModal()" type="button" class="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 text-xs font-bold transition-all flex items-center gap-2 shadow-xs" title="Configure Certificate Grading Weights">
-                <i class="fas fa-sliders-h"></i>
-                <span>Grading Weights Matrix</span>
-            </button>
-
-            <button onclick="switchFlowTab('simulator')" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black transition-all flex items-center gap-2 shadow-sm">
-                <i class="fas fa-vial"></i>
-                <span>محاكي الفلو (Test Lab)</span>
-            </button>
         </div>
     </div>
 
-    <!-- KPI Metric Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <!-- 1. Categories -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">الكاتيجوريز</span>
-                <i class="fas fa-folder text-indigo-500"></i>
+    <!-- Executive KPI Metric Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
+        <!-- 1. Modules & Topics -->
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Modules</span>
+                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-xs">
+                    <i class="fas fa-folder-tree"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiCategoriesCount" class="text-2xl font-black text-slate-900 dark:text-white font-mono">0</span>
-                <span class="text-[10px] text-slate-400">قسم رئيسي</span>
+            <div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpiCategoriesCount" class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">0</span>
+                    <span class="text-[11px] font-bold text-slate-400">Categories</span>
+                </div>
+                <span id="kpiTopicsCount" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 block font-semibold">0 Registered Topics</span>
             </div>
-            <span id="kpiTopicsCount" class="text-[10px] text-slate-500 mt-1 block font-medium">0 توبيك مسجل</span>
         </div>
 
         <!-- 2. Topic Quizzes -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">كويزات التوبيكس</span>
-                <i class="fas fa-bolt text-purple-500"></i>
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Topic Quizzes</span>
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs">
+                    <i class="fas fa-bolt"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiQuizzesCount" class="text-2xl font-black text-purple-600 dark:text-purple-400 font-mono">0</span>
-                <span class="text-[10px] text-slate-400">كويز مجدول</span>
+            <div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpiQuizzesCount" class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">0</span>
+                    <span class="text-[11px] font-bold text-slate-400">Scheduled</span>
+                </div>
+                <span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold mt-1.5 block">Weight: <span id="lblQuizzesWeight">25</span>%</span>
             </div>
-            <span class="text-[10px] text-purple-700 dark:text-purple-300 font-bold mt-1 block">وزن الشهادة: <span id="lblQuizzesWeight">25</span>%</span>
         </div>
 
         <!-- 3. Category Exams -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">امتحانات الكاتيجوريز</span>
-                <i class="fas fa-layer-group text-sky-500"></i>
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Category Exams</span>
+                <div class="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs">
+                    <i class="fas fa-layer-group"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiCategoryExamsCount" class="text-2xl font-black text-sky-600 dark:text-sky-400 font-mono">0</span>
-                <span class="text-[10px] text-slate-400">امتحان مجمع</span>
+            <div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpiCategoryExamsCount" class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">0</span>
+                    <span class="text-[11px] font-bold text-slate-400">Configured</span>
+                </div>
+                <span class="text-[11px] text-sky-600 dark:text-sky-400 font-bold mt-1.5 block">Weight: <span id="lblCatExamsWeight">25</span>%</span>
             </div>
-            <span class="text-[10px] text-sky-700 dark:text-sky-300 font-bold mt-1 block">وزن الشهادة: <span id="lblCatExamsWeight">25</span>%</span>
         </div>
 
-        <!-- 4. Assignments -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">التكليفات الدورية</span>
-                <i class="fas fa-tasks text-amber-500"></i>
+        <!-- 4. Periodic Assignments -->
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Assignments</span>
+                <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs">
+                    <i class="fas fa-clipboard-check"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiAssignmentsCount" class="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">0</span>
-                <span class="text-[10px] text-slate-400">تكليف مطلوب</span>
+            <div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpiAssignmentsCount" class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">0</span>
+                    <span class="text-[11px] font-bold text-slate-400">Active Tasks</span>
+                </div>
+                <span class="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-1.5 block">Weight: <span id="lblAssignmentsWeight">15</span>%</span>
             </div>
-            <span class="text-[10px] text-amber-700 dark:text-amber-300 font-bold mt-1 block">وزن الشهادة: <span id="lblAssignmentsWeight">15</span>%</span>
         </div>
 
         <!-- 5. Wave Final Exam -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">الفاينال الشامل</span>
-                <i class="fas fa-graduation-cap text-emerald-500"></i>
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Wave Final</span>
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiFinalExamStatus" class="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono">جاهز</span>
+            <div>
+                <div class="flex items-center gap-1.5 min-h-[36px]">
+                    <span id="kpiFinalExamStatus" class="px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Checking...</span>
+                </div>
+                <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-1.5 block">Weight: <span id="lblFinalExamWeight">35</span>%</span>
             </div>
-            <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold mt-1 block">وزن الشهادة: <span id="lblFinalExamWeight">35</span>%</span>
         </div>
 
-        <!-- 6. Enrolled & Certified -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-[11px] font-bold">المتدربين والشهادات</span>
-                <i class="fas fa-award text-rose-500"></i>
+        <!-- 6. Certification Eligibility -->
+        <div class="bg-white dark:bg-slate-900 rounded-[24px] p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Certification</span>
+                <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center text-xs">
+                    <i class="fas fa-award"></i>
+                </div>
             </div>
-            <div class="flex items-baseline gap-1.5">
-                <span id="kpiEligibleCount" class="text-2xl font-black text-slate-900 dark:text-white font-mono">0</span>
-                <span class="text-[10px] text-slate-400">/ <span id="kpiTotalEnrolled">0</span> مستحق</span>
+            <div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpiEligibleCount" class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">0</span>
+                    <span class="text-xs font-bold text-slate-400">/ <span id="kpiTotalEnrolled">0</span> Eligible</span>
+                </div>
+                <span id="kpiCertifiedText" class="text-[11px] text-brand-600 dark:text-brand-400 font-bold mt-1.5 block">0 Certificates Issued</span>
             </div>
-            <span id="kpiCertifiedText" class="text-[10px] text-emerald-600 font-bold mt-1 block">0 شهادة معتمدة</span>
         </div>
     </div>
 
-    <!-- Flow Navigation Tabs -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-2 border border-slate-200/80 dark:border-slate-800 flex flex-wrap gap-2 shadow-xs">
-        <button type="button" onclick="switchFlowTab('tree')" id="tabBtn-tree"
-                class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 bg-purple-600 text-white shadow-sm">
-            <i class="fas fa-sitemap"></i>
-            <span>خريطة وشجرة المنهج (Curriculum Hierarchy Map)</span>
-        </button>
+    <!-- Segmented Navigation Bar -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-2 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="switchFlowTab('tree')" id="tabBtn-tree"
+                    class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 bg-slate-900 dark:bg-brand-600 text-white shadow-sm">
+                <i class="fas fa-diagram-project text-[11px]"></i>
+                <span>Curriculum Architecture</span>
+            </button>
 
-        <button type="button" onclick="switchFlowTab('gradebook')" id="tabBtn-gradebook"
-                class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800">
-            <i class="fas fa-user-graduate"></i>
-            <span>سجل درجات المتدربين والشهادة (Trainees Audit Gradebook)</span>
-            <span id="tabBadgeTraineesCount" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
-        </button>
+            <button type="button" onclick="switchFlowTab('gradebook')" id="tabBtn-gradebook"
+                    class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+                <i class="fas fa-user-graduate text-[11px]"></i>
+                <span>Trainee Audit Gradebook</span>
+                <span id="tabBadgeTraineesCount" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+            </button>
 
-        <button type="button" onclick="switchFlowTab('simulator')" id="tabBtn-simulator"
-                class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800">
-            <i class="fas fa-microscope text-purple-500"></i>
-            <span>مختبر ومحاكي الفلو (Interactive Flow Simulator)</span>
-            <span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">Test Lab</span>
-        </button>
+            <button type="button" onclick="switchFlowTab('simulator')" id="tabBtn-simulator"
+                    class="flow-nav-tab px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+                <i class="fas fa-flask text-[11px]"></i>
+                <span>Score Simulator</span>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800">Lab</span>
+            </button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-2 pr-3 text-[11px] font-bold text-slate-400">
+            <i class="fas fa-shield-halved text-brand-600"></i>
+            <span>Pass Threshold: <strong id="lblNavPassingThreshold" class="text-slate-800 dark:text-white">60%</strong></span>
+        </div>
     </div>
 
     <!-- ============================================================ -->
-    <!-- TAB 1: CURRICULUM HIERARCHY MAP                              -->
+    <!-- TAB 1: CURRICULUM ARCHITECTURE                               -->
     <!-- ============================================================ -->
     <div id="tabContent-tree" class="flow-tab-content space-y-6">
-        <!-- Visual Progression Pipeline Banner -->
-        <div class="bg-gradient-to-l from-slate-900 via-indigo-950 to-purple-950 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden">
-            <div class="flex flex-col lg:flex-row items-center justify-between gap-6 relative z-10">
-                <div class="space-y-1 text-center lg:text-right">
-                    <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/10 text-purple-300 border border-white/10">
-                        Visual Curriculum Workflow
+        <!-- Executive Assessment Pipeline Strip -->
+        <div class="bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white rounded-[28px] p-6 sm:p-7 shadow-lg relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-56 h-56 bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-6 relative z-10">
+                <div class="space-y-1.5 max-w-md">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.18em] bg-white/10 text-brand-300 border border-white/10">
+                        <i class="fas fa-route text-[9px]"></i> Composite Evaluation Pipeline
                     </span>
-                    <h3 class="text-lg font-black text-white">مسار التقييم المتكامل للويف التدريبي</h3>
-                    <p class="text-xs text-purple-200/80 max-w-xl leading-relaxed">
-                        يتدرج المتدرب من كويزات الموضوعات السريعة حتى الامتحان الشامل، وتُحسب النسبة الإجمالية تلقائياً لتحديد الاستحقاق الرسمي لشهادة الاعتماد.
+                    <h3 class="text-base sm:text-lg font-black text-white tracking-tight">Standardized Batch Grading Architecture</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Trainee performance is aggregated across four weighted assessment stages to compute final certification eligibility out of 100 points.
                     </p>
                 </div>
 
-                <!-- Step badges -->
-                <div class="flex flex-wrap items-center justify-center gap-3 text-xs font-bold" dir="ltr">
-                    <div class="flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-2 rounded-xl backdrop-blur-xs">
-                        <span class="w-6 h-6 rounded-lg bg-purple-500 text-white flex items-center justify-center text-xs font-black">1</span>
-                        <span>Topic Quizzes (25%)</span>
+                <!-- Pipeline Stages -->
+                <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                    <div class="flex items-center gap-2.5 bg-slate-800/90 border border-slate-700/80 px-3.5 py-2.5 rounded-2xl">
+                        <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-[11px] font-black">1</span>
+                        <div>
+                            <span class="block text-white text-xs font-black">Topic Quizzes</span>
+                            <span class="text-[10px] text-indigo-400 font-mono"><span class="pipe-q-weight">25</span>% Weight</span>
+                        </div>
                     </div>
-                    <i class="fas fa-chevron-right text-purple-300 text-xs hidden sm:inline"></i>
-                    <div class="flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-2 rounded-xl backdrop-blur-xs">
-                        <span class="w-6 h-6 rounded-lg bg-sky-500 text-white flex items-center justify-center text-xs font-black">2</span>
-                        <span>Category Exams (25%)</span>
+                    <i class="fas fa-arrow-right text-slate-600 text-xs hidden sm:inline"></i>
+
+                    <div class="flex items-center gap-2.5 bg-slate-800/90 border border-slate-700/80 px-3.5 py-2.5 rounded-2xl">
+                        <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center text-[11px] font-black">2</span>
+                        <div>
+                            <span class="block text-white text-xs font-black">Category Exams</span>
+                            <span class="text-[10px] text-sky-400 font-mono"><span class="pipe-c-weight">25</span>% Weight</span>
+                        </div>
                     </div>
-                    <i class="fas fa-chevron-right text-purple-300 text-xs hidden sm:inline"></i>
-                    <div class="flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-2 rounded-xl backdrop-blur-xs">
-                        <span class="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-black">3</span>
-                        <span>Assignments (15%)</span>
+                    <i class="fas fa-arrow-right text-slate-600 text-xs hidden sm:inline"></i>
+
+                    <div class="flex items-center gap-2.5 bg-slate-800/90 border border-slate-700/80 px-3.5 py-2.5 rounded-2xl">
+                        <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-[11px] font-black">3</span>
+                        <div>
+                            <span class="block text-white text-xs font-black">Assignments</span>
+                            <span class="text-[10px] text-amber-400 font-mono"><span class="pipe-a-weight">15</span>% Weight</span>
+                        </div>
                     </div>
-                    <i class="fas fa-chevron-right text-purple-300 text-xs hidden sm:inline"></i>
-                    <div class="flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-2 rounded-xl backdrop-blur-xs">
-                        <span class="w-6 h-6 rounded-lg bg-emerald-500 text-white flex items-center justify-center text-xs font-black">4</span>
-                        <span>Wave Final (35%)</span>
+                    <i class="fas fa-arrow-right text-slate-600 text-xs hidden sm:inline"></i>
+
+                    <div class="flex items-center gap-2.5 bg-slate-800/90 border border-slate-700/80 px-3.5 py-2.5 rounded-2xl">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-[11px] font-black">4</span>
+                        <div>
+                            <span class="block text-white text-xs font-black">Wave Final</span>
+                            <span class="text-[10px] text-emerald-400 font-mono"><span class="pipe-f-weight">35</span>% Weight</span>
+                        </div>
                     </div>
-                    <i class="fas fa-equals text-purple-300 text-xs hidden sm:inline"></i>
-                    <div class="flex items-center gap-2 bg-purple-500/40 border border-purple-400/30 px-3.5 py-2 rounded-xl">
-                        <i class="fas fa-award text-amber-300"></i>
-                        <span>Certificate</span>
+                    <i class="fas fa-equals text-slate-500 text-xs hidden sm:inline"></i>
+
+                    <div class="flex items-center gap-2.5 bg-brand-600/20 border border-brand-500/40 px-4 py-2.5 rounded-2xl">
+                        <i class="fas fa-award text-brand-400 text-sm"></i>
+                        <div>
+                            <span class="block text-white text-xs font-black">Certificate</span>
+                            <span class="text-[10px] text-brand-300 font-mono">Pass &ge; <span class="pipe-pass-weight">60</span>%</span>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Categories & Topics Tree Container -->
+        <!-- Categories & Topics Architecture Container -->
         <div class="space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
                 <div>
-                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <i class="fas fa-network-wired text-purple-600"></i>
-                        <span>خريطة الأقسام، الكويزات، والامتحانات</span>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2 tracking-tight">
+                        <i class="fas fa-layer-group text-brand-600"></i>
+                        <span>Module & Assessment Hierarchy</span>
                     </h3>
-                    <p class="text-xs text-slate-500">كل قسم وتوبيكاته وحالة كويزاته وامتحانه الفاينال أو امتحانه المباشر.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Breakdown of curriculum categories, linked topic quizzes, module finals, assignments, and wave final exam.</p>
                 </div>
-                <div class="flex items-center gap-2">
-                    <a href="@Url.Action("Quizzes", "Admin")" class="text-xs font-bold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-xl border border-purple-200 transition-all">
-                        <i class="fas fa-plus mr-1"></i> إضافة كويز جديد
+                <div class="flex items-center gap-2.5">
+                    <a href="@Url.Action("Quizzes", "Admin")" class="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 transition-all flex items-center gap-1.5 shadow-2xs">
+                        <i class="fas fa-bolt text-indigo-500"></i> Manage Quizzes
+                    </a>
+                    <a href="@Url.Action("Create", "Exams")" class="text-[11px] font-black uppercase tracking-wider text-white bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-xs">
+                        <i class="fas fa-plus"></i> Schedule Exam
                     </a>
                 </div>
             </div>
 
             <div id="categoriesTreeContainer" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div class="col-span-full p-12 text-center text-slate-400">
-                    <i class="fas fa-spinner fa-spin text-2xl mb-2 text-purple-600"></i>
-                    <p class="text-xs">جاري تحميل شجرة المنهج والتقييمات...</p>
+                <div class="col-span-full p-12 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800">
+                    <i class="fas fa-circle-notch fa-spin text-2xl mb-3 text-brand-600"></i>
+                    <p class="text-xs font-bold uppercase tracking-wider">Loading curriculum hierarchy...</p>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- ============================================================ -->
-    <!-- TAB 2: TRAINEES AUDIT GRADEBOOK                              -->
+    <!-- TAB 2: TRAINEE AUDIT GRADEBOOK                               -->
     <!-- ============================================================ -->
     <div id="tabContent-gradebook" class="flow-tab-content hidden space-y-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <div class="bg-white dark:bg-slate-900 rounded-[32px] p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <i class="fas fa-user-check text-purple-600"></i>
-                        <span>سجل رصد درجات متدربي الويف وحالة الشهادة</span>
-                    </h3>
-                    <p class="text-xs text-slate-500">حساب فوري للمجموع المركب من 100 درجة واستحقاق شهادة الاعتماد الأكاديمية.</p>
+                    <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 block mb-1">Cumulative Telemetry</span>
+                    <h3 class="text-lg font-black text-slate-900 dark:text-white tracking-tight">Trainee Composite Gradebook & Certification Audit</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Real-time weighted rollup out of 100 points and official certification eligibility status.</p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <div class="relative w-64">
-                        <i class="fas fa-search absolute right-3 top-2.5 text-xs text-slate-400"></i>
-                        <input type="text" id="traineeGradebookSearch" onkeyup="filterTraineeGradebook()" placeholder="بحث بالاسم، الكود، أو الفرع..."
-                               class="w-full text-xs font-medium pr-8 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500" />
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative w-full sm:w-64">
+                        <i class="fas fa-search absolute left-3.5 top-3 text-xs text-slate-400"></i>
+                        <input type="text" id="traineeGradebookSearch" onkeyup="filterTraineeGradebook()" placeholder="Search name, code, or branch..."
+                               class="w-full text-xs font-semibold pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-white focus:outline-none focus:border-brand-500 transition-colors" />
                     </div>
 
-                    <select id="traineeStatusFilter" onchange="filterTraineeGradebook()" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                        <option value="all">جميع الحالات</option>
-                        <option value="passed">مؤهل للشهادة (ناجح)</option>
-                        <option value="failed">أقل من النسبة (راسب)</option>
-                        <option value="certified">تم إصدار الشهادة له</option>
+                    <select id="traineeStatusFilter" onchange="filterTraineeGradebook()" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-brand-500">
+                        <option value="all">All Statuses</option>
+                        <option value="passed">Eligible (Passed)</option>
+                        <option value="failed">Below Threshold</option>
+                        <option value="certified">Certificate Issued</option>
                     </select>
 
-                    <button onclick="exportGradebookToExcel()" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs">
-                        <i class="fas fa-file-excel"></i>
-                        <span>تصدير Excel</span>
+                    <button onclick="exportGradebookToExcel()" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-2 transition-all shadow-xs active:scale-95">
+                        <i class="fas fa-file-csv"></i>
+                        <span>Export CSV</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Table -->
+            <!-- Gradebook Table -->
             <div class="overflow-x-auto">
-                <table class="w-full text-right text-xs" id="curriculumGradebookTable">
-                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
+                <table class="w-full text-left text-xs" id="curriculumGradebookTable">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-[10px] font-black uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                         <tr>
-                            <th class="p-3.5">المتدرب</th>
-                            <th class="p-3.5">الفرع والدور</th>
-                            <th class="p-3.5 text-center">كويزات التوبيكس (<span class="header-q-weight">25</span>%)</th>
-                            <th class="p-3.5 text-center">امتحانات الكاتيجوريز (<span class="header-c-weight">25</span>%)</th>
-                            <th class="p-3.5 text-center">التكليفات (<span class="header-a-weight">15</span>%)</th>
-                            <th class="p-3.5 text-center">الفاينال الشامل (<span class="header-f-weight">35</span>%)</th>
-                            <th class="p-3.5 text-center bg-purple-50/50 dark:bg-purple-950/20 text-purple-900 dark:text-purple-300">الدرجة النهائية (/100)</th>
-                            <th class="p-3.5 text-center">حالة الاعتماد</th>
+                            <th class="py-3.5 px-4">Trainee</th>
+                            <th class="py-3.5 px-4">Branch & Role</th>
+                            <th class="py-3.5 px-4 text-center">Topic Quizzes (<span class="header-q-weight">25</span>%)</th>
+                            <th class="py-3.5 px-4 text-center">Category Exams (<span class="header-c-weight">25</span>%)</th>
+                            <th class="py-3.5 px-4 text-center">Assignments (<span class="header-a-weight">15</span>%)</th>
+                            <th class="py-3.5 px-4 text-center">Wave Final (<span class="header-f-weight">35</span>%)</th>
+                            <th class="py-3.5 px-4 text-center bg-slate-100/70 dark:bg-slate-800 text-slate-900 dark:text-white">Composite (/100)</th>
+                            <th class="py-3.5 px-4 text-center">Certification Status</th>
                         </tr>
                     </thead>
                     <tbody id="curriculumGradebookTbody" class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                         <tr>
                             <td colspan="8" class="p-10 text-center text-slate-400">
-                                اختر ويف أعلاه لعرض سجل الدرجات والتحصيل.
+                                Select a training batch above to load trainee gradebook records.
                             </td>
                         </tr>
                     </tbody>
@@ -292,165 +364,166 @@
     </div>
 
     <!-- ============================================================ -->
-    <!-- TAB 3: INTERACTIVE FLOW SIMULATOR & TEST LAB                 -->
+    <!-- TAB 3: INTERACTIVE SCORE SIMULATOR LAB                       -->
     <!-- ============================================================ -->
     <div id="tabContent-simulator" class="flow-tab-content hidden space-y-6">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-8">
-            <div>
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                        Interactive Test Lab
-                    </span>
-                    <h3 class="text-lg font-black text-slate-900 dark:text-white">مختبر محاكاة واختبار فلو المنهج ورصد الدرجة</h3>
+        <div class="bg-white dark:bg-slate-900 rounded-[32px] p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-8">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <div class="flex items-center gap-2.5 mb-1">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800">
+                            Interactive Sandbox
+                        </span>
+                        <h3 class="text-lg font-black text-slate-900 dark:text-white tracking-tight">Curriculum Score & Certification Simulator</h3>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Adjust hypothetical stage averages below to preview how the active grading weight matrix computes final composite scores and certificate eligibility.
+                    </p>
                 </div>
-                <p class="text-xs text-slate-500">
-                    يمكنك تجربة إدخال درجات افتراضية لمراحل المنهج المختلفة (الكويزات، امتحانات الكاتيجوريز، التكليفات، الفاينال) لمعاينة كيفية حساب الدرجة النهائية واختبار استحقاق الشهادة.
-                </p>
+
+                <button type="button" onclick="randomizeSimScores()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-2 self-start sm:self-auto">
+                    <i class="fas fa-dice text-brand-600"></i>
+                    <span>Randomize Scores</span>
+                </button>
             </div>
 
             <!-- Simulator Controls Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                <!-- Sliders Controls -->
-                <div class="space-y-6 bg-slate-50 dark:bg-slate-800/40 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-700/60">
-                    <h4 class="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200/60 pb-2">
-                        1. درجات المتدرب التجريبي في كل مرحلة (%):
-                    </h4>
+                <!-- Stage Sliders -->
+                <div class="space-y-6 bg-slate-50 dark:bg-slate-800/40 p-6 rounded-[24px] border border-slate-200/80 dark:border-slate-800">
+                    <div class="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/60 pb-3">
+                        <h4 class="text-[11px] font-black text-slate-700 dark:text-slate-200 uppercase tracking-[0.16em]">
+                            Hypothetical Stage Performance (%)
+                        </h4>
+                        <span class="text-[11px] font-bold text-slate-400">
+                            Pass Threshold: <strong class="text-brand-600 dark:text-brand-400" id="lblSimPassingThreshold">60%</strong>
+                        </span>
+                    </div>
 
                     <!-- 1. Topic Quizzes Slider -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs font-bold mb-1">
-                            <span class="text-purple-700 dark:text-purple-400 flex items-center gap-1.5">
-                                <i class="fas fa-bolt text-[11px]"></i> متوسط كويزات التوبيكس (Topic Quizzes)
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px]"><i class="fas fa-bolt"></i></span>
+                                Topic Quizzes Average
                             </span>
-                            <span class="font-mono font-black text-slate-900 dark:text-white" id="valSimQuizzes">85%</span>
+                            <span class="font-mono font-black text-sm text-indigo-600 dark:text-indigo-400" id="valSimQuizzes">85%</span>
                         </div>
                         <input type="range" id="simQuizzes" min="0" max="100" value="85" oninput="runLocalSimulation()"
-                               class="w-full accent-purple-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+                               class="w-full accent-indigo-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg" />
                     </div>
 
                     <!-- 2. Category Exams Slider -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs font-bold mb-1">
-                            <span class="text-sky-700 dark:text-sky-400 flex items-center gap-1.5">
-                                <i class="fas fa-layer-group text-[11px]"></i> متوسط امتحانات الكاتيجوريز (Category Exams)
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center text-[10px]"><i class="fas fa-layer-group"></i></span>
+                                Category Exams Average
                             </span>
-                            <span class="font-mono font-black text-slate-900 dark:text-white" id="valSimCatExams">80%</span>
+                            <span class="font-mono font-black text-sm text-sky-600 dark:text-sky-400" id="valSimCatExams">80%</span>
                         </div>
                         <input type="range" id="simCatExams" min="0" max="100" value="80" oninput="runLocalSimulation()"
                                class="w-full accent-sky-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg" />
                     </div>
 
                     <!-- 3. Assignments Slider -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs font-bold mb-1">
-                            <span class="text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                                <i class="fas fa-tasks text-[11px]"></i> متوسط التكليفات الدورية (Continuous Assignments)
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-[10px]"><i class="fas fa-clipboard-check"></i></span>
+                                Periodic Assignments Average
                             </span>
-                            <span class="font-mono font-black text-slate-900 dark:text-white" id="valSimAssignments">90%</span>
+                            <span class="font-mono font-black text-sm text-amber-600 dark:text-amber-400" id="valSimAssignments">90%</span>
                         </div>
                         <input type="range" id="simAssignments" min="0" max="100" value="90" oninput="runLocalSimulation()"
                                class="w-full accent-amber-500 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg" />
                     </div>
 
                     <!-- 4. Final Exam Slider -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs font-bold mb-1">
-                            <span class="text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                                <i class="fas fa-graduation-cap text-[11px]"></i> درجة امتحان الفاينال الشامل (Wave Final Exam)
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px]"><i class="fas fa-graduation-cap"></i></span>
+                                Comprehensive Wave Final Score
                             </span>
-                            <span class="font-mono font-black text-slate-900 dark:text-white" id="valSimFinalExam">75%</span>
+                            <span class="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400" id="valSimFinalExam">75%</span>
                         </div>
                         <input type="range" id="simFinalExam" min="0" max="100" value="75" oninput="runLocalSimulation()"
                                class="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg" />
                     </div>
-
-                    <div class="pt-3 border-t border-slate-200/60 flex items-center justify-between gap-3">
-                        <button type="button" onclick="randomizeSimScores()" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 transition-all flex items-center gap-1.5">
-                            <i class="fas fa-dice"></i>
-                            <span>درجات عشوائية</span>
-                        </button>
-
-                        <div class="text-xs font-bold text-slate-500">
-                            حد النجاح المطلوب: <strong class="text-purple-600" id="lblSimPassingThreshold">60%</strong>
-                        </div>
-                    </div>
                 </div>
 
-                <!-- Simulation Result Card & Step Logs -->
-                <div class="space-y-6">
-                    <!-- Result Summary Card -->
-                    <div class="bg-gradient-to-br from-purple-500/10 via-indigo-500/5 to-purple-500/10 rounded-3xl p-6 border-2 border-purple-500/20 space-y-4">
+                <!-- Simulation Result Card & Audit Trail -->
+                <div class="space-y-5">
+                    <div class="bg-slate-900 dark:bg-slate-950 text-white rounded-[24px] p-6 border border-slate-800 space-y-5 shadow-lg">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-500">الدرجة النهائية المحسوبة (Composite Score):</span>
-                            <span id="simResultBadge" class="px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                مؤهل للاعتماد
+                            <span class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Simulated Composite Score</span>
+                            <span id="simResultBadge" class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                Eligible for Certificate
                             </span>
                         </div>
 
                         <div class="flex items-baseline justify-between">
-                            <div>
-                                <span id="simTotalDegree" class="text-4xl font-black text-purple-700 dark:text-purple-400 font-mono">81.0</span>
-                                <span class="text-sm font-bold text-slate-400">/ 100 درجة</span>
+                            <div class="flex items-baseline gap-2">
+                                <span id="simTotalDegree" class="text-4xl font-black text-white font-mono tracking-tight">81.0</span>
+                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">/ 100 pts</span>
                             </div>
-                            <div class="text-left font-mono">
-                                <span id="simRatingText" class="text-xs font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-xl border border-emerald-200/60">
-                                    جيد جداً (Very Good)
-                                </span>
-                            </div>
+                            <span id="simRatingText" class="text-xs font-black text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-xl border border-emerald-500/30">
+                                Very Good
+                            </span>
                         </div>
 
                         <!-- Progress Bar -->
-                        <div class="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden">
-                            <div id="simProgressBar" class="bg-gradient-to-r from-purple-600 to-emerald-500 h-full transition-all duration-300" style="width: 81%"></div>
+                        <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                            <div id="simProgressBar" class="bg-gradient-to-r from-brand-500 to-emerald-400 h-full transition-all duration-300" style="width: 81%"></div>
                         </div>
 
                         <!-- Contributions Breakdown Grid -->
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 text-center text-xs">
-                            <div class="bg-white/80 dark:bg-slate-800 p-2.5 rounded-xl border border-purple-100 dark:border-slate-700 shadow-2xs">
-                                <span class="text-[10px] text-slate-400 block">كويزات التوبيكس</span>
-                                <strong id="simContribQuizzes" class="text-purple-700 font-mono font-black text-sm">21.3</strong>
-                                <span class="text-[9px] text-slate-400 block">من 25 درجة</span>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-center text-xs">
+                            <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700/70">
+                                <span class="text-[10px] text-slate-400 font-bold block">Quizzes</span>
+                                <strong id="simContribQuizzes" class="text-indigo-400 font-mono font-black text-sm">21.3</strong>
+                                <span class="text-[9px] text-slate-500 block">of <span class="sim-max-q">25</span> pts</span>
                             </div>
-                            <div class="bg-white/80 dark:bg-slate-800 p-2.5 rounded-xl border border-sky-100 dark:border-slate-700 shadow-2xs">
-                                <span class="text-[10px] text-slate-400 block">امتحانات الكاتيجوريز</span>
-                                <strong id="simContribCatExams" class="text-sky-700 font-mono font-black text-sm">20.0</strong>
-                                <span class="text-[9px] text-slate-400 block">من 25 درجة</span>
+                            <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700/70">
+                                <span class="text-[10px] text-slate-400 font-bold block">Cat. Exams</span>
+                                <strong id="simContribCatExams" class="text-sky-400 font-mono font-black text-sm">20.0</strong>
+                                <span class="text-[9px] text-slate-500 block">of <span class="sim-max-c">25</span> pts</span>
                             </div>
-                            <div class="bg-white/80 dark:bg-slate-800 p-2.5 rounded-xl border border-amber-100 dark:border-slate-700 shadow-2xs">
-                                <span class="text-[10px] text-slate-400 block">التكليفات الدورية</span>
-                                <strong id="simContribAssignments" class="text-amber-700 font-mono font-black text-sm">13.5</strong>
-                                <span class="text-[9px] text-slate-400 block">من 15 درجة</span>
+                            <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700/70">
+                                <span class="text-[10px] text-slate-400 font-bold block">Assignments</span>
+                                <strong id="simContribAssignments" class="text-amber-400 font-mono font-black text-sm">13.5</strong>
+                                <span class="text-[9px] text-slate-500 block">of <span class="sim-max-a">15</span> pts</span>
                             </div>
-                            <div class="bg-white/80 dark:bg-slate-800 p-2.5 rounded-xl border border-emerald-100 dark:border-slate-700 shadow-2xs">
-                                <span class="text-[10px] text-slate-400 block">الفاينال الشامل</span>
-                                <strong id="simContribFinalExam" class="text-emerald-700 font-mono font-black text-sm">26.3</strong>
-                                <span class="text-[9px] text-slate-400 block">من 35 درجة</span>
+                            <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700/70">
+                                <span class="text-[10px] text-slate-400 font-bold block">Wave Final</span>
+                                <strong id="simContribFinalExam" class="text-emerald-400 font-mono font-black text-sm">26.3</strong>
+                                <span class="text-[9px] text-slate-500 block">of <span class="sim-max-f">35</span> pts</span>
                             </div>
                         </div>
 
-                        <!-- Mock Certificate Preview -->
-                        <div id="simCertBox" class="bg-white/95 dark:bg-slate-800 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-between">
+                        <!-- Simulated Certificate Preview -->
+                        <div id="simCertBox" class="bg-slate-800/90 p-4 rounded-2xl border border-emerald-500/30 flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold">
-                                    <i class="fas fa-certificate text-lg"></i>
+                                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold shrink-0">
+                                    <i class="fas fa-certificate text-base"></i>
                                 </div>
                                 <div>
-                                    <h5 class="text-xs font-black text-slate-800 dark:text-white">شهادة الاعتماد التجريبية (Simulation Cert)</h5>
-                                    <span id="simCertCode" class="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">WTTA-2026-SIM-4821</span>
+                                    <h5 class="text-xs font-black text-white">Simulated Certificate Preview</h5>
+                                    <span id="simCertCode" class="text-[11px] font-mono font-bold text-emerald-400">WTTA-2026-SIM-4821</span>
                                 </div>
                             </div>
-                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">مستحق للإصدار</span>
+                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2.5 py-1 rounded-lg border border-emerald-500/30 shrink-0">Approved</span>
                         </div>
                     </div>
 
-                    <!-- Step-by-Step Audit Log -->
-                    <div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-2">
-                        <h5 class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                            <i class="fas fa-list-ol text-purple-600"></i>
-                            <span>سجل خطوات الاحتساب والمطابقة:</span>
+                    <!-- Step-by-Step Calculation Audit Trail -->
+                    <div class="bg-slate-50 dark:bg-slate-800/40 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                        <h5 class="text-[11px] font-black uppercase tracking-[0.15em] text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                            <i class="fas fa-list-check text-brand-600"></i>
+                            <span>Calculation Audit Trail</span>
                         </h5>
-                        <ul id="simStepsList" class="space-y-1.5 text-[11px] text-slate-600 dark:text-slate-400 font-medium list-disc pr-4">
-                            <!-- Populated dynamically -->
+                        <ul id="simStepsList" class="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium list-disc pl-5">
                         </ul>
                     </div>
                 </div>
@@ -462,30 +535,17 @@
 <!-- ============================================================ -->
 <!-- MODAL: CONFIGURE WEIGHTS & SCORING DISTRIBUTION              -->
 <!-- ============================================================ -->
-<style>
-    /* Clean modern number input without ugly native arrows */
-    .no-spin-arrows::-webkit-inner-spin-button,
-    .no-spin-arrows::-webkit-outer-spin-button {
-        -webkit-appearance: none;
-        margin: 0;
-    }
-    .no-spin-arrows {
-        -moz-appearance: textfield;
-    }
-</style>
-
 <div id="weightsModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md hidden flex items-center justify-center p-4 transition-all duration-300">
     <div class="bg-white dark:bg-slate-900 rounded-[32px] shadow-2xl border border-slate-200/90 dark:border-slate-800 w-full max-w-xl overflow-hidden transform transition-all text-left" dir="ltr">
-        
         <!-- Modal Header -->
         <div class="px-7 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/20">
             <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-purple-600/25">
+                <div class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-brand-600 text-white flex items-center justify-center shadow-md">
                     <i class="fas fa-sliders-h text-base"></i>
                 </div>
                 <div>
                     <h3 class="text-base font-black text-slate-900 dark:text-white tracking-tight">Certificate Grading Weight Matrix</h3>
-                    <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Configure curriculum evaluation weights. Total must sum to exactly 100%.</p>
+                    <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Configure curriculum evaluation weights. Total must equal 100%.</p>
                 </div>
             </div>
             <button onclick="closeWeightsModal()" type="button" class="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 dark:hover:text-slate-300 flex items-center justify-center transition-all">
@@ -494,115 +554,104 @@
         </div>
 
         <form id="weightsForm" onsubmit="saveCurriculumWeights(event)" class="p-7 space-y-5">
-            
             <!-- 4 Weights in 2x2 Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                
                 <!-- 1. Topic Quizzes -->
-                <div class="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 hover:border-purple-300 dark:hover:border-purple-700 transition-all flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center text-[11px]">
-                                <i class="fas fa-tasks"></i>
-                            </span>
-                            <div>
-                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Topic Quizzes</span>
-                                <span class="text-[9px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Lesson Checks</span>
-                            </div>
+                <div class="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs">
+                            <i class="fas fa-bolt"></i>
+                        </span>
+                        <div>
+                            <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Topic Quizzes</span>
+                            <span class="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Lesson Checks</span>
                         </div>
                     </div>
                     <div class="relative flex items-center">
-                        <input type="number" id="inpQuizzesWeight" min="0" max="100" required oninput="calcWeightsSum()"
-                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
-                        <span class="absolute right-3.5 text-xs font-black text-purple-600/70 dark:text-purple-400 pointer-events-none">%</span>
+                        <input type="number" id="inpQuizzesWeight" min="0" max="100" step="0.5" required oninput="calcWeightsSum()"
+                               class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
+                        <span class="absolute right-3.5 text-xs font-black text-indigo-600/70 dark:text-indigo-400 pointer-events-none">%</span>
                     </div>
                 </div>
 
                 <!-- 2. Category Exams -->
-                <div class="p-4 rounded-2xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/40 hover:border-sky-300 dark:hover:border-sky-700 transition-all flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center text-[11px]">
-                                <i class="fas fa-layer-group"></i>
-                            </span>
-                            <div>
-                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Category Exams</span>
-                                <span class="text-[9px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">Major Modules</span>
-                            </div>
+                <div class="p-4 rounded-2xl bg-sky-50/50 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/40 hover:border-sky-300 dark:hover:border-sky-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center text-xs">
+                            <i class="fas fa-layer-group"></i>
+                        </span>
+                        <div>
+                            <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Category Exams</span>
+                            <span class="text-[9px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">Module Finals</span>
                         </div>
                     </div>
                     <div class="relative flex items-center">
-                        <input type="number" id="inpCatExamsWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                        <input type="number" id="inpCatExamsWeight" min="0" max="100" step="0.5" required oninput="calcWeightsSum()"
                                class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
                         <span class="absolute right-3.5 text-xs font-black text-sky-600/70 dark:text-sky-400 pointer-events-none">%</span>
                     </div>
                 </div>
 
                 <!-- 3. Periodic Assignments -->
-                <div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 hover:border-amber-300 dark:hover:border-amber-700 transition-all flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center text-[11px]">
-                                <i class="fas fa-clipboard-check"></i>
-                            </span>
-                            <div>
-                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Periodic Assignments</span>
-                                <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Practical Tasks</span>
-                            </div>
+                <div class="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 hover:border-amber-300 dark:hover:border-amber-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center text-xs">
+                            <i class="fas fa-clipboard-check"></i>
+                        </span>
+                        <div>
+                            <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Periodic Assignments</span>
+                            <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Practical Tasks</span>
                         </div>
                     </div>
                     <div class="relative flex items-center">
-                        <input type="number" id="inpAssignmentsWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                        <input type="number" id="inpAssignmentsWeight" min="0" max="100" step="0.5" required oninput="calcWeightsSum()"
                                class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
                         <span class="absolute right-3.5 text-xs font-black text-amber-600/70 dark:text-amber-400 pointer-events-none">%</span>
                     </div>
                 </div>
 
-                <!-- 4. Final Comprehensive Exam -->
-                <div class="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[11px]">
-                                <i class="fas fa-graduation-cap"></i>
-                            </span>
-                            <div>
-                                <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Wave Final Exam</span>
-                                <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Comprehensive</span>
-                            </div>
+                <!-- 4. Wave Final Exam -->
+                <div class="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all flex flex-col justify-between">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
+                            <i class="fas fa-graduation-cap"></i>
+                        </span>
+                        <div>
+                            <span class="text-xs font-black text-slate-800 dark:text-slate-200 block">Wave Final Exam</span>
+                            <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Comprehensive</span>
                         </div>
                     </div>
                     <div class="relative flex items-center">
-                        <input type="number" id="inpFinalExamWeight" min="0" max="100" required oninput="calcWeightsSum()"
+                        <input type="number" id="inpFinalExamWeight" min="0" max="100" step="0.5" required oninput="calcWeightsSum()"
                                class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500/30 transition-all no-spin-arrows pl-3.5 pr-10" />
                         <span class="absolute right-3.5 text-xs font-black text-emerald-600/70 dark:text-emerald-400 pointer-events-none">%</span>
                     </div>
                 </div>
-
             </div>
 
             <!-- Passing Score Threshold -->
             <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 text-base">
+                    <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0 text-base">
                         <i class="fas fa-award"></i>
                     </div>
                     <div>
                         <h4 class="text-xs font-black text-slate-900 dark:text-white">Minimum Passing Threshold</h4>
-                        <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total composite score required for official certificate eligibility</p>
+                        <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Composite score required for official certificate eligibility</p>
                     </div>
                 </div>
                 <div class="relative flex items-center w-full sm:w-32 shrink-0">
                     <input type="number" id="inpPassingThreshold" min="1" max="100" required
-                           class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500/30 transition-all no-spin-arrows pl-3.5 pr-10 text-center" />
+                           class="w-full text-base font-black px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/30 transition-all no-spin-arrows pl-3.5 pr-10 text-center" />
                     <span class="absolute right-3.5 text-xs font-black text-slate-400 pointer-events-none">%</span>
                 </div>
             </div>
 
-            <!-- Live Progress / Distribution Visualizer & Status -->
+            <!-- Live Weight Distribution Visualizer -->
             <div class="p-4 rounded-2xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white space-y-3">
                 <div class="flex items-center justify-between text-xs">
                     <span class="font-bold text-slate-300 flex items-center gap-1.5">
-                        <i class="fas fa-chart-pie text-purple-400"></i> Total Configured Weight
+                        <i class="fas fa-chart-pie text-brand-400"></i> Total Configured Weight
                     </span>
                     <div id="lblWeightsSumBadge" class="flex items-center gap-2">
                         <span id="lblWeightsSum" class="font-mono text-sm font-black text-emerald-400">100% / 100%</span>
@@ -611,10 +660,9 @@
                         </span>
                     </div>
                 </div>
-                
-                <!-- Live visual segments bar -->
+
                 <div class="h-2.5 w-full bg-slate-800 rounded-full overflow-hidden flex gap-0.5 p-0.5">
-                    <div id="barQuizzes" class="h-full bg-purple-500 rounded-sm transition-all duration-300" style="width: 25%" title="Topic Quizzes"></div>
+                    <div id="barQuizzes" class="h-full bg-indigo-500 rounded-sm transition-all duration-300" style="width: 25%" title="Topic Quizzes"></div>
                     <div id="barCatExams" class="h-full bg-sky-500 rounded-sm transition-all duration-300" style="width: 25%" title="Category Exams"></div>
                     <div id="barAssignments" class="h-full bg-amber-500 rounded-sm transition-all duration-300" style="width: 15%" title="Assignments"></div>
                     <div id="barFinalExam" class="h-full bg-emerald-500 rounded-sm transition-all duration-300" style="width: 35%" title="Wave Final Exam"></div>
@@ -623,12 +671,12 @@
 
             <!-- Modal Actions -->
             <div class="pt-2 flex items-center justify-end gap-3">
-                <button onclick="closeWeightsModal()" type="button" 
+                <button onclick="closeWeightsModal()" type="button"
                         class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
                     Cancel
                 </button>
-                <button id="btnSaveWeights" type="submit" 
-                        class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 transition-all flex items-center gap-2">
+                <button id="btnSaveWeights" type="submit"
+                        class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 transition-all flex items-center gap-2">
                     <i class="fas fa-check-circle"></i>
                     <span>Save Weight Matrix</span>
                 </button>
@@ -640,10 +688,23 @@
 <script>
     let currentFlowData = null;
 
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function switchFlowTab(tabKey) {
+        const activeClasses = ['bg-slate-900', 'dark:bg-brand-600', 'text-white', 'shadow-sm'];
+        const inactiveClasses = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white', 'hover:bg-slate-100', 'dark:hover:bg-slate-800'];
+
         document.querySelectorAll('.flow-nav-tab').forEach(btn => {
-            btn.classList.remove('bg-purple-600', 'text-white', 'shadow-sm');
-            btn.classList.add('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'hover:bg-slate-50');
+            btn.classList.remove(...activeClasses);
+            btn.classList.add(...inactiveClasses);
         });
 
         document.querySelectorAll('.flow-tab-content').forEach(c => c.classList.add('hidden'));
@@ -652,8 +713,8 @@
         const activeContent = document.getElementById('tabContent-' + tabKey);
 
         if (activeBtn) {
-            activeBtn.classList.add('bg-purple-600', 'text-white', 'shadow-sm');
-            activeBtn.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'hover:bg-slate-50');
+            activeBtn.classList.remove(...inactiveClasses);
+            activeBtn.classList.add(...activeClasses);
         }
 
         if (activeContent) {
@@ -671,9 +732,9 @@
 
         const container = document.getElementById('categoriesTreeContainer');
         container.innerHTML = `
-            <div class="col-span-full p-12 text-center text-slate-400">
-                <i class="fas fa-spinner fa-spin text-2xl mb-2 text-purple-600"></i>
-                <p class="text-xs">جاري تحميل شجرة المنهج والتقييمات للويف...</p>
+            <div class="col-span-full p-12 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800">
+                <i class="fas fa-circle-notch fa-spin text-2xl mb-3 text-brand-600"></i>
+                <p class="text-xs font-bold uppercase tracking-wider">Loading curriculum hierarchy & telemetry...</p>
             </div>
         `;
 
@@ -682,39 +743,55 @@
             const data = await res.json();
 
             if (!data.success) {
-                container.innerHTML = `<div class="col-span-full p-8 text-center text-rose-500 font-bold">${data.message}</div>`;
+                container.innerHTML = `<div class="col-span-full p-8 text-center text-rose-500 font-bold bg-white dark:bg-slate-900 rounded-[28px] border border-rose-200 dark:border-rose-900/40">${escapeHtml(data.message)}</div>`;
                 return;
             }
 
             currentFlowData = data;
             renderCurriculumFlowUI(data);
         } catch (err) {
-            container.innerHTML = `<div class="col-span-full p-8 text-center text-rose-500">حدث خطأ: ${err.message}</div>`;
+            container.innerHTML = `<div class="col-span-full p-8 text-center text-rose-500 font-bold bg-white dark:bg-slate-900 rounded-[28px] border border-rose-200 dark:border-rose-900/40">Error loading data: ${escapeHtml(err.message)}</div>`;
         }
     }
 
     function renderCurriculumFlowUI(data) {
         // 1. KPIs
         document.getElementById('kpiCategoriesCount').innerText = data.summaryStats.totalCategories;
-        document.getElementById('kpiTopicsCount').innerText = `${data.summaryStats.totalTopics} توبيك مسجل`;
+        document.getElementById('kpiTopicsCount').innerText = `${data.summaryStats.totalTopics} Registered Topics`;
         document.getElementById('kpiQuizzesCount').innerText = data.summaryStats.totalQuizzesConfigured;
         document.getElementById('kpiCategoryExamsCount').innerText = data.summaryStats.totalCategoryExamsConfigured;
         document.getElementById('kpiAssignmentsCount').innerText = data.summaryStats.totalAssignments;
-        document.getElementById('kpiFinalExamStatus').innerText = data.summaryStats.hasWaveFinalExam ? 'جاهز ومجدول' : 'غير مجدول';
+
+        const finalStatusEl = document.getElementById('kpiFinalExamStatus');
+        if (data.summaryStats.hasWaveFinalExam) {
+            finalStatusEl.innerText = 'Scheduled';
+            finalStatusEl.className = 'px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60';
+        } else {
+            finalStatusEl.innerText = 'Not Scheduled';
+            finalStatusEl.className = 'px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/70 dark:border-amber-800/60';
+        }
+
         document.getElementById('kpiTotalEnrolled').innerText = data.summaryStats.totalEnrolled;
         document.getElementById('kpiEligibleCount').innerText = data.summaryStats.eligibleCount;
-        document.getElementById('kpiCertifiedText').innerText = `${data.summaryStats.certifiedCount} شهادة معتمدة`;
+        document.getElementById('kpiCertifiedText').innerText = `${data.summaryStats.certifiedCount} ${data.summaryStats.certifiedCount === 1 ? 'Certificate Issued' : 'Certificates Issued'}`;
 
-        // 2. Weights labels
-        document.getElementById('lblQuizzesWeight').innerText = data.weights.quizzesWeight;
-        document.getElementById('lblCatExamsWeight').innerText = data.weights.categoryExamsWeight;
-        document.getElementById('lblAssignmentsWeight').innerText = data.weights.assignmentsWeight;
-        document.getElementById('lblFinalExamWeight').innerText = data.weights.finalExamWeight;
+        // 2. Weights labels across KPIs, Pipeline, Gradebook headers, and Simulator
+        const w = data.weights;
+        document.getElementById('lblQuizzesWeight').innerText = w.quizzesWeight;
+        document.getElementById('lblCatExamsWeight').innerText = w.categoryExamsWeight;
+        document.getElementById('lblAssignmentsWeight').innerText = w.assignmentsWeight;
+        document.getElementById('lblFinalExamWeight').innerText = w.finalExamWeight;
 
-        document.querySelectorAll('.header-q-weight').forEach(el => el.innerText = data.weights.quizzesWeight);
-        document.querySelectorAll('.header-c-weight').forEach(el => el.innerText = data.weights.categoryExamsWeight);
-        document.querySelectorAll('.header-a-weight').forEach(el => el.innerText = data.weights.assignmentsWeight);
-        document.querySelectorAll('.header-f-weight').forEach(el => el.innerText = data.weights.finalExamWeight);
+        const navPass = document.getElementById('lblNavPassingThreshold');
+        if (navPass) navPass.innerText = `${w.passingPercentage}%`;
+        const simPass = document.getElementById('lblSimPassingThreshold');
+        if (simPass) simPass.innerText = `${w.passingPercentage}%`;
+
+        document.querySelectorAll('.header-q-weight, .pipe-q-weight, .sim-max-q').forEach(el => el.innerText = w.quizzesWeight);
+        document.querySelectorAll('.header-c-weight, .pipe-c-weight, .sim-max-c').forEach(el => el.innerText = w.categoryExamsWeight);
+        document.querySelectorAll('.header-a-weight, .pipe-a-weight, .sim-max-a').forEach(el => el.innerText = w.assignmentsWeight);
+        document.querySelectorAll('.header-f-weight, .pipe-f-weight, .sim-max-f').forEach(el => el.innerText = w.finalExamWeight);
+        document.querySelectorAll('.pipe-pass-weight').forEach(el => el.innerText = w.passingPercentage);
 
         // 3. Render Categories Tree
         renderCategoriesTree(data.categories, data.waveFinalExam, data.assignments);
@@ -722,12 +799,15 @@
         // 4. Render Gradebook
         document.getElementById('tabBadgeTraineesCount').innerText = data.trainees.length;
         renderCurriculumGradebook(data.trainees);
+
+        // Refresh simulator values with active weights
+        runLocalSimulation();
     }
 
     function renderCategoriesTree(categories, waveFinalExam, assignments) {
         const container = document.getElementById('categoriesTreeContainer');
         if (!categories || categories.length === 0) {
-            container.innerHTML = `<div class="col-span-full p-8 text-center text-slate-400">لا توجد أقسام مسجلة لهذا الويف.</div>`;
+            container.innerHTML = `<div class="col-span-full p-10 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 font-semibold text-xs">No curriculum modules found for this training batch.</div>`;
             return;
         }
 
@@ -737,47 +817,47 @@
             const hasTopics = cat.hasTopics;
 
             html += `
-                <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm space-y-4 hover:border-purple-500/40 transition-all flex flex-col justify-between">
+                <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 p-6 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between space-y-4">
                     <div>
                         <!-- Category Header -->
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-300 flex items-center justify-center font-bold text-sm">
-                                    <i class="fas fa-folder"></i>
+                        <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center text-sm shrink-0">
+                                    <i class="fas ${hasTopics ? 'fa-folder-open' : 'fa-file-signature'}"></i>
                                 </div>
-                                <div>
-                                    <h4 class="font-black text-slate-900 dark:text-white text-sm">${cat.categoryName}</h4>
-                                    <span class="text-[10px] text-slate-400 font-medium">
-                                        ${hasTopics ? `${cat.topicsCount} موضوعات فرعية (Topics)` : 'قسم مباشر (بدون موضوعات فرعية مثل Health Insurance)'}
+                                <div class="truncate">
+                                    <h4 class="font-black text-slate-900 dark:text-white text-sm tracking-tight truncate">${escapeHtml(cat.categoryName)}</h4>
+                                    <span class="text-[11px] text-slate-400 font-medium block">
+                                        ${hasTopics ? `${cat.topicsCount} ${cat.topicsCount === 1 ? 'Sub-topic' : 'Sub-topics'}` : 'Standalone Module (Direct Assessment)'}
                                     </span>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 rounded-xl text-[10px] font-black ${hasTopics ? 'bg-indigo-50 text-indigo-700' : 'bg-sky-50 text-sky-700'}">
-                                ${hasTopics ? 'موضوعات + كويزات' : 'امتحان مباشر'}
+                            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${hasTopics ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/60' : 'bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-200/70 dark:border-sky-800/60'}">
+                                ${hasTopics ? 'Topics + Quizzes' : 'Direct Exam'}
                             </span>
                         </div>
 
                         <!-- Topics & Quizzes List -->
                         ${hasTopics ? `
-                            <div class="space-y-2 mt-3">
-                                <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">كويزات التوبيكس (Topic Quizzes):</span>
-                                <div class="space-y-2">
+                            <div class="space-y-2 mt-4">
+                                <span class="text-[10px] font-black text-slate-400 block uppercase tracking-[0.15em]">Topic Quizzes</span>
+                                <div class="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
                                     ${cat.topics.map(t => `
-                                        <div class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-700/50 text-xs">
-                                            <div class="flex items-center gap-2">
-                                                <i class="fas fa-bookmark text-slate-400 text-[10px]"></i>
-                                                <span class="font-bold text-slate-800 dark:text-slate-200">${t.topicName}</span>
+                                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50 text-xs">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <i class="fas fa-bookmark text-slate-400 text-[10px] shrink-0"></i>
+                                                <span class="font-bold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(t.topicName)}</span>
                                             </div>
-                                            <div>
+                                            <div class="shrink-0">
                                                 ${t.hasQuiz ? `
-                                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 text-[10px] font-bold">
-                                                        <i class="fas fa-bolt text-[9px] text-purple-500"></i>
-                                                        <span>${t.quiz.title} (${t.quiz.totalPoints} د)</span>
+                                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50 text-[10px] font-bold">
+                                                        <i class="fas fa-bolt text-[9px] text-indigo-500"></i>
+                                                        <span>${escapeHtml(t.quiz.title)} (${t.quiz.totalPoints} pts)</span>
                                                     </span>
                                                 ` : `
-                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
-                                                        <i class="fas fa-exclamation-triangle text-[9px]"></i>
-                                                        <span>لا يوجد كويز مسجل</span>
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                                                        <i class="far fa-clock text-[9px]"></i>
+                                                        <span>No Quiz</span>
                                                     </span>
                                                 `}
                                             </div>
@@ -786,79 +866,125 @@
                                 </div>
                             </div>
                         ` : ''}
+                    </div>
 
-                        <!-- Category Milestone / Direct Exam -->
-                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                            <span class="text-[10px] font-bold text-slate-400 block uppercase tracking-wider mb-2">
-                                ${hasTopics ? 'امتحان الفاينال للكاتيجوري (Category Final Exam):' : 'الامتحان المباشر للكاتيجوري (Direct Category Exam):'}
-                            </span>
-                            ${cat.categoryExam ? `
-                                <div class="flex items-center justify-between p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-800/40 text-xs">
-                                    <div class="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold">
-                                        <i class="fas fa-graduation-cap text-sky-600"></i>
-                                        <span>${cat.categoryExam.title}</span>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-[10px] font-mono font-bold bg-white dark:bg-slate-800 text-sky-700 px-2 py-0.5 rounded-lg border border-sky-200/50">
-                                            ${cat.categoryExam.totalPoints} درجة
-                                        </span>
-                                        <span class="text-[10px] font-mono text-slate-400">
-                                            ${cat.categoryExam.attemptsCount} محاولة
-                                        </span>
-                                    </div>
+                    <!-- Category Milestone / Direct Exam -->
+                    <div class="pt-3.5 border-t border-slate-100 dark:border-slate-800">
+                        <span class="text-[10px] font-black text-slate-400 block uppercase tracking-[0.15em] mb-2">
+                            ${hasTopics ? 'Category Final Exam' : 'Direct Module Exam'}
+                        </span>
+                        ${cat.categoryExam ? `
+                            <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-200/70 dark:border-sky-800/50 text-xs">
+                                <div class="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold truncate">
+                                    <i class="fas fa-graduation-cap text-sky-600 shrink-0"></i>
+                                    <span class="truncate">${escapeHtml(cat.categoryExam.title)}</span>
                                 </div>
-                            ` : `
-                                <div class="p-3 rounded-2xl bg-rose-50/70 text-rose-700 border border-rose-200/50 text-xs font-bold flex items-center justify-between">
-                                    <div class="flex items-center gap-1.5">
-                                        <i class="fas fa-exclamation-circle"></i>
-                                        <span>غير مسجل امتحان لهذا القسم بعد</span>
-                                    </div>
-                                    <a href="@Url.Action("Create", "Exams")" class="text-[10px] underline font-black">جدولة امتحان</a>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-[10px] font-mono font-black bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-lg border border-sky-200/60 dark:border-sky-800">
+                                        ${cat.categoryExam.totalPoints} pts
+                                    </span>
+                                    <span class="text-[10px] font-mono font-semibold text-slate-500">
+                                        ${cat.categoryExam.attemptsCount} ${cat.categoryExam.attemptsCount === 1 ? 'attempt' : 'attempts'}
+                                    </span>
                                 </div>
-                            `}
-                        </div>
+                            </div>
+                        ` : `
+                            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-circle-info text-slate-400"></i>
+                                    <span>No category exam scheduled yet</span>
+                                </div>
+                                <a href="@Url.Action("Create", "Exams")" class="text-[10px] uppercase tracking-wider text-brand-600 dark:text-brand-400 hover:underline font-black">Schedule</a>
+                            </div>
+                        `}
                     </div>
                 </div>
             `;
         });
 
-        // Append Comprehensive Wave Final Exam & Assignments block
+        // Bottom Executive Cards: Periodic Assignments + Comprehensive Wave Final Exam
+        const assignList = Array.isArray(assignments) ? assignments : [];
         html += `
-            <div class="col-span-full bg-gradient-to-r from-emerald-500/10 via-purple-500/5 to-indigo-500/10 rounded-3xl border-2 border-emerald-500/20 p-6 shadow-sm space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200/60 pb-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold">
-                            <i class="fas fa-award text-lg"></i>
+            <div class="col-span-full grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
+                <!-- Periodic Assignments Summary Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between space-y-4">
+                    <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base">
+                                <i class="fas fa-clipboard-check"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-black text-slate-900 dark:text-white text-sm tracking-tight">Periodic Practical Assignments</h4>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Continuous practical evaluations assigned to this batch.</p>
+                            </div>
                         </div>
-                        <div>
-                            <h4 class="font-black text-slate-900 dark:text-white text-base">الامتحان الفاينال الشامل للدورة (Comprehensive Wave Final Exam)</h4>
-                            <p class="text-xs text-slate-500">يقيس تحصيل المتدرب الشامل في كافة الأقسام التخصصية في ختام الدورة.</p>
-                        </div>
+                        <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${assignList.length > 0 ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+                            ${assignList.length} ${assignList.length === 1 ? 'Task' : 'Tasks'}
+                        </span>
                     </div>
-                    ${waveFinalExam ? `
-                        <span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs">
-                            <i class="fas fa-check-circle mr-1"></i> جاهز ومجدول (${waveFinalExam.totalPoints} درجة)
-                        </span>
+                    ${assignList.length > 0 ? `
+                        <div class="space-y-2 max-h-44 overflow-y-auto pr-1 custom-scrollbar">
+                            ${assignList.map(a => `
+                                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50 text-xs">
+                                    <div class="truncate">
+                                        <span class="font-bold text-slate-800 dark:text-white block truncate">${escapeHtml(a.title)}</span>
+                                        <span class="text-[10px] text-slate-400 font-mono">${a.scheduledStartTime || 'Flexible Schedule'}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0 font-mono text-[10px]">
+                                        <span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300">${a.submissionsCount} submitted</span>
+                                        <span class="font-black text-amber-600 dark:text-amber-400">Avg ${a.averageScore}</span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
                     ` : `
-                        <span class="px-3 py-1 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs">
-                            <i class="fas fa-clock mr-1"></i> بانتظار الجدولة
-                        </span>
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                            <span>No periodic assignments linked to this wave yet.</span>
+                            <a href="/Assignments" class="text-[10px] font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 hover:underline">Manage</a>
+                        </div>
                     `}
                 </div>
 
-                ${waveFinalExam ? `
-                    <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-emerald-200/80 flex flex-wrap items-center justify-between gap-4 text-xs font-medium">
-                        <div class="font-bold text-slate-800 dark:text-white text-sm">${waveFinalExam.title}</div>
-                        <div class="flex items-center gap-4 text-slate-500 font-mono">
-                            <span><i class="far fa-clock mr-1"></i>المدة: ${waveFinalExam.duration} دقيقة</span>
-                            <span><i class="fas fa-question-circle mr-1"></i>الأسئلة: ${waveFinalExam.questionsCount} سؤال</span>
-                            <span><i class="fas fa-users mr-1"></i>المكتملين: ${waveFinalExam.attemptsCount} متدرب</span>
-                            <span class="text-emerald-600 font-bold"><i class="fas fa-chart-line mr-1"></i>المتوسط: ${waveFinalExam.averageScore}%</span>
+                <!-- Comprehensive Wave Final Exam Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between space-y-4">
+                    <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base">
+                                <i class="fas fa-award"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-black text-slate-900 dark:text-white text-sm tracking-tight">Comprehensive Wave Final Exam</h4>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Capstone examination covering all batch modules.</p>
+                            </div>
                         </div>
+                        ${waveFinalExam ? `
+                            <span class="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-black text-[10px] uppercase tracking-wider">
+                                <i class="fas fa-check-circle mr-1"></i> Scheduled (${waveFinalExam.totalPoints} pts)
+                            </span>
+                        ` : `
+                            <span class="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-black text-[10px] uppercase tracking-wider">
+                                <i class="far fa-clock mr-1"></i> Pending Schedule
+                            </span>
+                        `}
                     </div>
-                ` : `
-                    <p class="text-xs text-slate-400">لم يتم ربط امتحان فاينال شامل بهذا الويف بعد. يمكنك جدولة امتحان من صفحة إدارة الامتحانات مع تحديد ويف الدورة.</p>
-                `}
+
+                    ${waveFinalExam ? `
+                        <div class="p-4 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50 space-y-3 text-xs">
+                            <div class="font-black text-slate-900 dark:text-white text-sm">${escapeHtml(waveFinalExam.title)}</div>
+                            <div class="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                                <span><i class="far fa-clock mr-1.5 text-slate-400"></i>${waveFinalExam.duration} mins</span>
+                                <span><i class="fas fa-list-ol mr-1.5 text-slate-400"></i>${waveFinalExam.questionsCount} questions</span>
+                                <span><i class="fas fa-users mr-1.5 text-slate-400"></i>${waveFinalExam.attemptsCount} completed</span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-black"><i class="fas fa-chart-line mr-1"></i>Avg ${waveFinalExam.averageScore}%</span>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                            <span>No comprehensive final exam linked to this wave yet.</span>
+                            <a href="@Url.Action("Create", "Exams")" class="text-[10px] font-black uppercase tracking-wider text-brand-600 dark:text-brand-400 hover:underline">Schedule Final</a>
+                        </div>
+                    `}
+                </div>
             </div>
         `;
 
@@ -868,52 +994,52 @@
     function renderCurriculumGradebook(trainees) {
         const tbody = document.getElementById('curriculumGradebookTbody');
         if (!trainees || trainees.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400">لا يوجد متدربون مسجلون في هذا الويف.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="p-10 text-center text-slate-400 font-semibold">No trainees enrolled in this training batch yet.</td></tr>`;
             return;
         }
 
         let html = '';
         trainees.forEach(t => {
             const passBadge = t.isPassed
-                ? `<span class="px-2.5 py-1 rounded-xl text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">مؤهل للشهادة</span>`
-                : `<span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">أقل من النسبة</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"><i class="fas fa-check-circle text-[9px]"></i> Eligible</span>`
+                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">Below Threshold</span>`;
 
             const certText = t.certificateCode
-                ? `<div class="text-[9px] font-mono text-purple-600 font-bold mt-0.5">${t.certificateCode}</div>`
+                ? `<div class="text-[10px] font-mono text-brand-600 dark:text-brand-400 font-bold mt-1">${escapeHtml(t.certificateCode)}</div>`
                 : '';
 
             html += `
-                <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 gradebook-row"
-                    data-name="${(t.fullName || '').toLowerCase()}" data-code="${(t.userCode || '').toLowerCase()}"
-                    data-branch="${(t.branchName || '').toLowerCase()}" data-passed="${t.isPassed}" data-certified="${Boolean(t.certificateCode)}">
-                    <td class="p-3.5">
-                        <div class="font-bold text-slate-900 dark:text-white">${t.fullName || '-'}</div>
-                        <div class="text-[10px] text-slate-400 font-mono">${t.userCode || ''} • ${t.email || ''}</div>
+                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors gradebook-row"
+                    data-name="${escapeHtml((t.fullName || '').toLowerCase())}" data-code="${escapeHtml((t.userCode || '').toLowerCase())}"
+                    data-branch="${escapeHtml((t.branchName || '').toLowerCase())}" data-passed="${t.isPassed}" data-certified="${Boolean(t.certificateCode)}">
+                    <td class="py-3.5 px-4">
+                        <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(t.fullName || '-')}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(t.userCode || '--')}${t.email ? ' • ' + escapeHtml(t.email) : ''}</div>
                     </td>
-                    <td class="p-3.5">
-                        <div class="font-medium text-slate-700 dark:text-slate-300">${t.branchName || '-'}</div>
-                        <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600">${t.roleName || 'Pharmacist'}</span>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-700 dark:text-slate-300">${escapeHtml(t.branchName || '-')}</div>
+                        <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(t.roleName || 'Pharmacist')}</span>
                     </td>
-                    <td class="p-3.5 text-center">
-                        <span class="font-black text-purple-600 text-xs font-mono">${t.quizzesAvg}%</span>
-                        <div class="text-[9px] text-slate-400">(${t.quizzesTaken}/${t.totalQuizzes})</div>
+                    <td class="py-3.5 px-4 text-center">
+                        <span class="font-black text-indigo-600 dark:text-indigo-400 text-xs font-mono">${t.quizzesAvg}%</span>
+                        <div class="text-[10px] text-slate-400 font-mono">(${t.quizzesTaken}/${t.totalQuizzes})</div>
                     </td>
-                    <td class="p-3.5 text-center">
-                        <span class="font-black text-sky-600 text-xs font-mono">${t.catExamsAvg}%</span>
-                        <div class="text-[9px] text-slate-400">(${t.catExamsTaken}/${t.totalCatExams})</div>
+                    <td class="py-3.5 px-4 text-center">
+                        <span class="font-black text-sky-600 dark:text-sky-400 text-xs font-mono">${t.catExamsAvg}%</span>
+                        <div class="text-[10px] text-slate-400 font-mono">(${t.catExamsTaken}/${t.totalCatExams})</div>
                     </td>
-                    <td class="p-3.5 text-center">
-                        <span class="font-black text-amber-600 text-xs font-mono">${t.assignmentsAvg}%</span>
-                        <div class="text-[9px] text-slate-400">(${t.assignmentsTaken}/${t.totalAssignments})</div>
+                    <td class="py-3.5 px-4 text-center">
+                        <span class="font-black text-amber-600 dark:text-amber-400 text-xs font-mono">${t.assignmentsAvg}%</span>
+                        <div class="text-[10px] text-slate-400 font-mono">(${t.assignmentsTaken}/${t.totalAssignments})</div>
                     </td>
-                    <td class="p-3.5 text-center">
-                        <span class="font-black text-emerald-600 text-xs font-mono">${t.finalExamScore}%</span>
-                        <div class="text-[9px] text-slate-400">${t.finalTaken ? 'تم التقديم' : 'لم يقدم بعد'}</div>
+                    <td class="py-3.5 px-4 text-center">
+                        <span class="font-black text-emerald-600 dark:text-emerald-400 text-xs font-mono">${t.finalExamScore}%</span>
+                        <div class="text-[10px] text-slate-400">${t.finalTaken ? 'Submitted' : 'Pending'}</div>
                     </td>
-                    <td class="p-3.5 text-center bg-purple-50/30 dark:bg-purple-950/10">
-                        <span class="text-sm font-black text-purple-700 dark:text-purple-300 font-mono">${t.totalDegree}</span>
+                    <td class="py-3.5 px-4 text-center bg-slate-50/70 dark:bg-slate-800/40">
+                        <span class="text-sm font-black text-slate-900 dark:text-white font-mono">${t.totalDegree}</span>
                     </td>
-                    <td class="p-3.5 text-center">
+                    <td class="py-3.5 px-4 text-center">
                         ${passBadge}
                         ${certText}
                     </td>
@@ -929,9 +1055,9 @@
         const filterStatus = document.getElementById('traineeStatusFilter').value;
 
         document.querySelectorAll('.gradebook-row').forEach(row => {
-            const name = row.getAttribute('data-name');
-            const code = row.getAttribute('data-code');
-            const branch = row.getAttribute('data-branch');
+            const name = row.getAttribute('data-name') || '';
+            const code = row.getAttribute('data-code') || '';
+            const branch = row.getAttribute('data-branch') || '';
             const isPassed = row.getAttribute('data-passed') === 'true';
             const isCertified = row.getAttribute('data-certified') === 'true';
 
@@ -942,11 +1068,7 @@
             else if (filterStatus === 'failed') matchesStatus = !isPassed;
             else if (filterStatus === 'certified') matchesStatus = isCertified;
 
-            if (matchesText && matchesStatus) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
+            row.style.display = (matchesText && matchesStatus) ? '' : 'none';
         });
     }
 
@@ -989,38 +1111,37 @@
         const rating = document.getElementById('simRatingText');
 
         if (isPassed) {
-            badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200';
-            badge.innerText = 'مؤهل للاعتماد والشهادة (Passed)';
+            badge.className = 'px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            badge.innerText = 'Eligible for Certificate';
 
-            let rText = 'مقبول (Pass)';
-            if (total >= 85) rText = 'ممتاز (Excellent)';
-            else if (total >= 75) rText = 'جيد جداً (Very Good)';
-            else if (total >= 65) rText = 'جيد (Good)';
+            let rText = 'Pass';
+            if (total >= 85) rText = 'Excellent';
+            else if (total >= 75) rText = 'Very Good';
+            else if (total >= 65) rText = 'Good';
 
             rating.innerText = rText;
-            rating.className = 'text-xs font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200/60';
+            rating.className = 'text-xs font-black text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-xl border border-emerald-500/30';
 
             document.getElementById('simCertBox').classList.remove('hidden');
         } else {
-            badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-200';
-            badge.innerText = 'أقل من درجة النجاح (Under Threshold)';
+            badge.className = 'px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            badge.innerText = 'Below Threshold';
 
-            rating.innerText = 'راسب (Fail)';
-            rating.className = 'text-xs font-black text-rose-600 bg-rose-50 px-3 py-1 rounded-xl border border-rose-200/60';
+            rating.innerText = 'Fail';
+            rating.className = 'text-xs font-black text-rose-400 bg-rose-500/15 px-3 py-1 rounded-xl border border-rose-500/30';
 
             document.getElementById('simCertBox').classList.add('hidden');
         }
 
-        // Steps Log
         const logUl = document.getElementById('simStepsList');
         logUl.innerHTML = `
-            <li>المرحلة 1: كويزات التوبيكس (${qScore}% × وزن ${qW}%) = <strong>${qContrib}</strong> درجة من 100.</li>
-            <li>المرحلة 2: امتحانات الكاتيجوريز (${cScore}% × وزن ${cW}%) = <strong>${cContrib}</strong> درجة من 100.</li>
-            <li>المرحلة 3: التكليفات الدورية (${aScore}% × وزن ${aW}%) = <strong>${aContrib}</strong> درجة من 100.</li>
-            <li>المرحلة 4: الامتحان الفاينال الشامل (${fScore}% × وزن ${fW}%) = <strong>${fContrib}</strong> درجة من 100.</li>
-            <li>المجموع التراكمي النهائي: <strong>${total} / 100 درجة</strong>.</li>
-            <li class="${isPassed ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}">
-                القرار الأكاديمي: ${isPassed ? `تم استيفاء حد النجاح (${passP}%) ⬅️ اعتماد الشهادة الرسمية.` : `الدرجة أقل من حد النجاح المطلوب (${passP}%).`}
+            <li>Stage 1 — Topic Quizzes (${qScore}% &times; ${qW}% weight) = <strong class="text-slate-900 dark:text-white">${qContrib} pts</strong></li>
+            <li>Stage 2 — Category Exams (${cScore}% &times; ${cW}% weight) = <strong class="text-slate-900 dark:text-white">${cContrib} pts</strong></li>
+            <li>Stage 3 — Periodic Assignments (${aScore}% &times; ${aW}% weight) = <strong class="text-slate-900 dark:text-white">${aContrib} pts</strong></li>
+            <li>Stage 4 — Wave Final Exam (${fScore}% &times; ${fW}% weight) = <strong class="text-slate-900 dark:text-white">${fContrib} pts</strong></li>
+            <li>Composite Weighted Score: <strong class="text-slate-900 dark:text-white">${total} / 100 pts</strong></li>
+            <li class="${isPassed ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold'}">
+                Academic Outcome: ${isPassed ? `Meets minimum threshold (${passP}%) — Official Certificate Approved.` : `Below minimum passing threshold (${passP}%) — Remediation required.`}
             </li>
         `;
     }
@@ -1063,7 +1184,6 @@
         const status = document.getElementById('lblWeightsStatus');
         const btn = document.getElementById('btnSaveWeights');
 
-        // Update live progress bar segments
         const barQ = document.getElementById('barQuizzes');
         const barC = document.getElementById('barCatExams');
         const barA = document.getElementById('barAssignments');
@@ -1107,7 +1227,7 @@
                     icon: 'warning',
                     title: 'Invalid Weight Distribution',
                     text: `Total weights must equal exactly 100%. Current sum: ${q + c + a + f}%`,
-                    confirmButtonColor: '#7c3aed'
+                    confirmButtonColor: '#0d9488'
                 });
             } else {
                 alert(`Total weights must equal exactly 100%. Current sum: ${q + c + a + f}%`);
@@ -1143,7 +1263,7 @@
                         icon: 'success',
                         title: 'Weights Saved',
                         text: 'Wave grading weight matrix has been updated successfully.',
-                        confirmButtonColor: '#7c3aed',
+                        confirmButtonColor: '#0d9488',
                         timer: 2000,
                         showConfirmButton: false
                     });
@@ -1157,7 +1277,7 @@
                         icon: 'error',
                         title: 'Save Failed',
                         text: data.message || 'Failed to save weights.',
-                        confirmButtonColor: '#7c3aed'
+                        confirmButtonColor: '#0d9488'
                     });
                 } else {
                     alert(data.message || 'Failed to save weights.');
@@ -1171,7 +1291,7 @@
                     icon: 'error',
                     title: 'Network Error',
                     text: 'An error occurred while saving weights: ' + err.message,
-                    confirmButtonColor: '#7c3aed'
+                    confirmButtonColor: '#0d9488'
                 });
             } else {
                 alert('An error occurred while saving weights.');
@@ -1185,7 +1305,7 @@
         for (let i = 0; i < table.rows.length; i++) {
             let row = [], cols = table.rows[i].cells;
             for (let j = 0; j < cols.length; j++) {
-                let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, '').replace(/(\s\s+)/gm, ' ');
+                let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').replace(/(\s\s+)/gm, ' ').trim();
                 data = data.replace(/"/g, '""');
                 row.push('"' + data + '"');
             }
@@ -1205,4 +1325,3 @@
         loadCurriculumFlowData();
     });
 </script>
-

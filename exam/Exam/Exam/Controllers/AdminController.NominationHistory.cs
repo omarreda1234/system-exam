@@ -14,6 +14,32 @@ namespace Exam.Controllers
 {
     public partial class AdminController
     {
+        private static bool _preWave17LogsCleaned = false;
+
+        private async Task<int> ResolveWave17BaselineIdAsync(SqlConnection conn)
+        {
+            int minWaveId = await conn.ExecuteScalarAsync<int?>(@"
+                SELECT TOP 1 Id
+                FROM dbo.TrainingWaves WITH (NOLOCK)
+                WHERE UPPER(LTRIM(RTRIM(WaveName))) = 'WAVE 17'
+                ORDER BY Id ASC") ?? 0;
+
+            if (!_preWave17LogsCleaned && minWaveId > 0)
+            {
+                try
+                {
+                    await conn.ExecuteAsync(@"
+                        DELETE FROM dbo.NominationAuditLogs
+                        WHERE EntityType = 'Wave' AND EntityId < @MinWaveId",
+                        new { MinWaveId = minWaveId });
+                    _preWave17LogsCleaned = true;
+                }
+                catch { }
+            }
+
+            return minWaveId;
+        }
+
         [HttpGet]
         public async Task<IActionResult> NominationHistory(
             string? search, 
@@ -29,26 +55,38 @@ namespace Exam.Controllers
             using var conn = new SqlConnection(_connectionString);
             await conn.OpenAsync();
 
-            // 1. Overall stats
+            int minWaveId = await ResolveWave17BaselineIdAsync(conn);
+
+            // 1. Overall stats (Wave 17+ and all Company Sessions)
             var stats = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
                 SELECT 
                     COUNT(1) AS TotalCount,
-                    SUM(CASE WHEN Action = 'Approved' THEN 1 ELSE 0 END) AS ApprovedCount,
-                    SUM(CASE WHEN Action = 'Rejected' THEN 1 ELSE 0 END) AS RejectedCount,
-                    SUM(CASE WHEN Action = 'Replaced' THEN 1 ELSE 0 END) AS ReplacedCount,
-                    SUM(CASE WHEN Action IN ('Pending', 'Nominated') THEN 1 ELSE 0 END) AS PendingCount
-                FROM dbo.NominationAuditLogs");
+                    ISNULL(SUM(CASE WHEN Action = 'Approved' THEN 1 ELSE 0 END), 0) AS ApprovedCount,
+                    ISNULL(SUM(CASE WHEN Action = 'Rejected' THEN 1 ELSE 0 END), 0) AS RejectedCount,
+                    ISNULL(SUM(CASE WHEN Action = 'Replaced' THEN 1 ELSE 0 END), 0) AS ReplacedCount,
+                    ISNULL(SUM(CASE WHEN Action IN ('Pending', 'Nominated') THEN 1 ELSE 0 END), 0) AS PendingCount
+                FROM dbo.NominationAuditLogs WITH (NOLOCK)
+                WHERE (@MinWaveId = 0 OR EntityType <> 'Wave' OR EntityId >= @MinWaveId)",
+                new { MinWaveId = minWaveId });
 
             // 2. Branches list for filtering
             var branches = (await conn.QueryAsync<string>(@"
                 SELECT DISTINCT BranchName 
-                FROM dbo.NominationAuditLogs 
-                WHERE BranchName IS NOT NULL AND BranchName <> '' 
-                ORDER BY BranchName")).ToList();
+                FROM dbo.NominationAuditLogs WITH (NOLOCK)
+                WHERE BranchName IS NOT NULL AND BranchName <> ''
+                  AND (@MinWaveId = 0 OR EntityType <> 'Wave' OR EntityId >= @MinWaveId)
+                ORDER BY BranchName",
+                new { MinWaveId = minWaveId })).ToList();
 
             // 3. Build dynamic query for audit logs
             var conditions = new List<string>();
             var p = new DynamicParameters();
+
+            if (minWaveId > 0)
+            {
+                conditions.Add("(EntityType <> 'Wave' OR EntityId >= @MinWaveId)");
+                p.Add("MinWaveId", minWaveId);
+            }
 
             if (!string.IsNullOrWhiteSpace(search))
             {
@@ -156,8 +194,16 @@ namespace Exam.Controllers
             using var conn = new SqlConnection(_connectionString);
             await conn.OpenAsync();
 
+            int minWaveId = await ResolveWave17BaselineIdAsync(conn);
+
             var conditions = new List<string>();
             var p = new DynamicParameters();
+
+            if (minWaveId > 0)
+            {
+                conditions.Add("(EntityType <> 'Wave' OR EntityId >= @MinWaveId)");
+                p.Add("MinWaveId", minWaveId);
+            }
 
             if (!string.IsNullOrWhiteSpace(search))
             {

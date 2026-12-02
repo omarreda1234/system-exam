@@ -9,6 +9,7 @@ namespace Exam.DTOs
         public int ActiveExamsCount { get; set; }
         public int AssignedAssistantsCount { get; set; }
         public int TotalWavesCount { get; set; }
+        public int ActiveWavesCount { get; set; }
         public double OverallPassRate { get; set; }
         public List<BranchStatsDto> PharmacistsPerBranch { get; set; } = new();
         public List<WaveEnrollmentDto> WaveEnrollmentTrend { get; set; } = new();

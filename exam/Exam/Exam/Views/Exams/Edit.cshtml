@@ -178,6 +178,9 @@
                             </button>
                         </div>
                     </div>
+
+                    <!-- Persistent Inline Scan Audit Report (stays visible while editing rules) -->
+                    <div id="inlineScanReportPanel" class="hidden"></div>
                     
                     <div id="rulesContainer" class="grid grid-cols-1 gap-4">
                         @if (Model.GenerationRules != null)
@@ -694,26 +697,26 @@
                         if (shortageRules.length > 0) {
                             shortagesHtml = `
                                 <div class="mt-4 text-left">
-                                    <h5 class="text-xs font-black uppercase text-rose-600 tracking-wider mb-2 flex items-center gap-2">
-                                        <i class="fas fa-exclamation-circle"></i> Shortages Breakdown (${shortageRules.length} Topics Affected)
+                                    <h5 class="text-xs font-black uppercase text-rose-600 tracking-wider mb-2.5 flex items-center gap-2">
+                                        <i class="fas fa-exclamation-circle"></i> Shortages Breakdown (${shortageRules.length} ${shortageRules.length === 1 ? 'Topic' : 'Topics'} Affected)
                                     </h5>
-                                    <div class="max-h-60 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                                    <div class="max-h-64 overflow-y-auto space-y-2.5 pr-1 custom-scrollbar">
                             `;
 
                             shortageRules.forEach(function(sr) {
                                 var details = [];
-                                if (sr.easyDeficit > 0) details.push(`Easy: <b>${sr.easyAvail} / ${sr.easyReq}</b> (Deficit: -${sr.easyDeficit})`);
-                                if (sr.medDeficit > 0) details.push(`Med: <b>${sr.medAvail} / ${sr.medReq}</b> (Deficit: -${sr.medDeficit})`);
-                                if (sr.hardDeficit > 0) details.push(`Hard: <b>${sr.hardAvail} / ${sr.hardReq}</b> (Deficit: -${sr.hardDeficit})`);
+                                if (sr.easyDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Easy: <b>${sr.easyAvail}/${sr.easyReq}</b> (Missing ${sr.easyDeficit})</span>`);
+                                if (sr.medDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Medium: <b>${sr.medAvail}/${sr.medReq}</b> (Missing ${sr.medDeficit})</span>`);
+                                if (sr.hardDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Hard: <b>${sr.hardAvail}/${sr.hardReq}</b> (Missing ${sr.hardDeficit})</span>`);
 
                                 shortagesHtml += `
-                                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-                                        <div class="flex items-center justify-between font-bold mb-1">
-                                            <span class="text-slate-900 dark:text-white">${sr.topicName} <span class="text-slate-400 font-normal">(${sr.categoryName})</span></span>
-                                            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 dark:bg-indigo-950 text-indigo-600">${sr.targetRole}</span>
+                                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span class="text-slate-900 dark:text-white">${sr.topicName} <span class="text-slate-400 font-medium">(${sr.categoryName})</span></span>
+                                            <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800 shrink-0">${sr.targetRole}</span>
                                         </div>
-                                        <div class="text-rose-600 dark:text-rose-400 text-[11px]">
-                                            ${details.join(' | ')}
+                                        <div class="flex flex-wrap gap-1.5 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">
+                                            ${details.join('')}
                                         </div>
                                     </div>
                                 `;
@@ -721,17 +724,47 @@
 
                             shortagesHtml += `
                                     </div>
-                                    <div class="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
-                                        <i class="fas fa-lightbulb mr-1"></i> <b>تنبيه هام:</b> يرجى إضافة الأسئلة الناقصة إلى بنك الأسئلة أو تعديل مستويات صعوبة الأسئلة الحالية لضمان حصول المتدربين على الامتحان كاملاً (100 درجة).
+                                    <div class="mt-3.5 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                                        <i class="fas fa-lightbulb mr-1"></i> <b>Action Required:</b> Add the missing questions to the Question Bank or adjust difficulty quotas below so every trainee receives a complete exam.
                                     </div>
                                 </div>
                             `;
+                        }
+
+                        // Also pin the scan report inline right above the rules so the admin can reference it while editing
+                        var $inlinePanel = $('#inlineScanReportPanel');
+                        if ($inlinePanel.length) {
+                            $inlinePanel.removeClass('hidden').html(`
+                                <div class="bg-white dark:bg-slate-900 rounded-3xl border-2 ${isHealthy ? 'border-emerald-300 dark:border-emerald-800' : 'border-rose-300 dark:border-rose-800'} p-6 shadow-md space-y-3">
+                                    <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="w-8 h-8 rounded-xl ${isHealthy ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} flex items-center justify-center text-sm">
+                                                <i class="fas ${isHealthy ? 'fa-check-circle' : 'fa-exclamation-triangle'}"></i>
+                                            </span>
+                                            <div>
+                                                <h4 class="text-sm font-black ${isHealthy ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">
+                                                    ${isHealthy ? 'Question Bank Ready (100%)' : `Shortages Detected (${totalShortages} Missing Questions)`}
+                                                </h4>
+                                                <p class="text-[11px] text-slate-500">Pinned scan summary — stays open while you review or adjust rules below.</p>
+                                            </div>
+                                        </div>
+                                        <button type="button" onclick="$('#inlineScanReportPanel').addClass('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition-all flex items-center gap-1.5">
+                                            <i class="fas fa-times"></i> Dismiss
+                                        </button>
+                                    </div>
+                                    ${rolesHtml}
+                                    ${shortagesHtml}
+                                </div>
+                            `);
                         }
 
                         var modalTitle = isHealthy ? '<span class="text-emerald-600 font-black flex items-center justify-center gap-2"><i class="fas fa-check-circle"></i> Question Bank Ready (100%)</span>' 
                                                    : `<span class="text-rose-600 font-black flex items-center justify-center gap-2"><i class="fas fa-exclamation-triangle"></i> Shortages Detected (${totalShortages} Missing)</span>`;
 
                         Swal.fire({
+                            forceModal: true,
+                            showCloseButton: true,
+                            allowOutsideClick: true,
                             title: modalTitle,
                             html: `
                                 <div class="py-2">
@@ -740,9 +773,9 @@
                                     ${shortagesHtml}
                                 </div>
                             `,
-                            width: '650px',
-                            confirmButtonText: 'Understood',
-                            confirmButtonColor: isHealthy ? '#059669' : '#dc2626',
+                            width: '680px',
+                            confirmButtonText: 'Close (Keep Report Pinned)',
+                            confirmButtonColor: isHealthy ? '#059669' : '#0f172a',
                             background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
                             color: document.documentElement.classList.contains('dark') ? '#fff' : '#000',
                             customClass: {

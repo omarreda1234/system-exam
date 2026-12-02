@@ -3420,6 +3420,8 @@ WHERE U.Id = @UserId;";
 
         public async Task<DashboardDto> GetDashboardDataAsync()
         {
+            try { await AutoSyncActivePeriodsAsync(); } catch { }
+
             using var conn = new SqlConnection(_connectionString);
             var dashboard = new DashboardDto();
 
@@ -3457,8 +3459,14 @@ WHERE U.Id = @UserId;";
                 JOIN Exams E WITH (NOLOCK) ON SA.ExamId = E.Id
                 WHERE R.Name = 'assistant' AND E.IsActive = 1 AND E.EndTime > GETDATE()");
 
-            // 4. Total Waves
-            dashboard.TotalWavesCount = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TrainingWaves WITH (NOLOCK)");
+            // 4. Total & Active Waves
+            var waveCounts = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT 
+                    COUNT(*) AS TotalWaves,
+                    ISNULL(SUM(CASE WHEN ISNULL(IsActive, 1) = 1 THEN 1 ELSE 0 END), 0) AS ActiveWaves
+                FROM dbo.TrainingWaves WITH (NOLOCK)");
+            dashboard.TotalWavesCount = (int)(waveCounts?.TotalWaves ?? 0);
+            dashboard.ActiveWavesCount = (int)(waveCounts?.ActiveWaves ?? 0);
 
             // 5. Pass Rate Overview (Dynamic)
             var passStats = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
