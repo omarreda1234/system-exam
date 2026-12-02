@@ -111,9 +111,13 @@ namespace Exam.Controllers
                 {
                     pendingWaveCount = await conn.ExecuteScalarAsync<int>(@"
                         SELECT COUNT(1) 
-                        FROM dbo.UserWaves uw
-                        JOIN AspNetUsers u ON uw.UserId = u.Id
-                        WHERE uw.ApprovalStatus = 'Pending' AND u.BranchId IN @BranchIds",
+                        FROM dbo.UserWaves uw WITH (NOLOCK)
+                        JOIN AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
+                        JOIN dbo.TrainingWaves tw WITH (NOLOCK) ON uw.WaveId = tw.Id
+                        WHERE uw.ApprovalStatus = 'Pending'
+                          AND ISNULL(tw.IsActive, 1) = 1
+                          AND (tw.EndDate IS NULL OR tw.EndDate >= CAST(GETDATE() AS DATE))
+                          AND u.BranchId IN @BranchIds",
                         new { BranchIds = branchIds });
 
                     pendingCompanyCount = await conn.ExecuteScalarAsync<int>(@"
@@ -146,6 +150,7 @@ namespace Exam.Controllers
                         message = (string)n.Message,
                         linkUrl = (string)n.LinkUrl,
                         type = (string)n.Type,
+                        referenceId = n.ReferenceId != null ? (string)n.ReferenceId : "",
                         isRead = (bool)n.IsRead,
                         createdAt = ((DateTime)n.CreatedAt).ToString("yyyy-MM-dd HH:mm")
                     })
@@ -353,7 +358,15 @@ namespace Exam.Controllers
 
                 string cleanStatus = (status ?? "all").Trim().ToLowerInvariant();
 
-                // 1. Wave nominations (Pending and/or upcoming Approved)
+                // Self-heal historical EndDate year typo on Wave 2 (2026-09-11 -> 2025-09-11)
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.TrainingWaves
+                    SET EndDate = '2025-09-11', IsActive = 0
+                    WHERE WaveName = 'Wave 2'
+                      AND CAST(StartDate AS DATE) = '2025-08-30'
+                      AND CAST(EndDate AS DATE) = '2026-09-11'");
+
+                // 1. Wave nominations (Strictly active & non-expired waves, ordered newest wave first)
                 string sql = @"
                     SELECT 
                         uw.Id AS UserWaveId,
@@ -379,15 +392,19 @@ namespace Exam.Controllers
                     JOIN dbo.TrainingWaves tw WITH (NOLOCK) ON uw.WaveId = tw.Id
                     WHERE (
                         (@Status = 'pending' AND uw.ApprovalStatus = 'Pending')
-                        OR (@Status = 'approved' AND uw.ApprovalStatus = 'Approved' AND (tw.EndDate IS NULL OR tw.EndDate >= CAST(GETDATE() AS DATE)))
-                        OR (@Status = 'all' AND (
-                            uw.ApprovalStatus = 'Pending' 
-                            OR (uw.ApprovalStatus = 'Approved' AND (tw.EndDate IS NULL OR tw.EndDate >= CAST(GETDATE() AS DATE)))
-                        ))
+                        OR (@Status = 'approved' AND uw.ApprovalStatus = 'Approved')
+                        OR (@Status = 'all' AND uw.ApprovalStatus IN ('Pending', 'Approved'))
                     )
-                      AND (@WaveId IS NULL OR uw.WaveId = @WaveId)
+                      AND (
+                          (@WaveId IS NOT NULL AND uw.WaveId = @WaveId)
+                          OR (
+                              @WaveId IS NULL
+                              AND ISNULL(tw.IsActive, 1) = 1
+                              AND (tw.EndDate IS NULL OR tw.EndDate >= CAST(GETDATE() AS DATE))
+                          )
+                      )
                       AND (u.BranchId IN @BranchIds OR b.Id IN @BranchIds)
-                    ORDER BY (CASE WHEN uw.ApprovalStatus = 'Pending' THEN 0 ELSE 1 END), tw.StartDate ASC, b.BranchName ASC, u.FullName ASC";
+                    ORDER BY (CASE WHEN uw.ApprovalStatus = 'Pending' THEN 0 ELSE 1 END), tw.Id DESC, tw.StartDate DESC, b.BranchName ASC, u.FullName ASC";
 
                 var rawWaveNominations = (await conn.QueryAsync<dynamic>(sql, new
                 {

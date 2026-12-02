@@ -103,7 +103,7 @@
 
         <!-- Filter Bar: Pending vs Approved (For emergency replace) vs All -->
         <div class="flex flex-wrap items-center justify-between px-6 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-xs gap-3 shrink-0">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400"><i class="fas fa-filter text-indigo-500"></i> تصفية:</span>
                 <button type="button" onclick="switchNominationStatusFilter('pending')" id="btnFilterPending" class="px-3 py-1 rounded-xl text-xs font-black bg-amber-500 text-white shadow-sm transition-all flex items-center gap-1.5">
                     <i class="fas fa-clock"></i> بانتظار الاعتماد (Pending)
@@ -118,6 +118,10 @@
             <div class="text-[11px] text-slate-400 font-medium">
                 <i class="fas fa-info-circle text-brand-500"></i> يمكنك استبدال أي مرشح حتى بعد الموافقة في حال حدوث ظرف طارئ
             </div>
+        </div>
+
+        <!-- Wave Selector Bar (Shown automatically when multiple active waves exist) -->
+        <div id="waveFilterPillsBar" class="hidden flex-wrap items-center gap-2 px-6 py-2 bg-brand-50/40 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-xs shrink-0">
         </div>
 
         <!-- Modal Body (Nominations List) -->
@@ -329,10 +333,13 @@
             pendingNominationsCount: 0,
             pendingWaveCount: 0,
             pendingCompanyCount: 0,
+            isBranchApprover: false,
+            isAdmin: false,
             waveNominations: [],
             companyNominations: [],
             currentTab: 'wave',
             currentStatusFilter: 'pending',
+            selectedWaveId: null,
             notifications: []
         };
 
@@ -373,6 +380,8 @@
                 notifState.pendingNominationsCount = data.pendingNominationsCount || 0;
                 notifState.pendingWaveCount = data.pendingWaveCount || 0;
                 notifState.pendingCompanyCount = data.pendingCompanyCount || 0;
+                notifState.isBranchApprover = !!data.isBranchApprover;
+                notifState.isAdmin = !!data.isAdmin;
                 notifState.notifications = data.notifications || [];
 
                 // Update badge
@@ -420,7 +429,7 @@
                 } else {
                     list.innerHTML = notifState.notifications.map(n => `
                         <div id="notif-item-${n.id}" class="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all flex items-start gap-3 cursor-pointer group relative ${n.isRead ? 'opacity-70' : 'bg-brand-50/20'}"
-                             onclick="handleNotificationClick(${n.id}, '${n.linkUrl || ''}')">
+                             onclick="handleNotificationClick(${n.id}, '${n.linkUrl || ''}', '${n.type || ''}', '${n.referenceId || ''}')">
                             <div class="w-8 h-8 rounded-xl ${n.type === 'WaveNomination' ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400' : 'bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400'} flex items-center justify-center text-xs shrink-0 mt-0.5">
                                 <i class="${n.type === 'WaveNomination' ? 'fas fa-user-clock' : 'fas fa-bell'}"></i>
                             </div>
@@ -532,9 +541,16 @@
             }
         };
 
-        window.handleNotificationClick = async function (id, url) {
+        window.handleNotificationClick = async function (id, url, type = '', referenceId = '') {
             try {
                 await fetch(`/Notification/MarkAsRead?id=${id}`, { method: 'POST' });
+                if (notifState.isBranchApprover && !notifState.isAdmin && type === 'WaveNomination') {
+                    if (notifDropdown) notifDropdown.classList.add('hidden');
+                    const parsedWaveId = parseInt(referenceId);
+                    openBranchNominationsModal(!isNaN(parsedWaveId) && parsedWaveId > 0 ? parsedWaveId : null);
+                    loadHeaderNotifications();
+                    return;
+                }
                 if (url && url !== '#' && url !== '') {
                     window.location.href = url;
                 } else {
@@ -576,15 +592,34 @@
             return modal;
         }
 
+        function getDistinctSortedWaves(items) {
+            const map = new Map();
+            (items || []).forEach(n => {
+                if (!map.has(n.waveId)) {
+                    map.set(n.waveId, { waveId: n.waveId, waveName: n.waveName });
+                }
+            });
+            return Array.from(map.values()).sort((a, b) => b.waveId - a.waveId);
+        }
+
+        window.switchNominationWaveFilter = function (waveId) {
+            notifState.selectedWaveId = waveId === 'all' ? 'all' : parseInt(waveId);
+            updateTabAndBadgeCounts();
+            renderCurrentNominationsTab();
+        };
+
         function updateTabAndBadgeCounts() {
-            const wavePending = (notifState.waveNominations || []).filter(x => (x.approvalStatus || 'Pending').toLowerCase() === 'pending').length;
+            const scopedWaves = (notifState.selectedWaveId && notifState.selectedWaveId !== 'all')
+                ? (notifState.waveNominations || []).filter(x => x.waveId === notifState.selectedWaveId)
+                : (notifState.waveNominations || []);
+            const wavePending = scopedWaves.filter(x => (x.approvalStatus || 'Pending').toLowerCase() === 'pending').length;
             const companyPending = (notifState.companyNominations || []).filter(x => (x.approvalStatus || 'Pending').toLowerCase() === 'pending').length;
 
             const badgeWave = document.getElementById('waveCountBadge');
             const badgeCompany = document.getElementById('companyCountBadge');
 
             if (badgeWave) {
-                badgeWave.textContent = wavePending > 0 ? `${wavePending} معلق` : `${(notifState.waveNominations || []).length}`;
+                badgeWave.textContent = wavePending > 0 ? `${wavePending} معلق` : `${scopedWaves.length}`;
             }
             if (badgeCompany) {
                 badgeCompany.textContent = companyPending > 0 ? `${companyPending} معلق` : `${(notifState.companyNominations || []).length}`;
@@ -592,7 +627,7 @@
         }
 
         // Open Branch Nominations Modal & Render
-        window.openBranchNominationsModal = async function () {
+        window.openBranchNominationsModal = async function (targetWaveId = null) {
             const modal = ensureModalInBody('branchNominationsModal');
             const wrapper = document.getElementById('nominationsListWrapper');
             
@@ -604,7 +639,10 @@
                 </div>`;
 
             try {
-                const res = await fetch('/Notification/GetPendingBranchNominations?status=all');
+                const url = (targetWaveId && targetWaveId > 0)
+                    ? `/Notification/GetPendingBranchNominations?status=all&waveId=${targetWaveId}`
+                    : '/Notification/GetPendingBranchNominations?status=all';
+                const res = await fetch(url);
                 const data = await res.json();
 
                 if (!data.success) {
@@ -614,6 +652,18 @@
 
                 notifState.waveNominations = data.waveNominations || [];
                 notifState.companyNominations = data.companyNominations || [];
+
+                // Default to the latest active wave (e.g. Wave 17) so old/parallel waves do not clutter the view
+                const distinctWaves = getDistinctSortedWaves(notifState.waveNominations);
+                if (targetWaveId && targetWaveId > 0) {
+                    notifState.selectedWaveId = targetWaveId;
+                } else if (distinctWaves.length > 0) {
+                    if (!notifState.selectedWaveId || (notifState.selectedWaveId !== 'all' && !distinctWaves.some(w => w.waveId === notifState.selectedWaveId))) {
+                        notifState.selectedWaveId = distinctWaves[0].waveId;
+                    }
+                } else {
+                    notifState.selectedWaveId = null;
+                }
 
                 updateTabAndBadgeCounts();
 
@@ -675,8 +725,39 @@
         function renderCurrentNominationsTab() {
             const wrapper = document.getElementById('nominationsListWrapper');
             const footerCount = document.getElementById('nominationsCountFooter');
+            const wavePillsBar = document.getElementById('waveFilterPillsBar');
             const isWave = notifState.currentTab === 'wave';
-            const rawList = isWave ? notifState.waveNominations : notifState.companyNominations;
+            let rawList = isWave ? (notifState.waveNominations || []) : (notifState.companyNominations || []);
+
+            // Render wave selector pills if on Wave tab and >1 active wave exists
+            if (wavePillsBar) {
+                const allDistinctWaves = getDistinctSortedWaves(notifState.waveNominations);
+                if (isWave && allDistinctWaves.length > 1) {
+                    wavePillsBar.classList.remove('hidden');
+                    wavePillsBar.classList.add('flex');
+                    const activeBtnCls = 'px-3 py-1 rounded-xl text-xs font-black bg-brand-600 text-white shadow-xs transition-all';
+                    const inactiveBtnCls = 'px-3 py-1 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all';
+                    wavePillsBar.innerHTML = `
+                        <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400"><i class="fas fa-layer-group text-brand-600"></i> الدورة:</span>
+                        ${allDistinctWaves.map(w => `
+                            <button type="button" onclick="switchNominationWaveFilter(${w.waveId})" class="${notifState.selectedWaveId === w.waveId ? activeBtnCls : inactiveBtnCls}">
+                                ${w.waveName}
+                            </button>
+                        `).join('')}
+                        <button type="button" onclick="switchNominationWaveFilter('all')" class="${notifState.selectedWaveId === 'all' ? activeBtnCls : inactiveBtnCls}">
+                            كل الدورات النشطة
+                        </button>
+                    `;
+                } else {
+                    wavePillsBar.classList.add('hidden');
+                    wavePillsBar.classList.remove('flex');
+                    wavePillsBar.innerHTML = '';
+                }
+            }
+
+            if (isWave && notifState.selectedWaveId && notifState.selectedWaveId !== 'all') {
+                rawList = rawList.filter(x => x.waveId === notifState.selectedWaveId);
+            }
 
             const filter = notifState.currentStatusFilter || 'pending';
             let list = rawList;
@@ -733,8 +814,8 @@
                 const waveSummaryHtml = uniqueWaves.map(w => {
                     const hasEnd = w.endDate && w.endDate !== '--';
                     const periodStr = hasEnd
-                        ? `من <span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}${w.startDate}</span> إلى <span class="font-mono font-black text-slate-900 dark:text-white">${w.endDayName ? w.endDayName + ' ' : ''}${w.endDate}</span>`
-                        : `<span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}${w.startDate}</span>`;
+                        ? `من <span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}<span dir="ltr" class="inline-block">${w.startDate}</span></span> إلى <span class="font-mono font-black text-slate-900 dark:text-white">${w.endDayName ? w.endDayName + ' ' : ''}<span dir="ltr" class="inline-block">${w.endDate}</span></span>`
+                        : `<span class="font-mono font-black text-slate-900 dark:text-white">${w.startDayName ? w.startDayName + ' ' : ''}<span dir="ltr" class="inline-block">${w.startDate}</span></span>`;
                     const daysBadge = w.trainingDaysCount > 0
                         ? `<span class="px-2 py-0.5 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 text-[10px] font-black">${w.trainingDaysCount} يوم تدريبي</span>`
                         : '';
@@ -803,8 +884,8 @@
                             const isApproved = (n.approvalStatus || '').toLowerCase() === 'approved';
                             const hasEnd = n.endDate && n.endDate !== '--';
                             const dateRangeText = hasEnd
-                                ? `من ${n.startDate} إلى ${n.endDate}`
-                                : n.startDate;
+                                ? `من <span dir="ltr" class="inline-block">${n.startDate}</span> إلى <span dir="ltr" class="inline-block">${n.endDate}</span>`
+                                : `<span dir="ltr" class="inline-block">${n.startDate}</span>`;
                             const hasTime = n.sessionTime && n.sessionTime.trim() !== '';
                             return `
                             <div class="p-5 rounded-2xl bg-white dark:bg-slate-800 border ${isApproved ? 'border-emerald-200 dark:border-emerald-800/60' : 'border-slate-200/80 dark:border-slate-700'} shadow-sm hover:shadow-md transition-all flex flex-col justify-between" id="nomCard_${n.userWaveId}">

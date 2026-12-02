@@ -1696,6 +1696,15 @@ WHERE U.Id = @UserId;";
                 using var conn = new SqlConnection(_connectionString);
                 await conn.OpenAsync();
 
+                // Self-heal historical EndDate year typo on Wave 2 (2026-09-11 -> 2025-09-11)
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.TrainingWaves
+                    SET EndDate = '2025-09-11', IsActive = 0
+                    WHERE WaveName = 'Wave 2'
+                      AND CAST(StartDate AS DATE) = '2025-08-30'
+                      AND CAST(EndDate AS DATE) = '2026-09-11';
+                ");
+
                 // 1. Auto-activate waves currently within their period [StartDate, EndDate]
                 await conn.ExecuteAsync(@"
                     UPDATE dbo.TrainingWaves
