@@ -109,8 +109,15 @@ namespace Exam.Controllers
 
                 if (canReviewNominations)
                 {
+                    // Clean any orphaned company session assignments whose parent session was deleted
+                    await conn.ExecuteAsync(@"
+                        DELETE cst
+                        FROM dbo.CompanySessionTrainees cst
+                        LEFT JOIN dbo.AttendanceSessions s ON cst.SessionId = s.Id
+                        WHERE s.Id IS NULL");
+
                     pendingWaveCount = await conn.ExecuteScalarAsync<int>(@"
-                        SELECT COUNT(1) 
+                        SELECT COUNT(DISTINCT uw.Id) 
                         FROM dbo.UserWaves uw WITH (NOLOCK)
                         JOIN AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
                         JOIN dbo.TrainingWaves tw WITH (NOLOCK) ON uw.WaveId = tw.Id
@@ -121,13 +128,16 @@ namespace Exam.Controllers
                         new { BranchIds = branchIds });
 
                     pendingCompanyCount = await conn.ExecuteScalarAsync<int>(@"
-                        SELECT COUNT(1)
-                        FROM dbo.CompanySessionTrainees cst
-                        JOIN dbo.CompanyTrainees ct ON cst.CompanyTraineeId = ct.Id
-                        LEFT JOIN dbo.Branches b ON b.BranchName = ct.BranchName OR LTRIM(RTRIM(b.BranchName)) = LTRIM(RTRIM(ct.BranchName))
-                        LEFT JOIN AspNetUsers u ON cst.UserId = u.Id OR (ct.UserCode = u.UserCode AND ct.UserCode <> '--')
-                        WHERE cst.ApprovalStatus = 'Pending' 
-                          AND (b.Id IN @BranchIds OR u.BranchId IN @BranchIds OR ct.BranchName IN (SELECT BranchName FROM dbo.Branches WHERE Id IN @BranchIds))",
+                        SELECT COUNT(DISTINCT cst.Id)
+                        FROM dbo.CompanySessionTrainees cst WITH (NOLOCK)
+                        JOIN dbo.CompanyTrainees ct WITH (NOLOCK) ON cst.CompanyTraineeId = ct.Id
+                        JOIN dbo.AttendanceSessions s WITH (NOLOCK) ON cst.SessionId = s.Id
+                        JOIN dbo.Companies c WITH (NOLOCK) ON s.CompanyId = c.Id
+                        LEFT JOIN dbo.Branches b WITH (NOLOCK) ON b.BranchName = ct.BranchName OR LTRIM(RTRIM(b.BranchName)) = LTRIM(RTRIM(ct.BranchName))
+                        LEFT JOIN AspNetUsers u WITH (NOLOCK) ON cst.UserId = u.Id OR (ct.UserCode = u.UserCode AND ct.UserCode <> '--')
+                        WHERE cst.ApprovalStatus = 'Pending'
+                          AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE))
+                          AND (b.Id IN @BranchIds OR u.BranchId IN @BranchIds OR ct.BranchName IN (SELECT BranchName FROM dbo.Branches WITH (NOLOCK) WHERE Id IN @BranchIds))",
                         new { BranchIds = branchIds });
                 }
 
@@ -561,21 +571,18 @@ namespace Exam.Controllers
                         ISNULL(c.Name, 'Company') AS CompanyName,
                         cst.ApprovalStatus,
                         cst.AssignedAt
-                    FROM dbo.CompanySessionTrainees cst
-                    JOIN dbo.CompanyTrainees ct ON cst.CompanyTraineeId = ct.Id
-                    LEFT JOIN AspNetUsers u ON cst.UserId = u.Id OR (ct.UserCode = u.UserCode AND ct.UserCode <> '--')
-                    LEFT JOIN dbo.Branches b ON b.BranchName = ct.BranchName OR LTRIM(RTRIM(b.BranchName)) = LTRIM(RTRIM(ct.BranchName)) OR b.Id = u.BranchId
-                    JOIN dbo.AttendanceSessions s ON cst.SessionId = s.Id
-                    LEFT JOIN dbo.Companies c ON s.CompanyId = c.Id
+                    FROM dbo.CompanySessionTrainees cst WITH (NOLOCK)
+                    JOIN dbo.CompanyTrainees ct WITH (NOLOCK) ON cst.CompanyTraineeId = ct.Id
+                    LEFT JOIN AspNetUsers u WITH (NOLOCK) ON cst.UserId = u.Id OR (ct.UserCode = u.UserCode AND ct.UserCode <> '--')
+                    LEFT JOIN dbo.Branches b WITH (NOLOCK) ON b.BranchName = ct.BranchName OR LTRIM(RTRIM(b.BranchName)) = LTRIM(RTRIM(ct.BranchName)) OR b.Id = u.BranchId
+                    JOIN dbo.AttendanceSessions s WITH (NOLOCK) ON cst.SessionId = s.Id
+                    JOIN dbo.Companies c WITH (NOLOCK) ON s.CompanyId = c.Id
                     WHERE (
-                        (@Status = 'pending' AND cst.ApprovalStatus = 'Pending')
+                        (@Status = 'pending' AND cst.ApprovalStatus = 'Pending' AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE)))
                         OR (@Status = 'approved' AND cst.ApprovalStatus = 'Approved' AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE)))
-                        OR (@Status = 'all' AND (
-                            cst.ApprovalStatus = 'Pending' 
-                            OR (cst.ApprovalStatus = 'Approved' AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE)))
-                        ))
+                        OR (@Status = 'all' AND cst.ApprovalStatus IN ('Pending', 'Approved') AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE)))
                     )
-                      AND (b.Id IN @BranchIds OR u.BranchId IN @BranchIds OR ct.BranchName IN (SELECT BranchName FROM dbo.Branches WHERE Id IN @BranchIds))
+                      AND (b.Id IN @BranchIds OR u.BranchId IN @BranchIds OR ct.BranchName IN (SELECT BranchName FROM dbo.Branches WITH (NOLOCK) WHERE Id IN @BranchIds))
                     ORDER BY (CASE WHEN cst.ApprovalStatus = 'Pending' THEN 0 ELSE 1 END), s.SessionDate ASC, ct.FullName ASC";
 
                 var companyNominations = (await conn.QueryAsync<dynamic>(companySql, new

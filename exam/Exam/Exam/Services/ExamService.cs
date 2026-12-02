@@ -2756,8 +2756,8 @@ WHERE U.Id = @UserId;";
 
                 // 2. Perform DB assignment in ONE BATCH with Pending approval status (or Approved if branch is exempt)
                 string sqlBatch = @"
-                    INSERT INTO UserWaves (UserId, WaveId, JoinDate, ApprovalStatus)
-                    SELECT u.Id, @WaveId, @JoinDate,
+                    INSERT INTO UserWaves (UserId, WaveId, JoinDate, IsActive, ApprovalStatus)
+                    SELECT u.Id, @WaveId, @JoinDate, 1,
                            CASE WHEN ISNULL(b.BypassApproval, 0) = 1 THEN 'Approved' ELSE 'Pending' END
                     FROM AspNetUsers u
                     LEFT JOIN Branches b ON u.BranchId = b.Id
@@ -2911,37 +2911,40 @@ WHERE U.Id = @UserId;";
                             candidates = candidatesList
                         };
 
-                        _ = Task.Run(async () =>
+                        if (sendEmail)
                         {
-                            bool n8nSent = false;
-                            if (_n8nService != null)
+                            _ = Task.Run(async () =>
                             {
-                                try { n8nSent = await _n8nService.TriggerWaveNominationNotificationAsync(n8nPayload); } catch { }
-                            }
-
-                            // Fallback: If n8n is not running, send directly via SMTP
-                            if (!n8nSent)
-                            {
-                                foreach (var cand in candidatesList)
+                                bool n8nSent = false;
+                                if (_n8nService != null)
                                 {
-                                    if (!string.IsNullOrWhiteSpace(cand.email) && cand.email.Contains("@"))
-                                    {
-                                        try
-                                        {
-                                            string formattedHtml = $"<div style='font-family: Arial, sans-serif; direction: rtl; text-align: right; line-height: 1.8; color: #1e293b; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;'>" +
-                                                $"<h2 style='color: #0f766e;'>تهانينا! تأكيد التسجيل في الدورة التدريبية</h2>" +
-                                                $"<p>{cand.body.Replace("\r\n", "<br/>").Replace("\n", "<br/>")}</p>" +
-                                                $"<hr style='border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;'/>" +
-                                                $"<p style='font-size: 12px; color: #64748b;'>أكاديمية الطرشوبي - التدريب والتطوير المستمر</p>" +
-                                                $"</div>";
+                                    try { n8nSent = await _n8nService.TriggerWaveNominationNotificationAsync(n8nPayload); } catch { }
+                                }
 
-                                            await _emailSender.SendEmailAsync(cand.email, cand.subject, formattedHtml);
+                                // Fallback: If n8n is not running, send directly via SMTP
+                                if (!n8nSent && _emailSender != null)
+                                {
+                                    foreach (var cand in candidatesList)
+                                    {
+                                        if (!string.IsNullOrWhiteSpace(cand.email) && cand.email.Contains("@"))
+                                        {
+                                            try
+                                            {
+                                                string formattedHtml = $"<div style='font-family: Arial, sans-serif; direction: rtl; text-align: right; line-height: 1.8; color: #1e293b; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;'>" +
+                                                    $"<h2 style='color: #0f766e;'>تهانينا! تأكيد التسجيل في الدورة التدريبية</h2>" +
+                                                    $"<p>{cand.body.Replace("\r\n", "<br/>").Replace("\n", "<br/>")}</p>" +
+                                                    $"<hr style='border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;'/>" +
+                                                    $"<p style='font-size: 12px; color: #64748b;'>أكاديمية الطرشوبي - التدريب والتطوير المستمر</p>" +
+                                                    $"</div>";
+
+                                                await _emailSender.SendEmailAsync(cand.email, cand.subject, formattedHtml);
+                                            }
+                                            catch { }
                                         }
-                                        catch { }
                                     }
                                 }
-                            }
-                        });
+                            });
+                        }
                     }
                 }
                 catch

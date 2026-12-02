@@ -2330,43 +2330,16 @@ Eltarshoubi Training Academy Team";
                     );
                 }
 
-                // Batch insert into UserWaves
-                string sqlBatch = @"
-                    INSERT INTO UserWaves (UserId, WaveId, JoinDate, IsActive)
-                    SELECT Id, @WaveId, @JoinDate, 1
-                    FROM AspNetUsers
-                    WHERE Id IN @UserIds
-                      AND Id NOT IN (SELECT UserId FROM UserWaves WHERE WaveId = @WaveId)";
+                // Delegate enrollment through AssignUsersToWaveAsync so candidates enter as Pending (unless branch is exempt)
+                // and Branch Managers / Supervisors receive real-time WaveNomination notifications
+                string siteUrl = $"{Request.Scheme}://{Request.Host}";
+                int enrolled = await _examService.AssignUsersToWaveAsync(
+                    targetWaveId,
+                    request.UserIds,
+                    siteUrl,
+                    request.SendEmail);
 
-                int enrolled = await conn.ExecuteAsync(sqlBatch, new
-                {
-                    WaveId = targetWaveId,
-                    JoinDate = DateTime.Now,
-                    UserIds = request.UserIds
-                });
-
-                // Auto-assign any active wave exams
-                try
-                {
-                    var activeExams = (await conn.QueryAsync<dynamic>(
-                        "SELECT Id, StartTime, EndTime FROM Exams WHERE WaveId = @WaveId AND IsActive = 1",
-                        new { WaveId = targetWaveId })).ToList();
-
-                    foreach (var exam in activeExams)
-                    {
-                        foreach (var uid in request.UserIds)
-                        {
-                            try
-                            {
-                                await _examService.AssignExamToStudentAsync((int)exam.Id, uid, (DateTime?)exam.StartTime, (DateTime?)exam.EndTime);
-                            }
-                            catch { }
-                        }
-                    }
-                }
-                catch { }
-
-                // Asynchronous RabbitMQ Email Dispatch to enrolled wave candidates
+                // Asynchronous RabbitMQ Email Dispatch if enabled
                 if (request.SendEmail && _rabbitMqProducer != null && request.UserIds.Any())
                 {
                     var waveInfo = await conn.QueryFirstOrDefaultAsync<dynamic>(
@@ -2395,14 +2368,14 @@ Eltarshoubi Training Academy Team";
                             messages.Add(new EmailNotificationMessage
                             {
                                 To = email.Trim(),
-                                Subject = $"تهانينا! تم تسكينك واعتماد ترشيحك في: {waveName}",
+                                Subject = $"تم ترشيحك لحضور دورة: {waveName}",
                                 BodyHtml = EmailTemplateHelper.BuildWaveEnrollmentEmail(name, waveName, formattedDate, modeDesc, branch),
                                 CandidateName = name,
                                 UserCode = (string)(cu.UserCode ?? "--"),
                                 BranchName = branch,
                                 SessionOrWaveName = waveName,
                                 SessionDate = formattedDate,
-                                EventType = "WaveEnrollment"
+                                EventType = "WaveNomination"
                             });
                         }
                     }
@@ -2422,7 +2395,7 @@ Eltarshoubi Training Academy Team";
                     waveId = targetWaveId,
                     waveName = waveName,
                     enrolledCount = enrolled,
-                    message = $"تم بنجاح تسكين {enrolled} متدرب في الويف '{waveName}'."
+                    message = $"تم بنجاح إرسال ترشيحات {enrolled} موظف لدورة '{waveName}' لمراجعة واعتماد مديري الفروع."
                 });
             }
             catch (Exception ex)

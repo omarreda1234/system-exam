@@ -438,7 +438,15 @@
                 if (data.isBranchApprover && notifState.pendingNominationsCount > 0) {
                     banner.classList.remove('hidden');
                     banner.classList.add('flex');
-                    text.textContent = `لديك ${notifState.pendingNominationsCount} موظف من فرعك بانتظار الاعتماد (${notifState.pendingWaveCount} ويف + ${notifState.pendingCompanyCount} شركات)`;
+                    let breakdown = '';
+                    if (notifState.pendingWaveCount > 0 && notifState.pendingCompanyCount > 0) {
+                        breakdown = ` (${notifState.pendingWaveCount} ويف + ${notifState.pendingCompanyCount} شركات)`;
+                    } else if (notifState.pendingWaveCount > 0) {
+                        breakdown = ` (دورة ويف)`;
+                    } else if (notifState.pendingCompanyCount > 0) {
+                        breakdown = ` (جلسات شركات)`;
+                    }
+                    text.textContent = `لديك ${notifState.pendingNominationsCount} موظف من فرعك بانتظار الاعتماد${breakdown}`;
                 } else {
                     banner.classList.add('hidden');
                     banner.classList.remove('flex');
