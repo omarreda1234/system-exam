@@ -31,18 +31,18 @@
             </div>
         </div>
 
-        <!-- Pending Branch Nominations Alert Banner -->
-        <div id="pendingNominationsBanner" class="hidden m-3 p-3.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 rounded-xl flex items-center justify-between gap-3">
+        <!-- Permanent Branch Nominations Entry Banner (Always visible for Branch Managers & Supervisors) -->
+        <div id="pendingNominationsBanner" class="hidden m-3 p-3.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 rounded-xl flex items-center justify-between gap-3 transition-all">
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-md shadow-amber-500/30">
-                    <i class="fas fa-user-clock"></i>
+                <div id="pendingNominationsIconBox" class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-md shadow-amber-500/30">
+                    <i id="pendingNominationsIcon" class="fas fa-user-clock"></i>
                 </div>
-                <div class="truncate">
-                    <p class="text-xs font-black text-amber-900 dark:text-amber-200 truncate">مرشحين بانتظار اعتمادك</p>
-                    <p id="pendingNominationsText" class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">0 موظف بانتظار القرار</p>
+                <div class="truncate text-right">
+                    <p id="pendingNominationsTitle" class="text-xs font-black text-amber-900 dark:text-amber-200 truncate">مرشحين بانتظار اعتمادك</p>
+                    <p id="pendingNominationsText" class="text-[10px] text-amber-700 dark:text-amber-400 font-medium truncate">0 موظف بانتظار القرار</p>
                 </div>
             </div>
-            <button type="button" onclick="openBranchNominationsModal()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-xs font-black shadow-md shadow-amber-600/20 transition-all whitespace-nowrap">
+            <button id="pendingNominationsBtn" type="button" onclick="openBranchNominationsModal()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-xs font-black shadow-md shadow-amber-600/20 transition-all whitespace-nowrap">
                 مراجعة
             </button>
         </div>
@@ -416,6 +416,7 @@
                 notifState.pendingNominationsCount = data.pendingNominationsCount || 0;
                 notifState.pendingWaveCount = data.pendingWaveCount || 0;
                 notifState.pendingCompanyCount = data.pendingCompanyCount || 0;
+                notifState.approvedNominationsCount = data.approvedNominationsCount || 0;
                 notifState.isBranchApprover = !!data.isBranchApprover;
                 notifState.isAdmin = !!data.isAdmin;
                 notifState.notifications = data.notifications || [];
@@ -432,21 +433,61 @@
                     notifBadge.classList.remove('flex');
                 }
 
-                // Update pending nominations banner (STRICT: ONLY FOR BRANCH APPROVERS)
+                // Update branch nominations banner (ALWAYS VISIBLE FOR BRANCH APPROVERS)
                 const banner = document.getElementById('pendingNominationsBanner');
+                const iconBox = document.getElementById('pendingNominationsIconBox');
+                const iconEl = document.getElementById('pendingNominationsIcon');
+                const titleEl = document.getElementById('pendingNominationsTitle');
                 const text = document.getElementById('pendingNominationsText');
-                if (data.isBranchApprover && notifState.pendingNominationsCount > 0) {
+                const actionBtn = document.getElementById('pendingNominationsBtn');
+
+                if (data.isBranchApprover) {
                     banner.classList.remove('hidden');
                     banner.classList.add('flex');
-                    let breakdown = '';
-                    if (notifState.pendingWaveCount > 0 && notifState.pendingCompanyCount > 0) {
-                        breakdown = ` (${notifState.pendingWaveCount} ويف + ${notifState.pendingCompanyCount} شركات)`;
-                    } else if (notifState.pendingWaveCount > 0) {
-                        breakdown = ` (دورة ويف)`;
-                    } else if (notifState.pendingCompanyCount > 0) {
-                        breakdown = ` (جلسات شركات)`;
+
+                    if (notifState.pendingNominationsCount > 0) {
+                        banner.className = 'm-3 p-3.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 rounded-xl flex items-center justify-between gap-3 transition-all';
+                        if (iconBox) iconBox.className = 'w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-md shadow-amber-500/30';
+                        if (iconEl) iconEl.className = 'fas fa-user-clock';
+                        if (titleEl) {
+                            titleEl.className = 'text-xs font-black text-amber-900 dark:text-amber-200 truncate';
+                            titleEl.textContent = 'مرشحين بانتظار اعتمادك';
+                        }
+                        if (text) {
+                            text.className = 'text-[10px] text-amber-700 dark:text-amber-400 font-medium truncate';
+                            let breakdown = '';
+                            if (notifState.pendingWaveCount > 0 && notifState.pendingCompanyCount > 0) {
+                                breakdown = ` (${notifState.pendingWaveCount} ويف + ${notifState.pendingCompanyCount} شركات)`;
+                            } else if (notifState.pendingWaveCount > 0) {
+                                breakdown = ` (دورة ويف)`;
+                            } else if (notifState.pendingCompanyCount > 0) {
+                                breakdown = ` (جلسات شركات)`;
+                            }
+                            text.textContent = `لديك ${notifState.pendingNominationsCount} موظف من فرعك بانتظار الاعتماد${breakdown}`;
+                        }
+                        if (actionBtn) {
+                            actionBtn.className = 'px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-xs font-black shadow-md shadow-amber-600/20 transition-all whitespace-nowrap';
+                            actionBtn.textContent = 'مراجعة';
+                        }
+                    } else {
+                        banner.className = 'm-3 p-3.5 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/30 rounded-xl flex items-center justify-between gap-3 transition-all';
+                        if (iconBox) iconBox.className = 'w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-md shadow-emerald-600/25';
+                        if (iconEl) iconEl.className = 'fas fa-users-cog';
+                        if (titleEl) {
+                            titleEl.className = 'text-xs font-black text-slate-800 dark:text-white truncate';
+                            titleEl.textContent = 'مرشحي الفرع للدورات والشركات';
+                        }
+                        if (text) {
+                            text.className = 'text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate';
+                            text.textContent = notifState.approvedNominationsCount > 0
+                                ? `${notifState.approvedNominationsCount} مرشح معتمد حالياً — للعرض أو الاستبدال الطارئ`
+                                : 'عرض مرشحي الفرع للدورات وجلسات الشركات';
+                        }
+                        if (actionBtn) {
+                            actionBtn.className = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-lg text-xs font-black shadow-md shadow-emerald-600/20 transition-all whitespace-nowrap';
+                            actionBtn.textContent = 'عرض القائمة';
+                        }
                     }
-                    text.textContent = `لديك ${notifState.pendingNominationsCount} موظف من فرعك بانتظار الاعتماد${breakdown}`;
                 } else {
                     banner.classList.add('hidden');
                     banner.classList.remove('flex');
@@ -716,6 +757,18 @@
                     notifState.currentTab = 'company';
                 } else if (notifState.waveNominations.length > 0 && notifState.companyNominations.length === 0) {
                     notifState.currentTab = 'wave';
+                }
+
+                // Smart status filter: show Pending if any pending exist; otherwise auto-show Approved so manager sees active roster immediately
+                const totalPendingItems = notifState.waveNominations.filter(x => (x.approvalStatus || '').toLowerCase() === 'pending').length
+                    + notifState.companyNominations.filter(x => (x.approvalStatus || '').toLowerCase() === 'pending').length;
+                const totalApprovedItems = notifState.waveNominations.filter(x => (x.approvalStatus || '').toLowerCase() === 'approved').length
+                    + notifState.companyNominations.filter(x => (x.approvalStatus || '').toLowerCase() === 'approved').length;
+
+                if (totalPendingItems > 0) {
+                    switchNominationStatusFilter('pending');
+                } else if (totalApprovedItems > 0) {
+                    switchNominationStatusFilter('approved');
                 }
 
                 switchNominationTab(notifState.currentTab);

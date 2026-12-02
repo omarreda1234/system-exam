@@ -103,6 +103,8 @@ namespace Exam.Controllers
                 // Pharmacists and Admins do NOT see 'مرشحين بانتظار اعتمادك' action banner.
                 int pendingWaveCount = 0;
                 int pendingCompanyCount = 0;
+                int approvedWaveCount = 0;
+                int approvedCompanyCount = 0;
 
                 // STRICT: Review banner & action modal are exclusively for Branch Managers and Supervisors with assigned branch(es).
                 bool canReviewNominations = isBranchApprover && !isAdmin && branchIds.Any();
@@ -116,32 +118,43 @@ namespace Exam.Controllers
                         LEFT JOIN dbo.AttendanceSessions s ON cst.SessionId = s.Id
                         WHERE s.Id IS NULL");
 
-                    pendingWaveCount = await conn.ExecuteScalarAsync<int>(@"
-                        SELECT COUNT(DISTINCT uw.Id) 
+                    var waveSummary = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                        SELECT 
+                            COUNT(DISTINCT CASE WHEN uw.ApprovalStatus = 'Pending' THEN uw.Id END) AS PendingCnt,
+                            COUNT(DISTINCT CASE WHEN uw.ApprovalStatus = 'Approved' THEN uw.Id END) AS ApprovedCnt
                         FROM dbo.UserWaves uw WITH (NOLOCK)
                         JOIN AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
                         JOIN dbo.TrainingWaves tw WITH (NOLOCK) ON uw.WaveId = tw.Id
-                        WHERE uw.ApprovalStatus = 'Pending'
+                        WHERE uw.ApprovalStatus IN ('Pending', 'Approved')
                           AND ISNULL(tw.IsActive, 1) = 1
                           AND (tw.EndDate IS NULL OR tw.EndDate >= CAST(GETDATE() AS DATE))
                           AND u.BranchId IN @BranchIds",
                         new { BranchIds = branchIds });
 
-                    pendingCompanyCount = await conn.ExecuteScalarAsync<int>(@"
-                        SELECT COUNT(DISTINCT cst.Id)
+                    pendingWaveCount = (int)(waveSummary?.PendingCnt ?? 0);
+                    approvedWaveCount = (int)(waveSummary?.ApprovedCnt ?? 0);
+
+                    var companySummary = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                        SELECT 
+                            COUNT(DISTINCT CASE WHEN cst.ApprovalStatus = 'Pending' THEN cst.Id END) AS PendingCnt,
+                            COUNT(DISTINCT CASE WHEN cst.ApprovalStatus = 'Approved' THEN cst.Id END) AS ApprovedCnt
                         FROM dbo.CompanySessionTrainees cst WITH (NOLOCK)
                         JOIN dbo.CompanyTrainees ct WITH (NOLOCK) ON cst.CompanyTraineeId = ct.Id
                         JOIN dbo.AttendanceSessions s WITH (NOLOCK) ON cst.SessionId = s.Id
                         JOIN dbo.Companies c WITH (NOLOCK) ON s.CompanyId = c.Id
                         LEFT JOIN dbo.Branches b WITH (NOLOCK) ON b.BranchName = ct.BranchName OR LTRIM(RTRIM(b.BranchName)) = LTRIM(RTRIM(ct.BranchName))
                         LEFT JOIN AspNetUsers u WITH (NOLOCK) ON cst.UserId = u.Id OR (ct.UserCode = u.UserCode AND ct.UserCode <> '--')
-                        WHERE cst.ApprovalStatus = 'Pending'
+                        WHERE cst.ApprovalStatus IN ('Pending', 'Approved')
                           AND (s.SessionDate IS NULL OR s.SessionDate >= CAST(GETDATE() AS DATE))
                           AND (b.Id IN @BranchIds OR u.BranchId IN @BranchIds OR ct.BranchName IN (SELECT BranchName FROM dbo.Branches WITH (NOLOCK) WHERE Id IN @BranchIds))",
                         new { BranchIds = branchIds });
+
+                    pendingCompanyCount = (int)(companySummary?.PendingCnt ?? 0);
+                    approvedCompanyCount = (int)(companySummary?.ApprovedCnt ?? 0);
                 }
 
                 int totalPending = pendingWaveCount + pendingCompanyCount;
+                int totalApproved = approvedWaveCount + approvedCompanyCount;
 
                 return Json(new
                 {
@@ -150,6 +163,9 @@ namespace Exam.Controllers
                     pendingNominationsCount = canReviewNominations ? totalPending : 0,
                     pendingWaveCount = canReviewNominations ? pendingWaveCount : 0,
                     pendingCompanyCount = canReviewNominations ? pendingCompanyCount : 0,
+                    approvedNominationsCount = canReviewNominations ? totalApproved : 0,
+                    approvedWaveCount = canReviewNominations ? approvedWaveCount : 0,
+                    approvedCompanyCount = canReviewNominations ? approvedCompanyCount : 0,
                     userBranchId = userBranchId,
                     isBranchApprover = canReviewNominations,
                     isAdmin = isAdmin,
