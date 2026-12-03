@@ -4259,12 +4259,17 @@ ORDER BY U.UserName ASC";
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddUser(RegisterDTO dto)
+        public async Task<IActionResult> AddUser(RegisterDTO dto, string? adminPassword)
         {
             if (!ModelState.IsValid)
             {
                 var errors = string.Join(", ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 return Json(new { success = false, message = "بيانات غير مكتملة أو غير صالحة: " + errors });
+            }
+
+            if (string.Equals(dto.RoleName?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase) && adminPassword != "123456")
+            {
+                return Json(new { success = false, message = "كلمة المرور غير صحيحة! لا يمكن إنشاء حساب بصلاحية Admin بدون الرقم السري الصحيح." });
             }
 
             // 1. Restriction: Branch is required and must exist
@@ -5203,7 +5208,7 @@ ORDER BY U.UserName ASC";
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateUserRole(string userId, string roleId)
+        public async Task<IActionResult> UpdateUserRole(string userId, string roleId, string? adminPassword)
         {
             if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(roleId))
             {
@@ -5212,6 +5217,15 @@ ORDER BY U.UserName ASC";
 
             try
             {
+                var targetRole = await _roleManager.FindByIdAsync(roleId);
+                if (targetRole != null && string.Equals(targetRole.Name?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (adminPassword != "123456")
+                    {
+                        return Json(new { success = false, message = "كلمة المرور غير صحيحة! لا يمكن منح صلاحية Admin بدون إدخال الرقم السري الصحيح." });
+                    }
+                }
+
                 await _examService.UpdateUserRoleByIdAsync(userId, roleId);
                 using var conn = new SqlConnection(_connectionString);
                 await conn.ExecuteAsync("UPDATE AspNetUsers SET UpdatedAt = GETDATE(), UpdatedBy = @AdminName WHERE Id = @UserId", new { AdminName = User.Identity?.Name ?? "Admin", UserId = userId });

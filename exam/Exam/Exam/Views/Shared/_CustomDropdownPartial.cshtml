@@ -61,6 +61,9 @@
 
                     if ($activeSelect && $activeSelect.length) {
                         const oldVal = $activeSelect.val();
+                        const oldText = $activeSelect.find('option:selected').text().trim();
+                        $activeSelect.data('prev-val', oldVal);
+                        $activeSelect.data('prev-text', oldText);
                         $activeSelect.val(val);
                         
                         // Native event dispatch for frameworks

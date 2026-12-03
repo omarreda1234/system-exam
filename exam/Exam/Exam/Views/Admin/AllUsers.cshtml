@@ -1033,7 +1033,7 @@
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Classification (Role)</label>
-                                    <select name="RoleName" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm outline-none focus:border-brand-500">
+                                    <select name="RoleName" id="manualAddRoleSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm outline-none focus:border-brand-500">
                                         ${roleOptions}
                                     </select>
                                 </div>
@@ -1043,6 +1043,12 @@
                                         ${deptOptions}
                                     </select>
                                 </div>
+                            </div>
+                            <div id="manualAdminPasswordWrap" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                                <label class="block text-[10px] font-black text-amber-800 dark:text-amber-300 uppercase mb-1.5">
+                                    <i class="fas fa-lock mr-1"></i> Admin Role Authorization Password <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="password" id="manualAdminPasswordInput" name="adminPassword" class="w-full bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-xl px-4 py-2 text-sm outline-none focus:border-amber-500" placeholder="Enter Admin elevation password..." autocomplete="new-password" />
                             </div>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
@@ -1066,6 +1072,22 @@
                     cancelButtonText: 'Discard',
                     width: '600px',
                     didOpen: () => {
+                        const toggleAdminPass = () => {
+                            const selVal = ($('#manualAddRoleSelect').val() || '').toString().trim().toLowerCase();
+                            const wrap = document.getElementById('manualAdminPasswordWrap');
+                            if (wrap) {
+                                if (selVal === 'admin') {
+                                    wrap.classList.remove('hidden');
+                                } else {
+                                    wrap.classList.add('hidden');
+                                    const inp = document.getElementById('manualAdminPasswordInput');
+                                    if (inp) inp.value = '';
+                                }
+                            }
+                        };
+                        $('#manualAddRoleSelect').on('change', toggleAdminPass);
+                        toggleAdminPass();
+
                         if (typeof enhanceSelectToProfessional === 'function') {
                             enhanceSelectToProfessional($('#manualAddForm select[name="RoleName"]'), 'w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 py-2 px-3 rounded-xl text-xs font-bold');
                             enhanceSelectToProfessional($('#manualAddForm select[name="DepartmentId"]'), 'w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 py-2 px-3 rounded-xl text-xs font-bold');
@@ -1078,6 +1100,14 @@
                         if (!form.checkValidity()) {
                             Swal.showValidationMessage('Please fill all required fields correctly');
                             return false;
+                        }
+                        const chosenRole = ($('#manualAddRoleSelect').val() || '').toString().trim().toLowerCase();
+                        if (chosenRole === 'admin') {
+                            const adminPwd = (document.getElementById('manualAdminPasswordInput')?.value || '').trim();
+                            if (adminPwd !== '123456') {
+                                Swal.showValidationMessage('كلمة المرور غير صحيحة! لا يمكن منح صلاحية Admin.');
+                                return false;
+                            }
                         }
                         
                         const fd = new FormData(form);
@@ -1128,7 +1158,65 @@
             const $select = $form.find('select');
             const $trigger = $form.find('.custom-select-trigger');
             const type = $form.data('type');
+            const prevVal = $select.data('prev-val');
+            const prevText = $select.data('prev-text');
+
+            if (prevVal !== undefined && String(prevVal) === String($select.val())) {
+                $form.data('submitting', false);
+                return;
+            }
+
+            const revertDropdownSelection = () => {
+                if (prevVal !== undefined) {
+                    $select.val(prevVal);
+                }
+                if (prevText !== undefined && $trigger.length) {
+                    $trigger.find('.trigger-label').text(prevText);
+                }
+            };
+
             const fd = new FormData(this);
+
+            // Require authorization password before elevating any user to ADMIN role
+            if (type === 'role') {
+                const selectedRoleLabel = ($select.find('option:selected').text() || '').trim().toUpperCase();
+                if (selectedRoleLabel === 'ADMIN') {
+                    const authRes = await Swal.fire({
+                        forceModal: true,
+                        icon: 'warning',
+                        title: 'تأكيد صلاحية Admin',
+                        text: 'يرجى إدخال كلمة المرور الخاصة بمنح صلاحية Admin:',
+                        input: 'password',
+                        inputPlaceholder: 'أدخل كلمة المرور...',
+                        inputAttributes: {
+                            autocapitalize: 'off',
+                            autocorrect: 'off',
+                            autocomplete: 'new-password'
+                        },
+                        showCancelButton: true,
+                        confirmButtonText: 'تأكيد وتفعيل Admin',
+                        cancelButtonText: 'إلغاء',
+                        confirmButtonColor: '#0d9488',
+                        cancelButtonColor: '#64748b',
+                        inputValidator: (value) => {
+                            if (!value) {
+                                return 'يرجى إدخال كلمة المرور أولاً!';
+                            }
+                            if (value !== '123456') {
+                                return 'كلمة المرور غير صحيحة!';
+                            }
+                        }
+                    });
+
+                    if (!authRes.isConfirmed || !authRes.value) {
+                        revertDropdownSelection();
+                        $form.data('submitting', false);
+                        return;
+                    }
+
+                    fd.append('adminPassword', authRes.value);
+                }
+            }
             
             $select.prop('disabled', true).addClass('opacity-50 cursor-wait');
             $trigger.addClass('opacity-50 pointer-events-none cursor-wait');
@@ -1153,9 +1241,11 @@
                     });
                     table.draw(false);
                 } else {
+                    revertDropdownSelection();
                     Swal.fire('Error', res.message, 'error');
                 }
             } catch(e) {
+                revertDropdownSelection();
                 Swal.fire('Error', 'Update communication failed', 'error');
             } finally {
                 $form.data('submitting', false);
