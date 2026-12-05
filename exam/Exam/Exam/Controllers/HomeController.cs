@@ -162,7 +162,7 @@ namespace Exam.Controllers
             }
 
             string connStr = _configuration.GetConnectionString("DefaultConnection") 
-                ?? "Server=192.168.1.111;Database=Eltarshouby-Exam;User Id=sa;Password=sa@123456;MultipleActiveResultSets=true;TrustServerCertificate=True";
+                ?? "Server=192.168.1.39;Database=Eltarshouby-Exam;User Id=sa;Password=sa@123456;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
             using var conn = new SqlConnection(connStr);
             await conn.OpenAsync();
@@ -603,7 +603,7 @@ namespace Exam.Controllers
             }
 
             string connStr = _configuration.GetConnectionString("DefaultConnection") 
-                ?? "Server=192.168.1.111;Database=Eltarshouby-Exam;User Id=sa;Password=sa@123456;MultipleActiveResultSets=true;TrustServerCertificate=True";
+                ?? "Server=192.168.1.39;Database=Eltarshouby-Exam;User Id=sa;Password=sa@123456;MultipleActiveResultSets=true;TrustServerCertificate=True";
             using var conn = new SqlConnection(connStr);
             await conn.OpenAsync();
 
