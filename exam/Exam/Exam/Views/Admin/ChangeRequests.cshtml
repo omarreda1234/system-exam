@@ -353,13 +353,35 @@
                 <div id="dtlExpectedResult" class="mt-1.5 p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 leading-relaxed text-emerald-800 dark:text-emerald-300 whitespace-pre-wrap"></div>
             </div>
 
-            <!-- Attachment Download -->
+            <!-- Attachment Preview & Download -->
             <div id="dtlAttachmentBox" class="hidden">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Attachment</span>
-                <div class="mt-1.5">
-                    <a id="dtlAttachmentLink" href="#" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 font-bold hover:underline">
-                        <i class="fas fa-paperclip"></i> <span id="dtlAttachmentName">Download Attachment</span>
-                    </a>
+                <div class="mt-2 space-y-2.5">
+                    <!-- Inline Image Preview (shown only for image files) -->
+                    <div id="dtlImagePreviewWrap" class="hidden relative group w-fit max-w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950/5 dark:bg-slate-950 p-1.5 shadow-sm">
+                        <img id="dtlImagePreviewThumb" src="" alt="Ticket Attachment" onclick="openCrImageLightbox()"
+                             class="max-h-52 w-auto rounded-xl object-contain cursor-zoom-in transition-transform duration-200 group-hover:scale-[1.01]" />
+                        <button type="button" onclick="openCrImageLightbox()"
+                                class="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-sm transition-all">
+                            <i class="fas fa-search-plus text-[10px]"></i> تكبير الصورة / Preview
+                        </button>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnPreviewAttachmentImg" onclick="openCrImageLightbox()"
+                                class="hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800/60 font-bold hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-all">
+                            <i class="fas fa-image"></i> <span>عرض الصورة (Preview)</span>
+                        </button>
+                        <a id="dtlAttachmentDownloadLink" href="#" download data-no-iframe="true"
+                           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all">
+                            <i class="fas fa-download"></i> <span id="dtlAttachmentName">Download Attachment</span>
+                        </a>
+                        <a id="dtlAttachmentNewTabLink" href="#" target="_blank" rel="noopener noreferrer" data-no-iframe="true"
+                           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all text-[11px]">
+                            <i class="fas fa-external-link-alt text-[10px]"></i> <span>فتح في نافذة جديدة</span>
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -412,6 +434,45 @@
                 </form>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- FULLSCREEN IMAGE LIGHTBOX MODAL (WITH CLOSE / ESC / ZOOM)      -->
+<!-- ============================================================== -->
+<div id="crImageLightboxModal" onclick="handleLightboxBackdropClick(event)"
+     class="fixed inset-0 z-[90] hidden flex-col bg-slate-950/90 backdrop-blur-md select-none">
+    <!-- Top Control Bar -->
+    <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 bg-slate-900/90 border-b border-slate-800 text-white z-10">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <i class="fas fa-image text-brand-400"></i>
+            <span id="crLightboxTitle" class="text-xs sm:text-sm font-bold truncate max-w-[220px] sm:max-w-md">Attachment Preview</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" onclick="zoomCrLightbox(-0.25)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition-all" title="Zoom Out">
+                <i class="fas fa-search-minus"></i>
+            </button>
+            <button type="button" onclick="resetCrLightboxZoom()" id="crLightboxZoomLabel" class="px-2.5 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-mono font-bold transition-all" title="Reset Zoom">
+                100%
+            </button>
+            <button type="button" onclick="zoomCrLightbox(0.25)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition-all" title="Zoom In">
+                <i class="fas fa-search-plus"></i>
+            </button>
+            <a id="crLightboxDownloadBtn" href="#" download data-no-iframe="true"
+               class="px-3 h-8 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all" title="Download Image">
+                <i class="fas fa-download text-[10px]"></i> <span class="hidden sm:inline">تحميل</span>
+            </a>
+            <button type="button" onclick="closeCrImageLightbox()"
+                    class="px-3.5 h-8 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-lg transition-all" title="Close (Esc)">
+                <i class="fas fa-times"></i> <span>إغلاق</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Image Viewport -->
+    <div id="crLightboxViewport" class="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-8">
+        <img id="crLightboxImg" src="" alt="Preview"
+             class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain transition-transform duration-150 origin-center" />
     </div>
 </div>
 
@@ -510,8 +571,15 @@
             else if (s === 'resolved') sColor = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900';
             else if (s === 'closed') sColor = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
 
-            // Attachment icon
-            const attachIcon = t.attachmentPath ? `<i class="fas fa-paperclip text-slate-400 ml-1.5" title="${t.attachmentName || 'Attachment'}"></i>` : '';
+            // Attachment icon (if image, allow quick preview on click)
+            const isImgAttach = isImageAttachment(t.attachmentPath, t.attachmentName);
+            const safePath = (t.attachmentPath || '').replace(/'/g, "\\'");
+            const safeName = (t.attachmentName || 'Attachment').replace(/'/g, "\\'");
+            const attachIcon = t.attachmentPath
+                ? (isImgAttach
+                    ? `<button type="button" onclick="openCrImageLightbox('${safePath}', '${safeName}')" class="ml-1.5 text-brand-500 hover:text-brand-600 transition-colors" title="عرض الصورة المرفقة: ${t.attachmentName || 'Image'}"><i class="fas fa-image"></i></button>`
+                    : `<i class="fas fa-paperclip text-slate-400 ml-1.5" title="${t.attachmentName || 'Attachment'}"></i>`)
+                : '';
 
             // Date format and raw timestamp for accurate column sorting
             const dateStr = t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
@@ -689,10 +757,31 @@
 
                     // Attachment
                     if (t.attachmentPath) {
-                        $('#dtlAttachmentLink').attr('href', t.attachmentPath);
-                        $('#dtlAttachmentName').text(t.attachmentName || 'View / Download Attachment');
+                        const attName = t.attachmentName || 'View / Download Attachment';
+                        const isImg = isImageAttachment(t.attachmentPath, attName);
+                        currentCrAttachmentUrl = t.attachmentPath;
+                        currentCrAttachmentName = attName;
+
+                        $('#dtlAttachmentDownloadLink').attr('href', t.attachmentPath).attr('download', attName);
+                        $('#dtlAttachmentNewTabLink').attr('href', t.attachmentPath);
+                        $('#dtlAttachmentName').text(attName);
+
+                        if (isImg) {
+                            $('#dtlImagePreviewThumb').attr('src', t.attachmentPath);
+                            $('#dtlImagePreviewWrap').removeClass('hidden');
+                            $('#btnPreviewAttachmentImg').removeClass('hidden');
+                        } else {
+                            $('#dtlImagePreviewThumb').attr('src', '');
+                            $('#dtlImagePreviewWrap').addClass('hidden');
+                            $('#btnPreviewAttachmentImg').addClass('hidden');
+                        }
                         $('#dtlAttachmentBox').removeClass('hidden');
                     } else {
+                        currentCrAttachmentUrl = '';
+                        currentCrAttachmentName = '';
+                        $('#dtlImagePreviewThumb').attr('src', '');
+                        $('#dtlImagePreviewWrap').addClass('hidden');
+                        $('#btnPreviewAttachmentImg').addClass('hidden');
                         $('#dtlAttachmentBox').addClass('hidden');
                     }
 
@@ -727,6 +816,65 @@
             }
         });
     }
+
+    let currentCrAttachmentUrl = '';
+    let currentCrAttachmentName = '';
+    let crLightboxZoom = 1;
+
+    function isImageAttachment(path, name) {
+        const target = ((name || '') + ' ' + (path || '')).split('?')[0].toLowerCase();
+        return /\.(png|jpe?g|gif|webp|bmp|svg)(\b|$)/i.test(target);
+    }
+
+    function openCrImageLightbox(url, name) {
+        const imgUrl = url || currentCrAttachmentUrl;
+        const imgName = name || currentCrAttachmentName || 'Attachment Preview';
+        if (!imgUrl) return;
+
+        crLightboxZoom = 1;
+        $('#crLightboxImg').attr('src', imgUrl).css('transform', 'scale(1)');
+        $('#crLightboxZoomLabel').text('100%');
+        $('#crLightboxTitle').text(imgName);
+        $('#crLightboxDownloadBtn').attr('href', imgUrl).attr('download', imgName);
+        $('#crImageLightboxModal').removeClass('hidden').addClass('flex');
+    }
+
+    function closeCrImageLightbox() {
+        $('#crImageLightboxModal').addClass('hidden').removeClass('flex');
+        $('#crLightboxImg').attr('src', '');
+        crLightboxZoom = 1;
+    }
+
+    function zoomCrLightbox(delta) {
+        crLightboxZoom = Math.min(3, Math.max(0.5, +(crLightboxZoom + delta).toFixed(2)));
+        $('#crLightboxImg').css('transform', `scale(${crLightboxZoom})`);
+        $('#crLightboxZoomLabel').text(`${Math.round(crLightboxZoom * 100)}%`);
+    }
+
+    function resetCrLightboxZoom() {
+        crLightboxZoom = 1;
+        $('#crLightboxImg').css('transform', 'scale(1)');
+        $('#crLightboxZoomLabel').text('100%');
+    }
+
+    function handleLightboxBackdropClick(e) {
+        if (e.target.id === 'crImageLightboxModal' || e.target.id === 'crLightboxViewport') {
+            closeCrImageLightbox();
+        }
+    }
+
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape') {
+            if (!$('#crImageLightboxModal').hasClass('hidden')) {
+                e.stopPropagation();
+                closeCrImageLightbox();
+            } else if (!$('#ticketDetailsModal').hasClass('hidden')) {
+                closeDetailsModal();
+            } else if (!$('#createTicketModal').hasClass('hidden')) {
+                closeCreateModal();
+            }
+        }
+    });
 
     function closeDetailsModal() {
         const $modal = $('#ticketDetailsModal');

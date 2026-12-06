@@ -1606,6 +1606,7 @@
                     processData: false,
                     contentType: false,
                     success: function(r) {
+                        Swal.close();
                         if (r.success) {
                             Swal.fire({ icon: 'success', title: 'Import Successful', text: r.message });
                         } else {
@@ -1614,6 +1615,7 @@
                         $('#excelQuestionInput').val(''); // Reset input
                     },
                     error: function() {
+                        Swal.close();
                         Swal.fire({ icon: 'error', title: 'Network Error', text: 'Failed to communicate with server.' });
                         $('#excelQuestionInput').val('');
                     }
