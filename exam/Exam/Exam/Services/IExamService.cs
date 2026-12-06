@@ -104,6 +104,7 @@ namespace Exam.Services
         Task<int> AutoAssignExamStudentsAsync(int examId, string siteUrl = "");
         Task AutoSyncActivePeriodsAsync();
         Task WipeStudentExamDataAsync(int examId, string studentId);
+        Task<(bool Success, string Message)> SetAttemptCheatingFlagAsync(int? attemptId, int? examId, string userId, int? waveId, bool isCheating, string? flaggedBy = null);
         Task<UserAttemptSummaryDto?> GetAttemptByIdAsync(int attemptId);
         Task<int> GetAssignmentCountAsync(int examId, string studentId);
         Task EnsureDatabaseSchemaUpdatedAsync(System.IServiceProvider serviceProvider = null);

@@ -230,6 +230,10 @@ namespace Exam.DTOs
         public bool IsDownloaded { get; set; }
         public DateTime? DownloadedAt { get; set; }
         public int DownloadCount { get; set; }
+        public bool IsCheating { get; set; }
+        public decimal? OriginalScore { get; set; }
+        public decimal? OriginalFinalScore { get; set; }
+        public string? OriginalStatus { get; set; }
     }
 
     // For Live Monitor / cross-dimensional reporting
@@ -443,6 +447,10 @@ namespace Exam.DTOs
         public bool IsFullyCompleted => ExamsCompleted >= TotalExamsInWave;
 
         public string CertificateCode { get; set; }
+        public int? AttemptId { get; set; }
+        public bool IsCheating { get; set; }
+        public decimal? OriginalScore { get; set; }
+        public decimal? OriginalPercentage { get; set; }
     }
 
 

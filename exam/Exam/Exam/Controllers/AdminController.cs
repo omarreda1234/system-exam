@@ -180,7 +180,7 @@ namespace Exam.Controllers
                 JOIN Exams e WITH (NOLOCK) ON uea.ExamId = e.Id AND (e.WaveId IS NULL OR e.Title LIKE 'Weekly%')
                 JOIN AspNetUsers u WITH (NOLOCK) ON uea.UserId = u.Id
                 JOIN Branches b WITH (NOLOCK) ON u.BranchId = b.Id
-                WHERE uea.Status IN ('Completed', 'Fail_Timeout')
+                WHERE uea.Status IN ('Completed', 'Fail_Timeout', 'Cheating')
                   AND (@ExamId IS NULL OR @ExamId = 0 OR uea.ExamId = @ExamId)
                 GROUP BY b.Id, b.BranchName
                 ORDER BY ExamineesCount DESC, b.BranchName ASC", new { ExamId = examId });
@@ -844,8 +844,52 @@ namespace Exam.Controllers
             }
         }
 
+        private static IEnumerable<Exam.DTOs.ExamResultRowDto> FilterExamResultsByStatus(
+            IEnumerable<Exam.DTOs.ExamResultRowDto> results, string? statusFilter)
+        {
+            if (string.IsNullOrWhiteSpace(statusFilter) || statusFilter.Equals("all", StringComparison.OrdinalIgnoreCase))
+                return results;
+
+            var sf = statusFilter.Trim().ToLowerInvariant();
+            return sf switch
+            {
+                "completed" => results.Where(r => !r.IsCheating && string.Equals(r.Status, "Completed", StringComparison.OrdinalIgnoreCase)),
+                "failed" => results.Where(r => !r.IsCheating && (
+                    (r.Status ?? "").StartsWith("Fail_", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                    (string.Equals(r.Status, "Completed", StringComparison.OrdinalIgnoreCase) && r.IsPassed == false))),
+                "failed_proctor" => results.Where(r => !r.IsCheating &&
+                    (r.Status ?? "").StartsWith("Fail_", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(r.Status, "Fail_Timeout", StringComparison.OrdinalIgnoreCase)),
+                "fail_timeout" => results.Where(r => !r.IsCheating && string.Equals(r.Status, "Fail_Timeout", StringComparison.OrdinalIgnoreCase)),
+                "cheating" => results.Where(r => r.IsCheating || string.Equals(r.Status, "Cheating", StringComparison.OrdinalIgnoreCase)),
+                "inprogress" => results.Where(r => !r.IsCheating && string.Equals(r.Status, "InProgress", StringComparison.OrdinalIgnoreCase)),
+                "notstarted" => results.Where(r => !r.IsCheating && string.Equals(r.Status, "Not Started", StringComparison.OrdinalIgnoreCase)),
+                _ => results.Where(r => string.Equals(r.Status, statusFilter.Trim(), StringComparison.OrdinalIgnoreCase))
+            };
+        }
+
+        private static string FormatExamAttemptStatusLabel(string? status, bool isCheating = false)
+        {
+            if (isCheating || string.Equals(status, "Cheating", StringComparison.OrdinalIgnoreCase))
+                return "محاولة غش (Cheating)";
+            if (string.IsNullOrWhiteSpace(status))
+                return "--";
+            var s = status.Trim();
+            return s.ToLowerInvariant() switch
+            {
+                "fail_windowblur" => "Failed (Window Blur)",
+                "fail_exitfullscreen" => "Failed (Exit Fullscreen)",
+                "fail_tabswitch" => "Failed (Tab Switch)",
+                "fail_tabclose" => "Failed (Tab Close)",
+                "fail_abandoned" => "Failed (Abandoned)",
+                "fail_timeout" => "Timeout",
+                _ => s
+            };
+        }
+
         [HttpGet]
-        public async Task<IActionResult> ExportStudentsToExcel(int examId, string branchName = null, string search = null)
+        public async Task<IActionResult> ExportStudentsToExcel(int examId, string branchName = null, string search = null, string status = null)
         {
             try
             {
@@ -878,10 +922,19 @@ namespace Exam.Controllers
                     }
                 }
 
-                if (!string.IsNullOrEmpty(branchName))
+                if (!string.IsNullOrWhiteSpace(branchName))
                 {
-                    results = results.Where(r => string.Equals(r.BranchName, branchName, StringComparison.OrdinalIgnoreCase));
+                    var branchList = branchName.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(b => b.Trim())
+                        .Where(b => !b.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (branchList.Any())
+                    {
+                        results = results.Where(r => branchList.Any(b => string.Equals(r.BranchName, b, StringComparison.OrdinalIgnoreCase)));
+                    }
                 }
+
+                results = FilterExamResultsByStatus(results, status);
 
                 if (!string.IsNullOrEmpty(search))
                 {
@@ -924,18 +977,19 @@ namespace Exam.Controllers
                     foreach (var item in results)
                     {
                         currentRow++;
+                        bool isCheat = item.IsCheating || string.Equals(item.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
                         worksheet.Cell(currentRow, 1).Value = item.StudentName;
                         worksheet.Cell(currentRow, 2).Value = item.StudentEmail;
                         worksheet.Cell(currentRow, 3).Value = item.WaveName ?? "Global";
                         worksheet.Cell(currentRow, 4).Value = item.BranchName ?? "Global";
-                        worksheet.Cell(currentRow, 5).Value = item.Status;
+                        worksheet.Cell(currentRow, 5).Value = FormatExamAttemptStatusLabel(item.Status, isCheat);
                         worksheet.Cell(currentRow, 6).Value = item.ActualStartTime.HasValue ? item.ActualStartTime.Value.ToString("hh:mm tt") : "--";
                         worksheet.Cell(currentRow, 7).Value = item.ActualEndTime.HasValue ? item.ActualEndTime.Value.ToString("hh:mm tt") : "--";
-                        worksheet.Cell(currentRow, 8).Value = item.Score;
-                        worksheet.Cell(currentRow, 9).Value = item.FinalScore;
-                      //  worksheet.Cell(currentRow, 10).Value = item.TotalScoreAvailable;
+                        worksheet.Cell(currentRow, 8).Value = isCheat ? 0m : item.Score;
+                        worksheet.Cell(currentRow, 9).Value = isCheat ? 0m : item.FinalScore;
+                        worksheet.Cell(currentRow, 10).Value = item.TotalScoreAvailable;
                         worksheet.Cell(currentRow, 11).Value = item.DurationInMinutes;
-                        worksheet.Cell(currentRow, 12).Value = item.IsPassed == true ? "Yes" : (item.IsPassed == false ? "No" : "N/A");
+                        worksheet.Cell(currentRow, 12).Value = isCheat ? "No (محاولة غش)" : (item.IsPassed == true ? "Yes" : (item.IsPassed == false ? "No" : "N/A"));
                         worksheet.Cell(currentRow, 13).Value = item.UserCode;
                     }
 
@@ -956,7 +1010,7 @@ namespace Exam.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> ExportWaveResultsToExcel(int? waveId = null, string? waveIds = null, int? month = null, int? year = null, int? branchId = null, string? branches = null)
+        public async Task<IActionResult> ExportWaveResultsToExcel(int? waveId = null, string? waveIds = null, int? month = null, int? year = null, int? branchId = null, string? branches = null, string? status = null)
         {
             try
             {
@@ -1059,6 +1113,26 @@ namespace Exam.Controllers
                     }
                 }
 
+                if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
+                {
+                    var st = status.Trim().ToLowerInvariant();
+                    results = st switch
+                    {
+                        "certified" => results.Where(r => !r.IsCheating && string.Equals(r.WaveStatus, "CERTIFIED", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        "pass" => results.Where(r => !r.IsCheating && string.Equals(r.WaveStatus, "PASS", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        "completed" => results.Where(r => !r.IsCheating && !string.Equals(r.WaveStatus, "INCOMPLETE", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        "failed" => results.Where(r => !r.IsCheating && (
+                            string.Equals(r.WaveStatus, "FAILED", StringComparison.OrdinalIgnoreCase) ||
+                            (r.Status ?? "").StartsWith("Fail_", StringComparison.OrdinalIgnoreCase))).ToList(),
+                        "failed_proctor" => results.Where(r => !r.IsCheating &&
+                            (r.Status ?? "").StartsWith("Fail_", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(r.Status, "Fail_Timeout", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        "cheating" => results.Where(r => r.IsCheating || string.Equals(r.WaveStatus, "CHEATING", StringComparison.OrdinalIgnoreCase) || string.Equals(r.Status, "Cheating", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        "incomplete" or "notstarted" => results.Where(r => !r.IsCheating && string.Equals(r.WaveStatus, "INCOMPLETE", StringComparison.OrdinalIgnoreCase)).ToList(),
+                        _ => results
+                    };
+                }
+
                 using (var workbook = new XLWorkbook())
                 {
                     var worksheet = workbook.Worksheets.Add("Wave Performance Report");
@@ -1086,22 +1160,34 @@ namespace Exam.Controllers
 
                     foreach (var r in results)
                     {
+                        bool isCheat = r.IsCheating || string.Equals(r.WaveStatus, "CHEATING", StringComparison.OrdinalIgnoreCase) || string.Equals(r.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
+                        bool isExternalCertNoScore = !isCheat && r.TotalAvailable <= 0 && string.Equals(r.WaveStatus, "CERTIFIED", StringComparison.OrdinalIgnoreCase);
+
                         worksheet.Cell(currentRow, 1).Value = r.StudentName;
                         worksheet.Cell(currentRow, 2).Value = r.StudentEmail;
                         worksheet.Cell(currentRow, 3).Value = r.UserCode;
                         worksheet.Cell(currentRow, 4).Value = r.RoleName;
                         worksheet.Cell(currentRow, 5).Value = r.WaveName;
                         worksheet.Cell(currentRow, 6).Value = r.BranchName;
-                        worksheet.Cell(currentRow, 7).Value = r.Status;
+                        worksheet.Cell(currentRow, 7).Value = FormatExamAttemptStatusLabel(r.Status, isCheat);
                         worksheet.Cell(currentRow, 8).Value = r.ActualStartTime.HasValue ? r.ActualStartTime.Value.ToString("yyyy-MM-dd HH:mm") : "--";
                         worksheet.Cell(currentRow, 9).Value = r.ActualEndTime.HasValue ? r.ActualEndTime.Value.ToString("yyyy-MM-dd HH:mm") : "--";
                         worksheet.Cell(currentRow, 10).Value = r.DurationInMinutes > 0 ? r.DurationInMinutes : "--";
                         worksheet.Cell(currentRow, 11).Value = r.ExamsCompleted;
                         worksheet.Cell(currentRow, 12).Value = r.ExamsAssigned;
-                        worksheet.Cell(currentRow, 13).Value = r.TotalScore;
-                        worksheet.Cell(currentRow, 14).Value = r.TotalAvailable;
-                        worksheet.Cell(currentRow, 15).Value = Math.Round(r.AggregatePercentage, 1);
-                        worksheet.Cell(currentRow, 16).Value = r.WaveStatus;
+                        if (isExternalCertNoScore)
+                        {
+                            worksheet.Cell(currentRow, 13).Value = "--";
+                            worksheet.Cell(currentRow, 14).Value = "--";
+                            worksheet.Cell(currentRow, 15).Value = "--";
+                        }
+                        else
+                        {
+                            worksheet.Cell(currentRow, 13).Value = isCheat ? 0m : r.TotalScore;
+                            worksheet.Cell(currentRow, 14).Value = r.TotalAvailable;
+                            worksheet.Cell(currentRow, 15).Value = isCheat ? 0 : Math.Round(r.AggregatePercentage, 1);
+                        }
+                        worksheet.Cell(currentRow, 16).Value = isCheat ? "محاولة غش (CHEATING)" : r.WaveStatus;
                         currentRow++;
                     }
 
@@ -1515,6 +1601,9 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                         uea.AttemptNumber,
                         uea.IsPassed,
                         uea.Id AS AttemptId,
+                        ISNULL(uea.IsCheating, 0) AS IsCheating,
+                        uea.OriginalFinalScore,
+                        uea.OriginalScore,
                         ROW_NUMBER() OVER (PARTITION BY uea.ExamId ORDER BY uea.AttemptNumber DESC) AS rn
                     FROM UserExamAttempts uea
                     INNER JOIN Exams e ON e.Id = uea.ExamId
@@ -1624,26 +1713,32 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             }
 
             // 3. Map them together
+            bool isAdminUser = User.IsInRole("Admin");
             var details = new List<dynamic>();
             foreach (var exam in exams)
             {
                 int examId = (int)exam.ExamId;
                 var attempt = attempts.FirstOrDefault(a => (int)a.ExamId == examId);
+                bool isCheat = attempt != null && ((bool)attempt.IsCheating || string.Equals((string)attempt.Status, "Cheating", StringComparison.OrdinalIgnoreCase));
 
                 details.Add(new {
                     ExamId = examId,
                     ExamTitle = (string)exam.ExamTitle,
                     TotalPoints = examMaxPoints[examId],
-                    Status = attempt != null ? (string)attempt.Status : "Not Started",
-                    FinalScore = attempt != null ? (decimal)attempt.FinalScore : 0,
-                    Percentage = attempt != null ? (decimal)attempt.Percentage : 0,
+                    Status = isCheat ? "Cheating" : (attempt != null ? (string)attempt.Status : "Not Started"),
+                    FinalScore = isCheat ? 0m : (attempt != null ? (decimal)attempt.FinalScore : 0m),
+                    Percentage = isCheat ? 0m : (attempt != null && attempt.Percentage != null ? (decimal)attempt.Percentage : 0m),
                     AttemptNumber = attempt != null ? (int)attempt.AttemptNumber : 0,
-                    IsPassed = attempt != null ? (bool?)attempt.IsPassed : null,
+                    IsPassed = isCheat ? false : (attempt != null ? (bool?)attempt.IsPassed : null),
                     AttemptId = attempt != null ? (int?)attempt.AttemptId : null,
+                    IsCheating = isCheat,
+                    OriginalFinalScore = (isAdminUser && isCheat && attempt?.OriginalFinalScore != null) ? (decimal?)attempt.OriginalFinalScore : null,
+                    OriginalPercentage = (isAdminUser && isCheat && attempt?.OriginalScore != null) ? (decimal?)attempt.OriginalScore : null,
                     WaveId = waveId
                 });
             }
 
+            ViewBag.IsAdmin = isAdminUser;
             ViewBag.StudentName = student.FullName ?? student.UserName;
             ViewBag.StudentId = studentId;
             ViewBag.WaveId = waveId;
@@ -1733,16 +1828,21 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                         worksheet.Cell(currentRow, 5).Value = item.RoleName ?? "--";
                         worksheet.Cell(currentRow, 6).Value = item.ExamTitle;
                         worksheet.Cell(currentRow, 7).Value = item.WaveName ?? "--";
-                        worksheet.Cell(currentRow, 8).Value = item.Status;
+                        bool isCheatRow = string.Equals(item.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
+                        worksheet.Cell(currentRow, 8).Value = FormatExamAttemptStatusLabel(item.Status, isCheatRow);
                         worksheet.Cell(currentRow, 9).Value = item.StartTime.HasValue ? item.StartTime.Value.ToString("dd/MM/yyyy hh:mm tt") : "--";
                         worksheet.Cell(currentRow, 10).Value = item.EndTime.HasValue ? item.EndTime.Value.ToString("dd/MM/yyyy hh:mm tt") : "--";
                         worksheet.Cell(currentRow, 11).Value = item.DurationInMinutes;
-                        worksheet.Cell(currentRow, 12).Value = item.FinalScore;
+                        worksheet.Cell(currentRow, 12).Value = isCheatRow ? 0m : item.FinalScore;
                         worksheet.Cell(currentRow, 13).Value = item.TotalPoints;
-                        worksheet.Cell(currentRow, 14).Value = item.Percentage;
+                        worksheet.Cell(currentRow, 14).Value = isCheatRow ? 0m : item.Percentage;
 
                         string resultStr = "--";
-                        if (item.Status == "Completed" || item.Status == "Fail_Timeout" || (item.EndTime.HasValue && item.Status != "InProgress"))
+                        if (isCheatRow)
+                        {
+                            resultStr = "محاولة غش (CHEATING)";
+                        }
+                        else if (item.Status == "Completed" || item.Status == "Fail_Timeout" || (item.EndTime.HasValue && item.Status != "InProgress"))
                         {
                             resultStr = item.IsPassed == true ? "PASS" : "FAILED";
                         }
@@ -2932,6 +3032,23 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> FlagAttemptAsCheating(int? attemptId = null, int? examId = null, string studentId = null, int? waveId = null, bool unflag = false)
+        {
+            try
+            {
+                var currentAdmin = User.Identity?.Name ?? "Admin";
+                var (success, message) = await _examService.SetAttemptCheatingFlagAsync(
+                    attemptId, examId, studentId, waveId, isCheating: !unflag, flaggedBy: currentAdmin);
+                return Json(new { success, message });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = "Error: " + ex.Message });
+            }
+        }
+
+        [HttpPost]
         public async Task<IActionResult> WipeStudentData(int examId, string studentId)
         {
             try
@@ -3117,6 +3234,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             var orderDir = Request.Form["order[0][dir]"].FirstOrDefault();
             var examIdStr = Request.Form["examId"].FirstOrDefault();
             var selectedBranchName = Request.Form["branchName"].FirstOrDefault();
+            var statusFilter = Request.Form["status"].FirstOrDefault();
 
             int start = string.IsNullOrEmpty(startStr) ? 0 : int.Parse(startStr);
             int length = string.IsNullOrEmpty(lengthStr) ? 10 : int.Parse(lengthStr);
@@ -3179,6 +3297,9 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
 
             int totalRecords = results.Count();
 
+            // Apply Status filter if provided
+            results = FilterExamResultsByStatus(results, statusFilter);
+
             // Apply Search filter
             if (!string.IsNullOrEmpty(searchValue))
             {
@@ -3234,23 +3355,42 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             var pagedResults = results.Skip(start).Take(length).ToList();
 
             // Map results to DataTable-friendly DTO/Anonymous objects
-            var data = pagedResults.Select(r => new
+            bool isAdminUser = User.IsInRole("Admin");
+            var data = pagedResults.Select(r =>
             {
-                id = r.Id,
-                studentName = r.StudentName,
-                studentEmail = r.StudentEmail,
-                branchName = r.BranchName ?? "--",
-                status = r.Status,
-                examType = r.ExamType,
-                actualStartTimeDate = r.ActualStartTime?.ToString("dd/MM/yyyy") ?? "",
-                actualStartTimeTime = r.ActualStartTime?.ToString("hh:mm tt") ?? "--",
-                actualEndTimeDate = r.ActualEndTime?.ToString("dd/MM/yyyy") ?? "",
-                actualEndTimeTime = r.ActualEndTime?.ToString("hh:mm tt") ?? "--",
-                duration = r.DurationInMinutes > 0 ? $"{r.DurationInMinutes} min" : "--",
-                scoreDisplay = $"{r.FinalScore.ToString("0")} / {r.TotalScoreAvailable.ToString("0")}",
-                scorePercent = $"{r.Score.ToString("0.0")}% Achievement",
-                userCode = r.UserCode ?? "--",
-                isAdmin = User.IsInRole("Admin")
+                bool isCheat = r.IsCheating || string.Equals(r.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
+                bool isFailStatus = !isCheat && (
+                    (r.Status ?? "").StartsWith("Fail_", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                    (string.Equals(r.Status, "Completed", StringComparison.OrdinalIgnoreCase) && r.IsPassed == false));
+
+                return new
+                {
+                    id = r.Id,
+                    attemptId = r.AttemptId,
+                    studentName = r.StudentName,
+                    studentEmail = r.StudentEmail,
+                    branchName = r.BranchName ?? "--",
+                    status = isCheat ? "Cheating" : r.Status,
+                    examType = r.ExamType,
+                    actualStartTimeDate = r.ActualStartTime?.ToString("dd/MM/yyyy") ?? "",
+                    actualStartTimeTime = r.ActualStartTime?.ToString("hh:mm tt") ?? "--",
+                    actualEndTimeDate = r.ActualEndTime?.ToString("dd/MM/yyyy") ?? "",
+                    actualEndTimeTime = r.ActualEndTime?.ToString("hh:mm tt") ?? "--",
+                    duration = r.DurationInMinutes > 0 ? $"{r.DurationInMinutes} min" : "--",
+                    scoreDisplay = $"{(isCheat ? 0m : r.FinalScore).ToString("0.##")} / {r.TotalScoreAvailable.ToString("0")}",
+                    scorePercent = isCheat ? "0.0% — محاولة غش" : $"{r.Score.ToString("0.0")}% Achievement",
+                    isCheating = isCheat,
+                    isFailed = isFailStatus,
+                    originalScoreDisplay = (isAdminUser && isCheat && r.OriginalFinalScore.HasValue)
+                        ? $"{r.OriginalFinalScore.Value.ToString("0.##")} / {r.TotalScoreAvailable.ToString("0")}"
+                        : null,
+                    originalScorePercent = (isAdminUser && isCheat && r.OriginalScore.HasValue)
+                        ? $"{r.OriginalScore.Value.ToString("0.0")}%"
+                        : null,
+                    userCode = r.UserCode ?? "--",
+                    isAdmin = isAdminUser
+                };
             });
 
             return Json(new

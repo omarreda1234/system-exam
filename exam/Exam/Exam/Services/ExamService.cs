@@ -733,6 +733,7 @@ namespace Exam.Services
                         e.WaveId           AS WaveId,
                         e.Id               AS ExamId,
                         CASE 
+                            WHEN ISNULL(uea.IsCheating, 0) = 1 OR uea.Status = 'Cheating' THEN 'Cheating'
                             WHEN uea.Status = 'Completed' OR uea.Status = 'Fail_Timeout' THEN 'Completed'
                             WHEN uea.Status = 'InProgress' AND uea.EndTime IS NULL THEN 'InProgress'
                             WHEN uea.Status = 'InProgress' AND uea.EndTime IS NOT NULL THEN 'Completed'
@@ -917,6 +918,10 @@ namespace Exam.Services
                     uea.StartTime,
                     uea.EndTime,
                     uea.DurationInMinutes,
+                    ISNULL(uea.IsCheating, 0) AS IsCheating,
+                    uea.OriginalScore,
+                    uea.OriginalFinalScore,
+                    uea.OriginalStatus,
                     ROW_NUMBER() OVER (PARTITION BY e.WaveId, uea.UserId, uea.ExamId ORDER BY uea.AttemptNumber DESC) AS rn
                 FROM UserExamAttempts uea
                 INNER JOIN Exams e ON e.Id = uea.ExamId
@@ -946,7 +951,7 @@ namespace Exam.Services
 
             // 6. Fetch all wave certificates for these waves
             var waveCerts = (await conn.QueryAsync<dynamic>(@"
-                SELECT WaveId, UserId, CertificateCode, Score 
+                SELECT WaveId, UserId, CertificateCode, Score, ISNULL(FileUploaded, 0) AS FileUploaded, ISNULL(IsCheating, 0) AS IsCheating, OriginalScore
                 FROM dbo.UserWaveCertificates 
                 WHERE WaveId IN @WaveIds",
                 new { WaveIds = wIds })).ToList();
@@ -1019,139 +1024,225 @@ namespace Exam.Services
 
                 if (durationMins < 0) durationMins = 0;
 
-                if (waveCert != null)
+                decimal ResolveStudentAvailablePoints()
+                {
+                    if (targetAttempt != null)
+                    {
+                        int attId = (int)targetAttempt.AttemptId;
+                        if (attemptSeenPoints.TryGetValue(attId, out decimal sp) && sp > 0 && sp <= 100)
+                            return sp;
+                    }
+
+                    int questionsToShow = targetExam?.TotalQuestionsToShow != null ? (int)targetExam.TotalQuestionsToShow : 0;
+                    decimal avail = (questionsToShow > 0 && questionsToShow <= 100)
+                        ? questionsToShow * 1.0m
+                        : (targetExam?.TotalPoints != null && (decimal)targetExam.TotalPoints > 0 && (decimal)targetExam.TotalPoints <= 100
+                            ? (decimal)targetExam.TotalPoints
+                            : 100.0m);
+                    return (avail > 100.0m || avail <= 0) ? 100.0m : avail;
+                }
+
+                double certThreshold = 75.0;
+                double passThreshold = 70.0;
+                string waveStatus;
+
+                bool attemptCheating = targetAttempt != null && ((bool)targetAttempt.IsCheating || string.Equals((string)targetAttempt.Status, "Cheating", StringComparison.OrdinalIgnoreCase));
+                bool certCheating = waveCert != null && (bool)waveCert.IsCheating;
+                bool isCheating = attemptCheating || certCheating;
+                decimal? originalScorePoints = null;
+                decimal? originalPercentage = null;
+
+                if (isCheating)
                 {
                     examsCompleted = 1;
-                    examsAssigned = 1;
-                    certCode = (string)waveCert.CertificateCode;
-                    if (attemptStatus == "Not Started") attemptStatus = "Completed";
+                    if (examsAssigned == 0) examsAssigned = 1;
+                    studentTotalAvailablePoints = targetAttempt != null ? ResolveStudentAvailablePoints() : 100.0m;
 
-                    if (waveCert.Score != null)
+                    if (targetAttempt != null && targetAttempt.OriginalFinalScore != null)
+                    {
+                        originalScorePoints = (decimal)targetAttempt.OriginalFinalScore;
+                        originalPercentage = studentTotalAvailablePoints > 0
+                            ? Math.Round((originalScorePoints.Value / studentTotalAvailablePoints) * 100m, 1)
+                            : (targetAttempt.OriginalScore != null ? (decimal?)targetAttempt.OriginalScore : 0m);
+                    }
+                    else if (waveCert != null && waveCert.OriginalScore != null)
+                    {
+                        studentTotalAvailablePoints = 100.0m;
+                        originalScorePoints = (decimal)waveCert.OriginalScore;
+                        originalPercentage = (decimal)waveCert.OriginalScore;
+                    }
+
+                    totalScore = 0;
+                    percentage = 0.0;
+                    attemptStatus = "Cheating";
+                    waveStatus = "CHEATING";
+                    certCode = null;
+                }
+                else if (waveCert != null)
+                {
+                    string rawCertCode = (string)waveCert.CertificateCode;
+                    bool hasValidCertCode = !string.IsNullOrWhiteSpace(rawCertCode) && rawCertCode.Trim() != "/";
+                    bool hasUploadedFile = waveCert.FileUploaded != null && (bool)waveCert.FileUploaded;
+                    bool hasExternalOrValidCert = hasValidCertCode || hasUploadedFile;
+
+                    if (waveCert.Score != null && ((decimal)waveCert.Score > 0 || !hasExternalOrValidCert))
                     {
                         totalScore = (decimal)waveCert.Score;
                         studentTotalAvailablePoints = 100.0m;
                         percentage = (double)totalScore;
-                    }
-                    else if (targetAttempt != null)
-                    {
-                        if ((string)targetAttempt.Status == "Completed")
+                        examsAssigned = 1;
+
+                        if (totalScore > 0 || hasExternalOrValidCert || targetAttempt != null)
                         {
                             examsCompleted = 1;
+                            if (attemptStatus == "Not Started")
+                                attemptStatus = percentage >= passThreshold ? "Completed" : "Failed";
                         }
-                        totalScore = (decimal)targetAttempt.FinalScore;
 
-                        if (attemptSeenPoints.TryGetValue((int)targetAttempt.AttemptId, out decimal sp) && sp > 0 && sp <= 100)
+                        if (percentage >= certThreshold)
                         {
-                            studentTotalAvailablePoints = sp;
+                            waveStatus = "CERTIFIED";
+                            certCode = hasValidCertCode ? rawCertCode : (hasUploadedFile ? "UPLOADED" : null);
+                        }
+                        else if (percentage >= passThreshold)
+                        {
+                            waveStatus = "PASS";
+                            certCode = null;
                         }
                         else
                         {
-                            int questionsToShow = targetExam?.TotalQuestionsToShow != null ? (int)targetExam.TotalQuestionsToShow : 0;
-                            studentTotalAvailablePoints = (questionsToShow > 0 && questionsToShow <= 100) 
-                                ? questionsToShow * 1.0m 
-                                : (targetExam?.TotalPoints != null && (decimal)targetExam.TotalPoints > 0 && (decimal)targetExam.TotalPoints <= 100 
-                                    ? (decimal)targetExam.TotalPoints 
-                                    : 100.0m);
+                            waveStatus = "FAILED";
+                            certCode = null;
                         }
+                    }
+                    else if (targetAttempt != null)
+                    {
+                        studentTotalAvailablePoints = ResolveStudentAvailablePoints();
+                        totalScore = (decimal)targetAttempt.FinalScore;
                         percentage = studentTotalAvailablePoints > 0 ? (double)(totalScore / studentTotalAvailablePoints) * 100 : 0;
+
+                        bool isFinished = attemptStatus != "Not Started" && attemptStatus != "InProgress";
+                        if (isFinished) examsCompleted = 1;
+
+                        bool isProctorFail = attemptStatus.StartsWith("Fail_", StringComparison.OrdinalIgnoreCase)
+                                             && !attemptStatus.Equals("Fail_Timeout", StringComparison.OrdinalIgnoreCase);
+
+                        if (!isFinished)
+                        {
+                            waveStatus = "INCOMPLETE";
+                            certCode = null;
+                        }
+                        else if (isProctorFail)
+                        {
+                            waveStatus = "FAILED";
+                            certCode = null;
+                        }
+                        else if (percentage >= certThreshold)
+                        {
+                            waveStatus = "CERTIFIED";
+                            certCode = hasValidCertCode ? rawCertCode : (hasUploadedFile ? "UPLOADED" : null);
+                        }
+                        else if (percentage >= passThreshold)
+                        {
+                            waveStatus = "PASS";
+                            certCode = null;
+                        }
+                        else
+                        {
+                            waveStatus = "FAILED";
+                            certCode = null;
+                        }
+                    }
+                    else if (hasExternalOrValidCert)
+                    {
+                        // Historical / external wave certificate uploaded without an online exam score (e.g., Wave 1 - Wave 9)
+                        examsCompleted = 1;
+                        examsAssigned = 1;
+                        certCode = hasValidCertCode ? rawCertCode : "UPLOADED";
+                        if (attemptStatus == "Not Started") attemptStatus = "Completed";
+                        totalScore = 0;
+                        studentTotalAvailablePoints = 0;
+                        percentage = 0.0;
+                        waveStatus = "CERTIFIED";
+                    }
+                    else
+                    {
+                        totalScore = 0;
+                        studentTotalAvailablePoints = 100.0m;
+                        percentage = 0.0;
+                        waveStatus = "INCOMPLETE";
                     }
                 }
                 else
                 {
                     if (targetAttempt != null)
                     {
-                        if ((string)targetAttempt.Status == "Completed")
-                        {
-                            examsCompleted = 1;
-                        }
+                        studentTotalAvailablePoints = ResolveStudentAvailablePoints();
                         totalScore = (decimal)targetAttempt.FinalScore;
-
-                        if (attemptSeenPoints.TryGetValue((int)targetAttempt.AttemptId, out decimal sp) && sp > 0 && sp <= 100)
-                        {
-                            studentTotalAvailablePoints = sp;
-                        }
-                        else
-                        {
-                            int questionsToShow = targetExam?.TotalQuestionsToShow != null ? (int)targetExam.TotalQuestionsToShow : 0;
-                            studentTotalAvailablePoints = (questionsToShow > 0 && questionsToShow <= 100) 
-                                ? questionsToShow * 1.0m 
-                                : (targetExam?.TotalPoints != null && (decimal)targetExam.TotalPoints > 0 && (decimal)targetExam.TotalPoints <= 100 
-                                    ? (decimal)targetExam.TotalPoints 
-                                    : 100.0m);
-                        }
-
                         percentage = studentTotalAvailablePoints > 0
                             ? (double)(totalScore / studentTotalAvailablePoints) * 100
                             : 0;
+
+                        bool isFinished = attemptStatus != "Not Started" && attemptStatus != "InProgress";
+                        if (isFinished) examsCompleted = 1;
+
+                        bool isProctorFail = attemptStatus.StartsWith("Fail_", StringComparison.OrdinalIgnoreCase)
+                                             && !attemptStatus.Equals("Fail_Timeout", StringComparison.OrdinalIgnoreCase);
+
+                        if (!isFinished)
+                            waveStatus = "INCOMPLETE";
+                        else if (isProctorFail)
+                            waveStatus = "FAILED";
+                        else if (percentage >= certThreshold)
+                            waveStatus = "CERTIFIED";
+                        else if (percentage >= passThreshold)
+                            waveStatus = "PASS";
+                        else
+                            waveStatus = "FAILED";
+
+                        if (waveStatus == "CERTIFIED")
+                        {
+                            certCode = studentAttempts
+                                .Where(a => ((string)a.Status == "Completed" || (string)a.Status == "Fail_Timeout") && !string.IsNullOrEmpty((string)a.CertificateCode))
+                                .Select(a => (string)a.CertificateCode)
+                                .FirstOrDefault();
+                        }
                     }
                     else
                     {
-                        // Unattempted student: total score is 0, total available points is 100
                         totalScore = 0;
                         studentTotalAvailablePoints = 100.0m;
                         percentage = 0.0;
-                    }
-
-                    // Certificate code from any completed attempt (latest)
-                    certCode = studentAttempts
-                        .Where(a => (string)a.Status == "Completed" && !string.IsNullOrEmpty((string)a.CertificateCode))
-                        .Select(a => (string)a.CertificateCode)
-                        .FirstOrDefault();
-                }
-
-                // Guard: Available points should never exceed 100 (e.g. raw question pool sums of 1000+ points)
-                if (studentTotalAvailablePoints > 100.0m || studentTotalAvailablePoints <= 0)
-                {
-                    studentTotalAvailablePoints = 100.0m;
-                }
-
-                double certThreshold = 75.0;
-                double passThreshold = 70.0;
-
-                string waveStatus;
-                if (waveCert != null)
-                {
-                    if (percentage >= certThreshold)
-                        waveStatus = "CERTIFIED";
-                    else if (percentage >= passThreshold)
-                        waveStatus = "PASS";
-                    else
-                        waveStatus = "FAILED";
-                }
-                else
-                {
-                    if (targetAttempt == null || (string)targetAttempt.Status != "Completed")
                         waveStatus = "INCOMPLETE";
-                    else if (percentage >= certThreshold)
-                        waveStatus = "CERTIFIED";
-                    else if (percentage >= passThreshold)
-                        waveStatus = "PASS";
-                    else
-                        waveStatus = "FAILED";
+                    }
                 }
 
                 results.Add(new Exam.DTOs.WaveStudentResultDto
                 {
-                    UserId            = userId,
-                    StudentName       = (string)student.StudentName ?? "",
-                    StudentEmail      = (string)student.StudentEmail ?? "",
-                    UserCode          = (string)student.UserCode ?? "",
-                    BranchName        = (string)student.BranchName ?? "",
-                    RoleName          = roleName,
-                    WaveName          = waveName ?? "",
-                    WaveId            = waveId,
-                    ExamId            = targetExam != null ? (int?)targetExam.Id : null,
-                    ActualStartTime   = actualStart,
-                    ActualEndTime     = actualEnd,
-                    DurationInMinutes = durationMins,
-                    Status            = attemptStatus,
-                    TotalExamsInWave  = 1,
-                    ExamsCompleted    = examsCompleted,
-                    ExamsAssigned     = examsAssigned,
-                    TotalScore        = totalScore,
-                    TotalAvailable    = studentTotalAvailablePoints,
-                    WaveStatus        = waveStatus,
-                    CertificateCode   = certCode
+                    UserId             = userId,
+                    StudentName        = (string)student.StudentName ?? "",
+                    StudentEmail       = (string)student.StudentEmail ?? "",
+                    UserCode           = (string)student.UserCode ?? "",
+                    BranchName         = (string)student.BranchName ?? "",
+                    RoleName           = roleName,
+                    WaveName           = waveName ?? "",
+                    WaveId             = waveId,
+                    ExamId             = targetExam != null ? (int?)targetExam.Id : null,
+                    AttemptId          = targetAttempt != null ? (int?)targetAttempt.AttemptId : null,
+                    ActualStartTime    = actualStart,
+                    ActualEndTime      = actualEnd,
+                    DurationInMinutes  = durationMins,
+                    Status             = attemptStatus,
+                    TotalExamsInWave   = 1,
+                    ExamsCompleted     = examsCompleted,
+                    ExamsAssigned      = examsAssigned,
+                    TotalScore         = totalScore,
+                    TotalAvailable     = studentTotalAvailablePoints,
+                    WaveStatus         = waveStatus,
+                    CertificateCode    = certCode,
+                    IsCheating         = isCheating,
+                    OriginalScore      = originalScorePoints,
+                    OriginalPercentage = originalPercentage
                 });
             }
 
@@ -1933,17 +2024,19 @@ WHERE U.Id = @UserId;";
                         EM.Title as ExamName,
                         EM.TypeName as ExamType,
                         CASE 
+                            WHEN ISNULL(UA.IsCheating, 0) = 1 OR UA.Status = 'Cheating' THEN 'Cheating'
+                            WHEN UA.Status IS NOT NULL AND UA.Status <> '' AND UA.Status <> 'InProgress' THEN UA.Status
                             WHEN UA.EndTime IS NOT NULL THEN 'Completed' 
                             ELSE 'InProgress' 
                         END as Status,
-                        ISNULL(UA.Score, 0) as Score,
-                        ISNULL(UA.FinalScore, 0) as FinalScore,
+                        CASE WHEN ISNULL(UA.IsCheating, 0) = 1 THEN CAST(0 AS DECIMAL(18,2)) ELSE ISNULL(UA.Score, 0) END as Score,
+                        CASE WHEN ISNULL(UA.IsCheating, 0) = 1 THEN CAST(0 AS DECIMAL(18,2)) ELSE ISNULL(UA.FinalScore, 0) END as FinalScore,
                         CASE 
                             WHEN UA.StartTime IS NOT NULL AND UA.EndTime IS NOT NULL THEN DATEDIFF(MINUTE, UA.StartTime, UA.EndTime)
                             ELSE ISNULL(UA.DurationInMinutes, 0) 
                         END as DurationInMinutes,
-                        ISNULL(UA.IsPassed, 0) as IsPassed, 
-                        UA.CertificateCode as CertificateCode, 
+                        CASE WHEN ISNULL(UA.IsCheating, 0) = 1 THEN CAST(0 AS BIT) ELSE ISNULL(UA.IsPassed, 0) END as IsPassed, 
+                        CASE WHEN ISNULL(UA.IsCheating, 0) = 1 THEN NULL ELSE UA.CertificateCode END as CertificateCode, 
                         UA.EmailSent,
                         ISNULL(UA.AttemptNumber, 0) as AttemptNumber, 
                         UA.AttemptDate as CompletionDate, 
@@ -1966,7 +2059,11 @@ WHERE U.Id = @UserId;";
                         U.UserCode, 
                         B.BranchName, 
                         EM.WaveName, 
-                        COALESCE(UR.RoleName, 'User') as RoleName
+                        COALESCE(UR.RoleName, 'User') as RoleName,
+                        ISNULL(UA.IsCheating, 0) as IsCheating,
+                        UA.OriginalScore,
+                        UA.OriginalFinalScore,
+                        UA.OriginalStatus
                     FROM UserExamAttempts UA
                     CROSS JOIN ExamMeta EM
                     INNER JOIN AspNetUsers U ON UA.UserId = U.Id
@@ -1985,14 +2082,15 @@ WHERE U.Id = @UserId;";
                         EM.Title as ExamName, 
                         EM.TypeName as ExamType,
                         CASE 
+                            WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 AND ISNULL(UWC.IsCheating, 0) = 1 THEN 'Cheating'
                             WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 AND (UWC.CertificateCode IS NOT NULL OR UWC.Score IS NOT NULL) THEN 'Completed'
                             ELSE 'Not Started' 
                         END as Status, 
-                        ISNULL(CASE WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 THEN UWC.Score ELSE 0 END, 0) as Score, 
+                        ISNULL(CASE WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 AND ISNULL(UWC.IsCheating, 0) = 0 THEN UWC.Score ELSE 0 END, 0) as Score, 
                         CAST(0 AS DECIMAL(18,2)) as FinalScore, 
                         0 as DurationInMinutes, 
                         CAST(0 AS BIT) as IsPassed, 
-                        CASE WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 THEN UWC.CertificateCode ELSE NULL END as CertificateCode, 
+                        CASE WHEN EM.WaveId IS NOT NULL AND EM.WaveId > 0 AND ISNULL(UWC.IsCheating, 0) = 0 THEN UWC.CertificateCode ELSE NULL END as CertificateCode, 
                         CAST(0 AS BIT) as EmailSent, 
                         0 as AttemptNumber, 
                         CAST(NULL AS DATETIME) as CompletionDate, 
@@ -2015,7 +2113,11 @@ WHERE U.Id = @UserId;";
                         U.UserCode, 
                         B.BranchName, 
                         EM.WaveName, 
-                        COALESCE(UR.RoleName, 'User') as RoleName
+                        COALESCE(UR.RoleName, 'User') as RoleName,
+                        ISNULL(UWC.IsCheating, 0) as IsCheating,
+                        UWC.OriginalScore as OriginalScore,
+                        CAST(NULL AS DECIMAL(18,2)) as OriginalFinalScore,
+                        CAST(NULL AS NVARCHAR(100)) as OriginalStatus
                     FROM ExamAssignments EA
                     CROSS JOIN ExamMeta EM
                     INNER JOIN AspNetUsers U ON EA.StudentId = U.Id
@@ -2123,11 +2225,22 @@ WHERE U.Id = @UserId;";
                     totalStudentPoints += studentFinalPts;
 
                     // 3. Overwrite properties on the row
-                    row.FinalScore = (decimal)totalStudentPoints;
-                    row.TotalScoreAvailable = (decimal)totalMaxPoints;
-                    row.Score = totalMaxPoints > 0 ? (decimal)((totalStudentPoints / totalMaxPoints) * 100.0) : 0;
-                    
-                    row.IsPassed = row.Status == "Completed" && totalStudentPoints >= (totalMaxPoints * 0.70);
+                    if (row.IsCheating || string.Equals(row.Status, "Cheating", StringComparison.OrdinalIgnoreCase))
+                    {
+                        row.TotalScoreAvailable = (decimal)totalMaxPoints;
+                        row.FinalScore = 0;
+                        row.Score = 0;
+                        row.IsPassed = false;
+                        row.Status = "Cheating";
+                    }
+                    else
+                    {
+                        row.FinalScore = (decimal)totalStudentPoints;
+                        row.TotalScoreAvailable = (decimal)totalMaxPoints;
+                        row.Score = totalMaxPoints > 0 ? (decimal)((totalStudentPoints / totalMaxPoints) * 100.0) : 0;
+                        
+                        row.IsPassed = (row.Status == "Completed" || row.Status == "Fail_Timeout") && totalStudentPoints >= (totalMaxPoints * 0.70);
+                    }
                 }
             }
 
@@ -3478,7 +3591,7 @@ WHERE U.Id = @UserId;";
                     SUM(CASE WHEN IsPassed = 1 THEN 1 ELSE 0 END) as Passed,
                     SUM(CASE WHEN IsPassed = 0 THEN 1 ELSE 0 END) as Failed
                 FROM UserExamAttempts WITH (NOLOCK)
-                WHERE Status IN ('Completed', 'Fail_Timeout') AND Score IS NOT NULL");
+                WHERE Status IN ('Completed', 'Fail_Timeout', 'Cheating') AND Score IS NOT NULL");
 
             if (passStats != null && passStats.Total > 0)
             {
@@ -3501,7 +3614,7 @@ WHERE U.Id = @UserId;";
                            SUM(CASE WHEN SA.IsPassed = 0 THEN 1 ELSE 0 END) as Failed
                     FROM AspNetUsers U WITH (NOLOCK)
                     INNER JOIN UserExamAttempts SA WITH (NOLOCK) ON U.Id = SA.UserId
-                    WHERE SA.Status IN ('Completed', 'Fail_Timeout') AND U.BranchId IS NOT NULL
+                    WHERE SA.Status IN ('Completed', 'Fail_Timeout', 'Cheating') AND U.BranchId IS NOT NULL
                     GROUP BY U.BranchId
                 )
                 SELECT B.BranchName, 
@@ -3555,7 +3668,7 @@ WHERE U.Id = @UserId;";
                         ROUND(AVG(CAST(uea.Score AS FLOAT)), 1) AS AverageScore
                     FROM UserExamAttempts uea WITH (NOLOCK)
                     JOIN Exams e WITH (NOLOCK) ON uea.ExamId = e.Id
-                    WHERE uea.Status IN ('Completed', 'Fail_Timeout') AND (e.WaveId IS NULL OR e.Title LIKE 'Weekly%')
+                    WHERE uea.Status IN ('Completed', 'Fail_Timeout', 'Cheating') AND (e.WaveId IS NULL OR e.Title LIKE 'Weekly%')
                     GROUP BY e.Id, e.Title
                     ORDER BY e.Id ASC");
                 dashboard.MonthlyWeeklyExamStats = monthlyWeekly.Select(x => new MonthlyWeeklyExamStatsDto
@@ -3584,7 +3697,7 @@ WHERE U.Id = @UserId;";
                     JOIN Exams e WITH (NOLOCK) ON uea.ExamId = e.Id AND (e.WaveId IS NULL OR e.Title LIKE 'Weekly%')
                     JOIN AspNetUsers u WITH (NOLOCK) ON uea.UserId = u.Id
                     JOIN Branches b WITH (NOLOCK) ON u.BranchId = b.Id
-                    WHERE uea.Status IN ('Completed', 'Fail_Timeout')
+                    WHERE uea.Status IN ('Completed', 'Fail_Timeout', 'Cheating')
                     GROUP BY b.Id, b.BranchName
                     ORDER BY ExamineesCount DESC, b.BranchName ASC");
                 dashboard.BranchWeeklyExamStats = branchWeekly.ToList();
@@ -3906,6 +4019,166 @@ DELETE FROM AspNetUsers WHERE Id = @UserId;",
             await conn.ExecuteAsync(sql, new { examId });
         }
 
+        public async Task<(bool Success, string Message)> SetAttemptCheatingFlagAsync(
+            int? attemptId, int? examId, string userId, int? waveId, bool isCheating, string? flaggedBy = null)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            // Idempotent column check
+            await conn.ExecuteAsync(@"
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'IsCheating')
+                    ALTER TABLE dbo.UserExamAttempts ADD IsCheating BIT NOT NULL CONSTRAINT DF_UEA_IsCheating DEFAULT 0;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalScore')
+                    ALTER TABLE dbo.UserExamAttempts ADD OriginalScore DECIMAL(18,2) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalFinalScore')
+                    ALTER TABLE dbo.UserExamAttempts ADD OriginalFinalScore DECIMAL(18,2) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalStatus')
+                    ALTER TABLE dbo.UserExamAttempts ADD OriginalStatus NVARCHAR(100) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'CheatingFlaggedAt')
+                    ALTER TABLE dbo.UserExamAttempts ADD CheatingFlaggedAt DATETIME NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'CheatingFlaggedBy')
+                    ALTER TABLE dbo.UserExamAttempts ADD CheatingFlaggedBy NVARCHAR(256) NULL;
+
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserWaveCertificates') AND name = 'IsCheating')
+                    ALTER TABLE dbo.UserWaveCertificates ADD IsCheating BIT NOT NULL CONSTRAINT DF_UWC_IsCheating DEFAULT 0;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserWaveCertificates') AND name = 'OriginalScore')
+                    ALTER TABLE dbo.UserWaveCertificates ADD OriginalScore DECIMAL(18,2) NULL;
+            ");
+
+            dynamic? attempt = null;
+            if (attemptId.HasValue && attemptId.Value > 0)
+            {
+                attempt = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    @"SELECT uea.Id, uea.UserId, uea.ExamId, e.WaveId, ISNULL(e.PassPercentage, 0) AS PassPercentage
+                      FROM dbo.UserExamAttempts uea
+                      LEFT JOIN dbo.Exams e ON e.Id = uea.ExamId
+                      WHERE uea.Id = @AttemptId",
+                    new { AttemptId = attemptId.Value });
+            }
+            else if (examId.HasValue && examId.Value > 0 && !string.IsNullOrWhiteSpace(userId))
+            {
+                attempt = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    @"SELECT TOP 1 uea.Id, uea.UserId, uea.ExamId, e.WaveId, ISNULL(e.PassPercentage, 0) AS PassPercentage
+                      FROM dbo.UserExamAttempts uea
+                      LEFT JOIN dbo.Exams e ON e.Id = uea.ExamId
+                      WHERE uea.ExamId = @ExamId AND uea.UserId = @UserId
+                      ORDER BY uea.AttemptNumber DESC, uea.Id DESC",
+                    new { ExamId = examId.Value, UserId = userId });
+            }
+            else if (waveId.HasValue && waveId.Value > 0 && !string.IsNullOrWhiteSpace(userId))
+            {
+                attempt = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    @"SELECT TOP 1 uea.Id, uea.UserId, uea.ExamId, e.WaveId, ISNULL(e.PassPercentage, 0) AS PassPercentage
+                      FROM dbo.UserExamAttempts uea
+                      INNER JOIN dbo.Exams e ON e.Id = uea.ExamId
+                      WHERE e.WaveId = @WaveId AND uea.UserId = @UserId
+                      ORDER BY uea.AttemptNumber DESC, uea.Id DESC",
+                    new { WaveId = waveId.Value, UserId = userId });
+            }
+
+            string resolvedUserId = attempt != null ? (string)attempt.UserId : userId;
+            int? resolvedWaveId = waveId.HasValue && waveId.Value > 0
+                ? waveId
+                : (attempt?.WaveId != null ? (int?)attempt.WaveId : null);
+
+            if (attempt == null && (!resolvedWaveId.HasValue || string.IsNullOrWhiteSpace(resolvedUserId)))
+            {
+                return (false, "لا توجد محاولة امتحان مسجلة لهذا المتدرب لتعديل حالتها.");
+            }
+
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                int affectedRows = 0;
+
+                if (attempt != null)
+                {
+                    int targetId = (int)attempt.Id;
+                    decimal passPct = attempt.PassPercentage != null ? (decimal)attempt.PassPercentage : 0m;
+
+                    if (isCheating)
+                    {
+                        affectedRows += await conn.ExecuteAsync(@"
+                            UPDATE dbo.UserExamAttempts
+                            SET OriginalScore      = CASE WHEN ISNULL(IsCheating, 0) = 0 THEN Score ELSE OriginalScore END,
+                                OriginalFinalScore = CASE WHEN ISNULL(IsCheating, 0) = 0 THEN FinalScore ELSE OriginalFinalScore END,
+                                OriginalStatus     = CASE WHEN ISNULL(IsCheating, 0) = 0 THEN Status ELSE OriginalStatus END,
+                                Score              = 0,
+                                FinalScore         = 0,
+                                IsPassed           = 0,
+                                Status             = 'Cheating',
+                                IsCheating         = 1,
+                                CheatingFlaggedAt  = GETDATE(),
+                                CheatingFlaggedBy  = @FlaggedBy
+                            WHERE Id = @Id",
+                            new { Id = targetId, FlaggedBy = flaggedBy ?? "Admin" }, tx);
+                    }
+                    else
+                    {
+                        affectedRows += await conn.ExecuteAsync(@"
+                            UPDATE dbo.UserExamAttempts
+                            SET Score              = COALESCE(OriginalScore, Score, 0),
+                                FinalScore         = COALESCE(OriginalFinalScore, FinalScore, 0),
+                                Status             = COALESCE(OriginalStatus, 'Completed'),
+                                IsPassed           = CASE 
+                                                        WHEN COALESCE(OriginalStatus, 'Completed') IN ('Completed', 'Fail_Timeout')
+                                                             AND COALESCE(OriginalScore, Score, 0) >= @PassPct THEN 1
+                                                        ELSE 0
+                                                     END,
+                                IsCheating         = 0,
+                                OriginalScore      = NULL,
+                                OriginalFinalScore = NULL,
+                                OriginalStatus     = NULL,
+                                CheatingFlaggedAt  = NULL,
+                                CheatingFlaggedBy  = NULL
+                            WHERE Id = @Id",
+                            new { Id = targetId, PassPct = passPct }, tx);
+                    }
+                }
+
+                if (resolvedWaveId.HasValue && resolvedWaveId.Value > 0 && !string.IsNullOrWhiteSpace(resolvedUserId))
+                {
+                    if (isCheating)
+                    {
+                        affectedRows += await conn.ExecuteAsync(@"
+                            UPDATE dbo.UserWaveCertificates
+                            SET OriginalScore = CASE WHEN ISNULL(IsCheating, 0) = 0 THEN Score ELSE OriginalScore END,
+                                Score         = 0,
+                                IsCheating    = 1
+                            WHERE UserId = @UserId AND WaveId = @WaveId",
+                            new { UserId = resolvedUserId, WaveId = resolvedWaveId.Value }, tx);
+                    }
+                    else
+                    {
+                        affectedRows += await conn.ExecuteAsync(@"
+                            UPDATE dbo.UserWaveCertificates
+                            SET Score         = OriginalScore,
+                                IsCheating    = 0,
+                                OriginalScore = NULL
+                            WHERE UserId = @UserId AND WaveId = @WaveId",
+                            new { UserId = resolvedUserId, WaveId = resolvedWaveId.Value }, tx);
+                    }
+                }
+
+                if (affectedRows == 0)
+                {
+                    tx.Rollback();
+                    return (false, "لم يتم العثور على سجل لتحديثه.");
+                }
+
+                tx.Commit();
+                return isCheating
+                    ? (true, "تم تسجيل محاولة غش وتصفير الدرجة (مع الاحتفاظ بالدرجة الأصلية للأدمن فقط).")
+                    : (true, "تم إلغاء محاولة الغش واسترجاع الدرجة الأصلية بنجاح.");
+            }
+            catch (Exception ex)
+            {
+                tx.Rollback();
+                return (false, "حدث خطأ أثناء التحديث: " + ex.Message);
+            }
+        }
+
         public async Task EnsureDatabaseSchemaUpdatedAsync(System.IServiceProvider serviceProvider = null)
         {
             using var conn = new SqlConnection(_connectionString);
@@ -3934,7 +4207,25 @@ DELETE FROM AspNetUsers WHERE Id = @UserId;",
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AspNetUsers') AND name = 'UpdatedBy')
                     BEGIN
                         ALTER TABLE dbo.AspNetUsers ADD UpdatedBy NVARCHAR(150) NULL;
-                    END;");
+                    END;
+
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'IsCheating')
+                        ALTER TABLE dbo.UserExamAttempts ADD IsCheating BIT NOT NULL CONSTRAINT DF_UEA_IsCheating DEFAULT 0;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalScore')
+                        ALTER TABLE dbo.UserExamAttempts ADD OriginalScore DECIMAL(18,2) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalFinalScore')
+                        ALTER TABLE dbo.UserExamAttempts ADD OriginalFinalScore DECIMAL(18,2) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'OriginalStatus')
+                        ALTER TABLE dbo.UserExamAttempts ADD OriginalStatus NVARCHAR(100) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'CheatingFlaggedAt')
+                        ALTER TABLE dbo.UserExamAttempts ADD CheatingFlaggedAt DATETIME NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserExamAttempts') AND name = 'CheatingFlaggedBy')
+                        ALTER TABLE dbo.UserExamAttempts ADD CheatingFlaggedBy NVARCHAR(256) NULL;
+
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserWaveCertificates') AND name = 'IsCheating')
+                        ALTER TABLE dbo.UserWaveCertificates ADD IsCheating BIT NOT NULL CONSTRAINT DF_UWC_IsCheating DEFAULT 0;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.UserWaveCertificates') AND name = 'OriginalScore')
+                        ALTER TABLE dbo.UserWaveCertificates ADD OriginalScore DECIMAL(18,2) NULL;");
 
                 // 0. Create UserSavedPasswords Table
                 await conn.ExecuteAsync(@"

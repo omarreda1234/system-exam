@@ -248,6 +248,7 @@ namespace Exam.Controllers
                 FROM dbo.UserWaveCertificates uwc
                 LEFT JOIN TrainingWaves w ON uwc.WaveId = w.Id
                 WHERE uwc.UserId = @UserId
+                  AND ISNULL(uwc.IsCheating, 0) = 0
                   AND (ISNULL(uwc.FileUploaded, 0) = 1 
                        OR (uwc.CertificateCode IS NOT NULL AND (uwc.Score IS NULL OR uwc.Score >= 70)))
                 ORDER BY uwc.CreatedAt DESC";

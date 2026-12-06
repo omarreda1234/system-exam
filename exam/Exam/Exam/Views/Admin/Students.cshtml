@@ -105,10 +105,11 @@
             <tbody>
                 @if (Model != null) {
                     foreach (var s in Model) {
-                        var statusClass = s.Status.StartsWith("Completed") ? "bg-emerald-500" : (s.Status == "InProgress" ? "bg-blue-500" : "bg-slate-400");
+                        bool isCheatRow = s.IsCheating || string.Equals(s.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
+                        var statusClass = isCheatRow ? "bg-rose-500" : (s.Status.StartsWith("Completed") ? "bg-emerald-500" : (s.Status == "InProgress" ? "bg-blue-500" : (s.Status.StartsWith("Fail_") ? "bg-rose-500" : "bg-slate-400")));
                         <tr class="student-row" data-wave="@s.WaveName" data-branch="@s.BranchName">
                              <td class="px-4 text-center">
-                                 @if(s.Status.StartsWith("Completed") || s.Status.StartsWith("Fail_")) {
+                                 @if(s.Status.StartsWith("Completed") || s.Status.StartsWith("Fail_") || isCheatRow) {
                                      <input type="checkbox" class="student-checkbox rounded border-slate-300 text-brand-600 focus:ring-brand-500" value="@s.Id" data-passed="@(s.IsPassed?.ToString().ToLower() ?? "null")" />
                                  } else {
                                      <input type="checkbox" disabled class="opacity-20 pointer-events-none" />
@@ -134,17 +135,23 @@
                             <td>
                                 <div class="flex items-center gap-1.5 px-3 py-1 rounded-full @(statusClass.Replace("bg-", "bg-opacity-10 text-")) w-fit">
                                     <div class="w-1.5 h-1.5 @statusClass rounded-full"></div>
-                                    <span class="text-[10px] font-black uppercase tracking-widest">@s.Status.ToUpper()</span>
+                                    <span class="text-[10px] font-black uppercase tracking-widest">@(isCheatRow ? "محاولة غش" : s.Status.ToUpper())</span>
                                 </div>
                             </td>
                             <td class="font-mono font-bold">
                                 <div class="flex flex-col">
-                                    <span class="text-brand-600 dark:text-brand-400 text-sm">@s.FinalScore.ToString("0") / @s.TotalScoreAvailable.ToString("0") <span class="text-[10px]">PTS</span></span>
-                                    <span class="text-[9px] text-slate-400 uppercase tracking-widest">@s.Score.ToString("0.0")% Achievement</span>
+                                    <span class="@(isCheatRow ? "text-rose-600" : "text-brand-600 dark:text-brand-400") text-sm">@((isCheatRow ? 0m : s.FinalScore).ToString("0.##")) / @s.TotalScoreAvailable.ToString("0") <span class="text-[10px]">PTS</span></span>
+                                    <span class="text-[9px] @(isCheatRow ? "text-rose-500 font-bold" : "text-slate-400") uppercase tracking-widest">@(isCheatRow ? "0.0% — محاولة غش" : $"{s.Score:0.0}% Achievement")</span>
+                                    @if (isCheatRow && User.IsInRole("Admin") && s.OriginalFinalScore.HasValue)
+                                    {
+                                        <span class="mt-0.5 text-[9px] font-bold text-amber-600">الأصل: @s.OriginalFinalScore.Value.ToString("0.##") / @s.TotalScoreAvailable.ToString("0")</span>
+                                    }
                                 </div>
                             </td>
                             <td class="hidden sm:table-cell">
-                                @if (s.Status.StartsWith("Completed")) {
+                                @if (isCheatRow) {
+                                    <span class="px-3 py-1 rounded-lg text-[10px] font-black uppercase bg-rose-50 text-rose-600">محاولة غش</span>
+                                } else if (s.Status.StartsWith("Completed") || s.Status.StartsWith("Fail_")) {
                                     <div class="flex flex-col gap-1">
                                         @if (s.IsPassed == true) {
                                             <span class="px-3 py-1 rounded-lg text-[10px] font-black uppercase bg-emerald-50 text-emerald-600">PASSED</span>

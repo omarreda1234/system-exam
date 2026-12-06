@@ -111,6 +111,22 @@
                     </select>
                 </div>
 
+                <div class="space-y-2">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">
+                        <i class="fas fa-filter mr-1"></i> Status
+                    </label>
+                    <select id="statusFilter" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-bold min-w-[180px]">
+                        <option value="all">All Statuses (الكل)</option>
+                        <option value="completed">Completed (مكتمل)</option>
+                        <option value="failed">Failed (كل حالات الـ Fail)</option>
+                        <option value="failed_proctor">Failed - Proctoring (خروج شاشة)</option>
+                        <option value="fail_timeout">Timeout (انتهاء الوقت)</option>
+                        <option value="cheating">Cheating (محاولة غش)</option>
+                        <option value="inprogress">In Progress (جاري الحل)</option>
+                        <option value="notstarted">Not Started (لم يبدأ)</option>
+                    </select>
+                </div>
+
                 <div class="flex items-center gap-2 mt-auto">
                     <button id="btnExport" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-6 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
                         <i class="fas fa-file-excel"></i> Export Report
@@ -215,6 +231,7 @@
                     data: function (d) {
                         d.examId = $('#examFilter').val();
                         d.branchName = getSelectedBranchesWeekly().join(',');
+                        d.status = $('#statusFilter').val() || 'all';
                     },
                     headers: {
                         'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
@@ -261,13 +278,40 @@
                     },
                     {
                         data: 'status',
-                        render: function(data) {
+                        render: function(data, type, row) {
                             const statusLower = (data || '').toLowerCase();
+                            if (row.isCheating || statusLower === 'cheating') {
+                                return `
+                                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 border border-rose-200 dark:border-rose-800 w-fit">
+                                        <i class="fas fa-ban text-[9px]"></i>
+                                        <span class="text-[10px] font-black uppercase whitespace-nowrap">محاولة غش</span>
+                                    </div>`;
+                            }
+                            if (statusLower.startsWith('fail_') || statusLower === 'failed') {
+                                let label = 'FAILED';
+                                if (statusLower === 'fail_windowblur') label = 'FAILED (WINDOW BLUR)';
+                                else if (statusLower === 'fail_exitfullscreen') label = 'FAILED (FULLSCREEN)';
+                                else if (statusLower === 'fail_tabswitch') label = 'FAILED (TAB SWITCH)';
+                                else if (statusLower === 'fail_tabclose') label = 'FAILED (TAB CLOSE)';
+                                else if (statusLower === 'fail_abandoned') label = 'FAILED (ABANDONED)';
+                                else if (statusLower === 'fail_timeout') label = 'FAILED (TIMEOUT)';
+                                return `
+                                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 border border-rose-200 dark:border-rose-800 w-fit" title="${data}">
+                                        <i class="fas fa-exclamation-triangle text-[9px]"></i>
+                                        <span class="text-[10px] font-black uppercase whitespace-nowrap">${label}</span>
+                                    </div>`;
+                            }
+                            if (statusLower === 'inprogress') {
+                                return `
+                                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 w-fit">
+                                        <span class="text-[10px] font-black uppercase whitespace-nowrap">IN PROGRESS</span>
+                                    </div>`;
+                            }
                             const isCompleted = statusLower.startsWith('completed');
                             const statusClass = isCompleted ? 'text-emerald-600 bg-emerald-500/10' : 'text-slate-500 bg-slate-400/10';
                             return `
                                 <div class="flex items-center gap-1.5 px-3 py-1 rounded-full ${statusClass} w-fit">
-                                    <span class="text-[10px] font-black uppercase">${data.toUpperCase()}</span>
+                                    <span class="text-[10px] font-black uppercase whitespace-nowrap">${(data || '--').toUpperCase()}</span>
                                 </div>`;
                         }
                     },
@@ -305,10 +349,62 @@
                     {
                         data: 'scoreDisplay',
                         render: function(data, type, row) {
+                            if (row.isCheating) {
+                                let adminRecordHtml = '';
+                                if (row.isAdmin) {
+                                    const origInfo = row.originalScoreDisplay
+                                        ? `${row.originalScoreDisplay}${row.originalScorePercent ? ' (' + row.originalScorePercent + ')' : ''}`
+                                        : '--';
+                                    adminRecordHtml = `
+                                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 text-[10px] font-bold whitespace-nowrap" title="الدرجة الأصلية محفوظة للأدمن فقط ولا تظهر للمدير أو في الإكسيل">
+                                                <i class="fas fa-history text-[9px]"></i> الأصل: ${origInfo}
+                                            </span>
+                                            <button type="button" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-500 hover:text-emerald-600 border border-slate-200 hover:border-emerald-200 text-[9px] font-bold transition-all unflag-cheating whitespace-nowrap"
+                                                    data-attempt-id="${row.attemptId || ''}" data-student-id="${row.id}" data-student-name="${row.studentName}"
+                                                    title="إلغاء محاولة الغش واسترجاع الدرجة الأصلية">
+                                                <i class="fas fa-undo"></i> تراجع
+                                            </button>
+                                        </div>`;
+                                }
+                                return `
+                                    <div class="flex flex-col">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-rose-600 dark:text-rose-400 text-sm font-extrabold font-mono">${data}</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[9px] font-black whitespace-nowrap">محاولة غش</span>
+                                        </div>
+                                        <span class="text-[9px] text-rose-500 font-bold uppercase tracking-wider">0.0% — ZEROED</span>
+                                        ${adminRecordHtml}
+                                    </div>`;
+                            }
+
+                            let cheatBtnHtml = '';
+                            const statusLower = (row.status || '').toLowerCase();
+                            if (row.isAdmin && row.attemptId && statusLower !== 'not started' && statusLower !== 'inprogress') {
+                                if (row.isFailed || statusLower.startsWith('fail_')) {
+                                    cheatBtnHtml = `
+                                        <button type="button" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-[10px] font-extrabold transition-all flex items-center gap-1 whitespace-nowrap flag-cheating shadow-sm"
+                                                data-attempt-id="${row.attemptId}" data-student-id="${row.id}" data-student-name="${row.studentName}" data-orig-score="${data}"
+                                                title="تسجيل محاولة غش وتصفير الدرجة (مع حفظ الدرجة الأصلية للأدمن)">
+                                            <i class="fas fa-ban text-[9px]"></i> محاولة غش
+                                        </button>`;
+                                } else {
+                                    cheatBtnHtml = `
+                                        <button type="button" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-rose-600 text-slate-400 hover:text-white border border-slate-200 hover:border-rose-600 text-[9px] font-bold transition-all flex items-center gap-1 whitespace-nowrap flag-cheating"
+                                                data-attempt-id="${row.attemptId}" data-student-id="${row.id}" data-student-name="${row.studentName}" data-orig-score="${data}"
+                                                title="تسجيل محاولة غش وتصفير الدرجة (مع حفظ الدرجة الأصلية للأدمن)">
+                                            <i class="fas fa-ban text-[8px]"></i> غش
+                                        </button>`;
+                                }
+                            }
+
                             return `
-                                <div class="flex flex-col">
-                                    <span class="text-brand-600 dark:text-brand-400 text-sm font-bold">${data}</span>
-                                    <span class="text-[9px] text-slate-400 uppercase tracking-widest">${row.scorePercent}</span>
+                                <div class="flex items-center gap-2.5">
+                                    <div class="flex flex-col">
+                                        <span class="text-brand-600 dark:text-brand-400 text-sm font-bold">${data}</span>
+                                        <span class="text-[9px] text-slate-400 uppercase tracking-widest">${row.scorePercent}</span>
+                                    </div>
+                                    ${cheatBtnHtml}
                                 </div>`;
                         }
                     },
@@ -395,8 +491,8 @@
         }
 
         $('#typeFilter, #yearFilter, #monthFilter').change(updateExamList);
-        $(document).on('change', '#branchFilter', function () {
-            table.draw();
+        $(document).on('change', '#branchFilter, #statusFilter', function () {
+            if (table) table.draw();
         });
 
         $('#examFilter').change(function () {
@@ -413,9 +509,76 @@
 
         $('#btnExport').on('click', function () { 
             var examId = $('#examFilter').val();
-            var branch = $('#branchFilter').length ? $('#branchFilter').val() : '';
+            var branch = getSelectedBranchesWeekly().join(',');
+            var status = $('#statusFilter').val() || 'all';
             var search = table ? table.search() : '';
-            window.location = '/Admin/ExportStudentsToExcel?examId=' + examId + '&branchName=' + encodeURIComponent(branch) + '&search=' + encodeURIComponent(search); 
+            window.location = '/Admin/ExportStudentsToExcel?examId=' + examId + '&branchName=' + encodeURIComponent(branch) + '&status=' + encodeURIComponent(status) + '&search=' + encodeURIComponent(search); 
+        });
+
+        $(document).on('click', '.flag-cheating', function() {
+            const attemptId = $(this).data('attempt-id');
+            const studentId = $(this).data('student-id');
+            const studentName = $(this).data('student-name');
+            const origScore = $(this).data('orig-score');
+            const examId = $('#examFilter').val();
+
+            Swal.fire({
+                title: 'تسجيل محاولة غش وتصفير الدرجة؟',
+                html: `<div class="text-sm leading-relaxed">
+                        سيتم تحويل درجة <b>${studentName}</b> إلى <b class="text-rose-600">0</b> وكتابة <b>محاولة غش</b> في البيانات والإكسيل وللمدير.<br/>
+                        <span class="text-xs text-amber-600 font-bold">الدرجة الأصلية (${origScore}) ستظل محفوظة وظاهرة لك كأدمن فقط دون حذف المحاولة.</span>
+                       </div>`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'نعم، تصفير وتسجيل محاولة غش',
+                cancelButtonText: 'إلغاء',
+                background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
+                color: document.documentElement.classList.contains('dark') ? '#fff' : '#000'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('/Admin/FlagAttemptAsCheating', { attemptId: attemptId, examId: examId, studentId: studentId, unflag: false }, function(res) {
+                        if (res.success) {
+                            Swal.fire({ title: 'تم التحديث', text: res.message, icon: 'success', timer: 1800, showConfirmButton: false });
+                            table.draw(false);
+                        } else {
+                            Swal.fire('خطأ', res.message, 'error');
+                        }
+                    });
+                }
+            });
+        });
+
+        $(document).on('click', '.unflag-cheating', function() {
+            const attemptId = $(this).data('attempt-id');
+            const studentId = $(this).data('student-id');
+            const studentName = $(this).data('student-name');
+            const examId = $('#examFilter').val();
+
+            Swal.fire({
+                title: 'استرجاع الدرجة الأصلية؟',
+                text: `سيتم إلغاء علامة الغش واستعادة الدرجة الأصلية للمتدرب ${studentName}.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'نعم، استرجاع الدرجة',
+                cancelButtonText: 'إلغاء',
+                background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
+                color: document.documentElement.classList.contains('dark') ? '#fff' : '#000'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('/Admin/FlagAttemptAsCheating', { attemptId: attemptId, examId: examId, studentId: studentId, unflag: true }, function(res) {
+                        if (res.success) {
+                            Swal.fire({ title: 'تم الاسترجاع', text: res.message, icon: 'success', timer: 1800, showConfirmButton: false });
+                            table.draw(false);
+                        } else {
+                            Swal.fire('خطأ', res.message, 'error');
+                        }
+                    });
+                }
+            });
         });
 
         $(document).on('click', '.view-review', function() {

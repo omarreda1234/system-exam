@@ -23,14 +23,35 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/50">
+                @{
+                    bool isAdminModal = ViewBag.IsAdmin as bool? ?? User.IsInRole("Admin");
+                }
                 @foreach (var item in Model)
                 {
                     var status = (string)item.Status;
-                    var statusClass = status == "Completed" ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800/30" :
-                                      status == "InProgress" ? "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/30" :
-                                      "bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-800/30 dark:text-slate-500 dark:border-slate-700/30";
-                    var statusLabel = status == "Completed" ? "COMPLETED" :
-                                      status == "InProgress" ? "IN PROGRESS" : "NOT STARTED";
+                    var statusLower = (status ?? "").ToLowerInvariant();
+                    bool isCheat = item.IsCheating != null && (bool)item.IsCheating;
+                    bool isFail = !isCheat && (statusLower.StartsWith("fail_") || statusLower == "failed");
+                    bool hasSubmitted = isCheat || status == "Completed" || statusLower.StartsWith("fail_") || statusLower == "failed";
+
+                    var statusClass = isCheat || isFail
+                        ? "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/40"
+                        : status == "Completed"
+                            ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800/30"
+                            : status == "InProgress"
+                                ? "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/30"
+                                : "bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-800/30 dark:text-slate-500 dark:border-slate-700/30";
+
+                    var statusLabel = isCheat ? "محاولة غش (CHEATING)"
+                        : statusLower == "fail_windowblur" ? "FAILED (WINDOW BLUR)"
+                        : statusLower == "fail_exitfullscreen" ? "FAILED (FULLSCREEN)"
+                        : statusLower == "fail_tabswitch" ? "FAILED (TAB SWITCH)"
+                        : statusLower == "fail_tabclose" ? "FAILED (TAB CLOSE)"
+                        : statusLower == "fail_abandoned" ? "FAILED (ABANDONED)"
+                        : statusLower == "fail_timeout" ? "TIMEOUT"
+                        : status == "Completed" ? "COMPLETED"
+                        : status == "InProgress" ? "IN PROGRESS"
+                        : "NOT STARTED";
                     
                     <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10 transition-colors">
                         <td class="py-3.5 px-4 text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -42,9 +63,21 @@
                             </span>
                         </td>
                         <td class="py-3.5 px-4 text-center font-mono text-xs font-bold text-slate-500 dark:text-slate-400">
-                            @if (status == "Completed")
+                            @if (isCheat)
                             {
-                                <span>@(((decimal)item.FinalScore).ToString("0")) / @(((decimal)item.TotalPoints).ToString("0"))</span>
+                                <div class="flex flex-col items-center gap-1">
+                                    <span class="text-rose-600 font-extrabold">0 / @(((decimal)item.TotalPoints).ToString("0"))</span>
+                                    @if (isAdminModal && item.OriginalFinalScore != null)
+                                    {
+                                        <span class="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 text-[10px] font-bold">
+                                            الأصل: @(((decimal)item.OriginalFinalScore).ToString("0.##")) / @(((decimal)item.TotalPoints).ToString("0"))
+                                        </span>
+                                    }
+                                </div>
+                            }
+                            else if (hasSubmitted)
+                            {
+                                <span>@(((decimal)item.FinalScore).ToString("0.##")) / @(((decimal)item.TotalPoints).ToString("0"))</span>
                             }
                             else
                             {
@@ -52,7 +85,11 @@
                             }
                         </td>
                         <td class="py-3.5 px-4 text-center">
-                            @if (status == "Completed")
+                            @if (isCheat)
+                            {
+                                <span class="font-black text-xs text-rose-600 dark:text-rose-400">0.0% (محاولة غش)</span>
+                            }
+                            else if (hasSubmitted)
                             {
                                 double pct = (double)item.Percentage;
                                 var pctColor = pct >= 75 ? "text-emerald-600 dark:text-emerald-400" : pct >= 70 ? "text-blue-600 dark:text-blue-400" : "text-rose-500 dark:text-rose-400";
@@ -65,7 +102,7 @@
                         </td>
                         <td class="py-3.5 px-4 text-right">
                             <div class="flex items-center justify-end gap-2">
-                                @if (status == "Completed")
+                                @if (hasSubmitted)
                                 {
                                     <button type="button" 
                                             onclick="viewIndividualExamReview(@item.ExamId, '@ViewBag.StudentId', '@item.ExamTitle')" 
@@ -73,6 +110,27 @@
                                             title="View User Question Answers">
                                         <i class="fas fa-eye"></i> View Answers
                                     </button>
+                                }
+                                @if (isAdminModal && item.AttemptId != null && hasSubmitted)
+                                {
+                                    @if (isCheat)
+                                    {
+                                        <button type="button"
+                                                onclick="toggleWaveCheatingFlag(@item.AttemptId, @item.ExamId, '@ViewBag.StudentId', @item.WaveId, '@ViewBag.StudentName', '', true, true)"
+                                                class="inline-flex items-center gap-1 bg-amber-50 hover:bg-emerald-50 text-amber-700 hover:text-emerald-600 px-2.5 py-1.5 rounded-xl border border-amber-200 text-[10px] font-bold transition-all"
+                                                title="إلغاء محاولة الغش واسترجاع الدرجة الأصلية">
+                                            <i class="fas fa-undo"></i> استرجاع الدرجة
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                onclick="toggleWaveCheatingFlag(@item.AttemptId, @item.ExamId, '@ViewBag.StudentId', @item.WaveId, '@ViewBag.StudentName', '@(((decimal)item.FinalScore).ToString("0.##")) / @(((decimal)item.TotalPoints).ToString("0"))', false, true)"
+                                                class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white px-2.5 py-1.5 rounded-xl border border-rose-200 hover:border-rose-600 text-[10px] font-bold transition-all"
+                                                title="تسجيل محاولة غش وتصفير الدرجة مع حفظ الأصل">
+                                            <i class="fas fa-ban"></i> محاولة غش
+                                        </button>
+                                    }
                                 }
                                 @if (status != "Not Started")
                                 {

@@ -6,14 +6,15 @@
     var branches = ViewBag.Branches as IEnumerable<Exam.DTOs.BranchDto> ?? Enumerable.Empty<Exam.DTOs.BranchDto>();
     var selectedWaveId = ViewBag.SelectedWaveId as int? ?? 0;
     var selectedBranchId = ViewBag.SelectedBranchId as int? ?? 0;
+    bool isAdmin = User.IsInRole("Admin");
 
     // Summary stats
     var total      = Model.Count();
     var completed  = Model.Count(s => s.WaveStatus != "INCOMPLETE");
     var incomplete = Model.Count(s => s.WaveStatus == "INCOMPLETE");
     
-    var completedList = Model.Where(s => s.WaveStatus != "INCOMPLETE").ToList();
-    var avgPct = completedList.Any() ? completedList.Average(s => s.TotalAvailable > 0 ? (double)(s.TotalScore / s.TotalAvailable) * 100 : 0.0) : 0.0;
+    var completedList = Model.Where(s => s.WaveStatus != "INCOMPLETE" && s.TotalAvailable > 0).ToList();
+    var avgPct = completedList.Any() ? completedList.Average(s => (double)(s.TotalScore / s.TotalAvailable) * 100) : 0.0;
 }
 
 <!-- Header / Filter Row -->
@@ -123,6 +124,22 @@
                 <input type="hidden" id="waveFilter" value="@selectedWaveId" />
             </div>
 
+            <!-- Status Filter Dropdown -->
+            <div class="space-y-1">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">
+                    <i class="fas fa-filter mr-1"></i> Status (الحالة)
+                </label>
+                <select id="statusFilterWavey" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-xs font-bold min-w-[175px]">
+                    <option value="all">All Statuses (الكل)</option>
+                    <option value="certified">Certified (معتمد)</option>
+                    <option value="pass">Pass (ناجح)</option>
+                    <option value="failed">Failed (كل حالات الـ Fail)</option>
+                    <option value="failed_proctor">Failed - Proctoring (خروج شاشة)</option>
+                    <option value="cheating">Cheating (محاولة غش)</option>
+                    <option value="incomplete">Incomplete (لم يكتمل)</option>
+                </select>
+            </div>
+
             <div class="flex items-center gap-2 mt-auto">
                 <button id="btnExport" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-6 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
                     <i class="fas fa-file-excel"></i> Export Results
@@ -194,7 +211,17 @@
                 }
                 @foreach (var s in Model)
                 {
-                    <tr data-wave-id="@s.WaveId" data-wave-name="@(s.WaveName ?? "")" data-branch-name="@(s.BranchName ?? "")">
+                    bool rowIsCheat = s.IsCheating || s.WaveStatus == "CHEATING" || string.Equals(s.Status, "Cheating", StringComparison.OrdinalIgnoreCase);
+                    var stLower = (s.Status ?? "").ToLowerInvariant();
+                    bool rowIsFail = !rowIsCheat && (s.WaveStatus == "FAILED" || stLower.StartsWith("fail_") || stLower == "failed");
+                    <tr data-wave-id="@s.WaveId"
+                        data-wave-name="@(s.WaveName ?? "")"
+                        data-branch-name="@(s.BranchName ?? "")"
+                        data-wave-status="@(s.WaveStatus ?? "")"
+                        data-attempt-status="@(s.Status ?? "")"
+                        data-is-cheating="@(rowIsCheat ? "1" : "0")"
+                        data-score="@s.TotalScore.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                        data-avail="@s.TotalAvailable.ToString(System.Globalization.CultureInfo.InvariantCulture)">
                         <td>
                             <span class="hidden wave-name-val">@(s.WaveName ?? "")</span>
                             <span class="hidden branch-name-val">@(s.BranchName ?? "")</span>
@@ -231,15 +258,42 @@
                             }
                         </td>
                         <td class="status-cell">
-                            @if (!string.IsNullOrEmpty(s.Status))
+                            @if (rowIsCheat)
                             {
-                                var statusLower = s.Status.ToLower();
-                                var isCompleted = statusLower.StartsWith("completed");
-                                var isInProgress = statusLower.StartsWith("inprogress");
-                                var statusClass = isCompleted ? "text-emerald-600 bg-emerald-500/10" : isInProgress ? "text-amber-600 bg-amber-500/10" : "text-slate-500 bg-slate-400/10";
-                                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full @statusClass w-fit">
-                                    <span class="text-[10px] font-black uppercase">@s.Status.ToUpper()</span>
+                                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 border border-rose-200 dark:border-rose-800 w-fit">
+                                    <i class="fas fa-ban text-[9px]"></i>
+                                    <span class="text-[10px] font-black uppercase whitespace-nowrap">محاولة غش</span>
                                 </div>
+                            }
+                            else if (!string.IsNullOrEmpty(s.Status))
+                            {
+                                var statusLower = s.Status.ToLowerInvariant();
+                                if (statusLower.StartsWith("fail_") || statusLower == "failed")
+                                {
+                                    string failLabel = statusLower switch
+                                    {
+                                        "fail_windowblur" => "FAILED (WINDOW BLUR)",
+                                        "fail_exitfullscreen" => "FAILED (FULLSCREEN)",
+                                        "fail_tabswitch" => "FAILED (TAB SWITCH)",
+                                        "fail_tabclose" => "FAILED (TAB CLOSE)",
+                                        "fail_abandoned" => "FAILED (ABANDONED)",
+                                        "fail_timeout" => "TIMEOUT",
+                                        _ => "FAILED"
+                                    };
+                                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 border border-rose-200 dark:border-rose-800 w-fit" title="@s.Status">
+                                        <i class="fas fa-exclamation-triangle text-[9px]"></i>
+                                        <span class="text-[10px] font-black uppercase whitespace-nowrap">@failLabel</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var isCompleted = statusLower.StartsWith("completed");
+                                    var isInProgress = statusLower.StartsWith("inprogress");
+                                    var statusClass = isCompleted ? "text-emerald-600 bg-emerald-500/10" : isInProgress ? "text-amber-600 bg-amber-500/10" : "text-slate-500 bg-slate-400/10";
+                                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full @statusClass w-fit">
+                                        <span class="text-[10px] font-black uppercase whitespace-nowrap">@s.Status.ToUpper()</span>
+                                    </div>
+                                }
                             }
                             else
                             {
@@ -288,51 +342,130 @@
                             }
                         </td>
                         <td class="score-cell">
-                            <div class="flex flex-col">
-                                @{
-                                    bool hasCert = !string.IsNullOrWhiteSpace(s.CertificateCode) && s.CertificateCode.Trim() != "/";
-                                    if (s.TotalAvailable > 0)
+                            @{
+                                bool hasCert = !rowIsCheat && !string.IsNullOrWhiteSpace(s.CertificateCode) && s.CertificateCode.Trim() != "/";
+                            }
+                            @if (rowIsCheat)
+                            {
+                                var dispAvail = s.TotalAvailable > 0 ? s.TotalAvailable.ToString("0") : "100";
+                                <div class="flex flex-col">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-rose-600 dark:text-rose-400 text-sm font-extrabold font-mono">0 / @dispAvail</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[9px] font-black whitespace-nowrap">محاولة غش</span>
+                                    </div>
+                                    @if (isAdmin)
                                     {
+                                        var origPtsStr = s.OriginalScore.HasValue ? $"{s.OriginalScore.Value:0.##} / {dispAvail}" : "--";
+                                        var origPctStr = s.OriginalPercentage.HasValue ? $" ({s.OriginalPercentage.Value:0.0}%)" : "";
+                                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 text-[10px] font-bold whitespace-nowrap" title="الدرجة الأصلية محفوظة للأدمن فقط ولا تظهر للمدير أو في الإكسيل">
+                                                <i class="fas fa-history text-[9px]"></i> الأصل: @(origPtsStr)@(origPctStr)
+                                            </span>
+                                            <button type="button"
+                                                    class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-500 hover:text-emerald-600 border border-slate-200 hover:border-emerald-200 text-[9px] font-bold transition-all wave-unflag-cheating whitespace-nowrap"
+                                                    data-attempt-id="@(s.AttemptId?.ToString() ?? "")"
+                                                    data-exam-id="@(s.ExamId?.ToString() ?? "")"
+                                                    data-student-id="@s.UserId"
+                                                    data-wave-id="@s.WaveId"
+                                                    data-student-name="@s.StudentName"
+                                                    title="إلغاء محاولة الغش واسترجاع الدرجة الأصلية">
+                                                <i class="fas fa-undo"></i> تراجع
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else if (s.TotalAvailable > 0)
+                            {
+                                bool canFlagWaveAttempt = isAdmin && (s.AttemptId.HasValue || s.WaveStatus != "INCOMPLETE") && stLower != "not started" && stLower != "inprogress";
+                                <div class="flex items-center gap-2.5">
+                                    <div class="flex flex-col">
                                         <span class="text-brand-600 dark:text-brand-400 text-sm font-bold font-mono">
                                             @s.TotalScore.ToString("0.##") / @s.TotalAvailable.ToString("0")
                                         </span>
-                                        if (hasCert)
+                                        @if (hasCert && s.WaveStatus == "CERTIFIED")
                                         {
                                             <span class="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1 mt-0.5" title="@s.CertificateCode">
                                                 <i class="fas fa-check-circle text-[8px]"></i> Cert Uploaded
                                             </span>
                                         }
-                                    }
-                                    else if (hasCert)
+                                    </div>
+                                    @if (canFlagWaveAttempt)
                                     {
-                                        <span class="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1" title="@s.CertificateCode">
-                                            <i class="fas fa-check-circle text-[8px]"></i> Cert Uploaded
-                                        </span>
+                                        if (rowIsFail)
+                                        {
+                                            <button type="button"
+                                                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-[10px] font-extrabold transition-all flex items-center gap-1 whitespace-nowrap wave-flag-cheating shadow-sm"
+                                                    data-attempt-id="@(s.AttemptId?.ToString() ?? "")"
+                                                    data-exam-id="@(s.ExamId?.ToString() ?? "")"
+                                                    data-student-id="@s.UserId"
+                                                    data-wave-id="@s.WaveId"
+                                                    data-student-name="@s.StudentName"
+                                                    data-orig-score="@($"{s.TotalScore:0.##} / {s.TotalAvailable:0}")"
+                                                    title="تسجيل محاولة غش وتصفير الدرجة (مع حفظ الدرجة الأصلية للأدمن)">
+                                                <i class="fas fa-ban text-[9px]"></i> محاولة غش
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-rose-600 text-slate-400 hover:text-white border border-slate-200 hover:border-rose-600 text-[9px] font-bold transition-all flex items-center gap-1 whitespace-nowrap wave-flag-cheating"
+                                                    data-attempt-id="@(s.AttemptId?.ToString() ?? "")"
+                                                    data-exam-id="@(s.ExamId?.ToString() ?? "")"
+                                                    data-student-id="@s.UserId"
+                                                    data-wave-id="@s.WaveId"
+                                                    data-student-name="@s.StudentName"
+                                                    data-orig-score="@($"{s.TotalScore:0.##} / {s.TotalAvailable:0}")"
+                                                    title="تسجيل محاولة غش وتصفير الدرجة (مع حفظ الدرجة الأصلية للأدمن)">
+                                                <i class="fas fa-ban text-[8px]"></i> غش
+                                            </button>
+                                        }
                                     }
-                                    else
-                                    {
-                                        <span class="text-slate-400 text-xs">--</span>
-                                    }
-                                }
-                            </div>
+                                </div>
+                            }
+                            else if (hasCert || s.WaveStatus == "CERTIFIED")
+                            {
+                                <div class="flex flex-col">
+                                    <span class="text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-1" title="@s.CertificateCode">
+                                        <i class="fas fa-check-circle text-[9px]"></i> Cert Uploaded
+                                    </span>
+                                    <span class="text-[9px] font-bold text-slate-400">شهادة معتمدة (بدون امتحان إلكتروني)</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-slate-400 text-xs">--</span>
+                            }
                         </td>
                         <td>
                             <div class="flex flex-col">
                                 @{
-                                    bool isCertStudent = (!string.IsNullOrWhiteSpace(s.CertificateCode) && s.CertificateCode.Trim() != "/") || s.WaveStatus == "CERTIFIED";
-                                    if (s.TotalAvailable > 0)
+                                    if (rowIsCheat)
+                                    {
+                                        <span class="font-black text-sm text-rose-600 dark:text-rose-400">0.0%</span>
+                                        <span class="text-rose-600 dark:text-rose-400 font-black text-[10px] uppercase tracking-wider mt-0.5">محاولة غش</span>
+                                    }
+                                    else if (s.TotalAvailable > 0)
                                     {
                                         double pct = (double)(s.TotalScore / s.TotalAvailable) * 100;
-                                        string pctColor = pct >= 75 ? "text-emerald-600" : pct >= 70 ? "text-blue-600" : "text-rose-500";
+                                        string pctColor = s.WaveStatus == "CERTIFIED" ? "text-emerald-600" : s.WaveStatus == "PASS" ? "text-blue-600" : "text-rose-500";
                                         <span class="font-black text-sm @pctColor">@pct.ToString("0.0")%</span>
-                                        if (isCertStudent)
+                                        @if (s.WaveStatus == "CERTIFIED")
                                         {
                                             <span class="text-emerald-600 dark:text-emerald-400 font-black text-[10px] uppercase tracking-wider mt-0.5">Certified</span>
                                         }
+                                        else if (s.WaveStatus == "PASS")
+                                        {
+                                            <span class="text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-wider mt-0.5">Pass</span>
+                                        }
+                                        else if (s.WaveStatus == "FAILED")
+                                        {
+                                            <span class="text-rose-500 font-black text-[10px] uppercase tracking-wider mt-0.5">Failed</span>
+                                        }
                                     }
-                                    else if (isCertStudent)
+                                    else if (s.WaveStatus == "CERTIFIED")
                                     {
-                                        <span class="text-emerald-600 dark:text-emerald-400 font-bold text-xs">Certified</span>
+                                        <span class="text-emerald-600 dark:text-emerald-400 font-black text-xs uppercase tracking-wider">Certified</span>
                                     }
                                     else
                                     {
@@ -498,11 +631,12 @@
 
         const normStrWavey = s => (s || '').toString().toLowerCase().replace(/[\s\-_]/g, '');
 
-        // Fast DataTables Custom Multi-Select Filter for Wave & Branch (O(1) Set lookups, exact matching)
+        // Fast DataTables Custom Multi-Select Filter for Wave, Branch & Status (O(1) Set lookups, exact matching)
         $.fn.dataTable.ext.search.push(
             function(settings, data, dataIndex) {
                 if (settings.nTable.id !== 'waveResultsTable') return true;
-                if (isAllBranchesSelected && isAllWavesSelected) return true;
+                const statusVal = ($('#statusFilterWavey').val() || 'all').toLowerCase();
+                if (isAllBranchesSelected && isAllWavesSelected && statusVal === 'all') return true;
 
                 const rowNode = (settings.aoData && settings.aoData[dataIndex]) ? settings.aoData[dataIndex].nTr : null;
 
@@ -525,34 +659,51 @@
                     if (!waveMatch) return false;
                 }
 
+                if (statusVal !== 'all' && rowNode) {
+                    const wStatus = (rowNode.getAttribute('data-wave-status') || '').toLowerCase();
+                    const aStatus = (rowNode.getAttribute('data-attempt-status') || '').toLowerCase();
+                    const isCheat = rowNode.getAttribute('data-is-cheating') === '1' || wStatus === 'cheating' || aStatus === 'cheating';
+
+                    if (statusVal === 'cheating') {
+                        if (!isCheat) return false;
+                    } else if (statusVal === 'certified') {
+                        if (isCheat || wStatus !== 'certified') return false;
+                    } else if (statusVal === 'pass') {
+                        if (isCheat || wStatus !== 'pass') return false;
+                    } else if (statusVal === 'failed') {
+                        if (isCheat || !(wStatus === 'failed' || aStatus.startsWith('fail_'))) return false;
+                    } else if (statusVal === 'failed_proctor') {
+                        if (isCheat || !(aStatus.startsWith('fail_') && aStatus !== 'fail_timeout')) return false;
+                    } else if (statusVal === 'incomplete') {
+                        if (isCheat || wStatus !== 'incomplete') return false;
+                    }
+                }
+
                 return true;
             }
         );
 
         function updateSummaryCardsWavey() {
             if (!window.waveyTable) return;
-            const rowsData = window.waveyTable.rows({ search: 'applied' }).data();
-            let total = rowsData.length;
+            const rowNodes = window.waveyTable.rows({ search: 'applied' }).nodes();
+            let total = rowNodes.length;
             let completed = 0;
             let incomplete = 0;
             let totalScore = 0;
             let totalAvailable = 0;
 
             for (let i = 0; i < total; i++) {
-                const row = rowsData[i];
-                const status = (row[4] || '').toLowerCase();
-                if (status.includes('completed')) completed++;
+                const tr = rowNodes[i];
+                if (!tr) continue;
+                const wStatus = (tr.getAttribute('data-wave-status') || '').toUpperCase();
+                if (wStatus && wStatus !== 'INCOMPLETE') completed++;
                 else incomplete++;
 
-                const scoreText = (row[8] || '');
-                const match = scoreText.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
-                if (match) {
-                    const sc = parseFloat(match[1]);
-                    const av = parseFloat(match[2]);
-                    if (!isNaN(sc) && !isNaN(av) && av > 0) {
-                        totalScore += sc;
-                        totalAvailable += av;
-                    }
+                const sc = parseFloat(tr.getAttribute('data-score') || '0');
+                const av = parseFloat(tr.getAttribute('data-avail') || '0');
+                if (wStatus !== 'INCOMPLETE' && !isNaN(sc) && !isNaN(av) && av > 0) {
+                    totalScore += sc;
+                    totalAvailable += av;
                 }
             }
 
@@ -581,6 +732,10 @@
             onBranchFilterChangeWavey();
         });
 
+        $('#statusFilterWavey').on('change', function () {
+            if (window.waveyTable) window.waveyTable.draw();
+        });
+
         // Year / Month change → reload page with parameters
         $('#yearFilter, #monthFilter').change(function () {
             const year  = $('#yearFilter').val();
@@ -595,6 +750,7 @@
             const year = $('#yearFilter').val() || 0;
             const month = $('#monthFilter').val() || 0;
             const waveFilterVal = $('#waveFilter').val() || '-1';
+            const statusVal = $('#statusFilterWavey').val() || 'all';
 
             let branchParam = '';
             if (typeof isAllBranchesSelected !== 'undefined' && !isAllBranchesSelected) {
@@ -604,8 +760,75 @@
                 }
             }
 
-            let url = '/Admin/ExportWaveResultsToExcel?waveIds=' + encodeURIComponent(waveFilterVal) + '&year=' + year + '&month=' + month + branchParam;
+            let url = '/Admin/ExportWaveResultsToExcel?waveIds=' + encodeURIComponent(waveFilterVal) + '&year=' + year + '&month=' + month + '&status=' + encodeURIComponent(statusVal) + branchParam;
             window.location = url;
+        });
+
+        function toggleWaveCheatingFlag(attemptId, examId, studentId, waveId, studentName, origScore, unflag, insideModal) {
+            const isUndo = !!unflag;
+            Swal.fire({
+                title: isUndo ? 'استرجاع الدرجة الأصلية؟' : 'تسجيل محاولة غش وتصفير الدرجة؟',
+                html: isUndo
+                    ? `<div class="text-sm">سيتم إلغاء علامة الغش واستعادة الدرجة الأصلية للمتدرب <b>${studentName}</b>.</div>`
+                    : `<div class="text-sm leading-relaxed">
+                        سيتم تحويل درجة <b>${studentName}</b> إلى <b class="text-rose-600">0</b> وكتابة <b>محاولة غش</b> في البيانات والإكسيل وللمدير.<br/>
+                        <span class="text-xs text-amber-600 font-bold">الدرجة الأصلية (${origScore || '--'}) ستظل محفوظة وظاهرة لك كأدمن فقط دون حذف المحاولة.</span>
+                       </div>`,
+                icon: isUndo ? 'question' : 'warning',
+                showCancelButton: true,
+                confirmButtonColor: isUndo ? '#10b981' : '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: isUndo ? 'نعم، استرجاع الدرجة' : 'نعم، تصفير وتسجيل محاولة غش',
+                cancelButtonText: 'إلغاء',
+                background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
+                color: document.documentElement.classList.contains('dark') ? '#fff' : '#000'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('/Admin/FlagAttemptAsCheating', {
+                        attemptId: attemptId || null,
+                        examId: examId || null,
+                        studentId: studentId,
+                        waveId: waveId || null,
+                        unflag: isUndo
+                    }, function(res) {
+                        if (res.success) {
+                            Swal.fire({ title: 'تم التحديث', text: res.message, icon: 'success', timer: 1600, showConfirmButton: false }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire('خطأ', res.message, 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+        $(document).on('click', '.wave-flag-cheating', function() {
+            const $btn = $(this);
+            toggleWaveCheatingFlag(
+                $btn.data('attempt-id'),
+                $btn.data('exam-id'),
+                $btn.data('student-id'),
+                $btn.data('wave-id'),
+                $btn.data('student-name'),
+                $btn.data('orig-score'),
+                false,
+                false
+            );
+        });
+
+        $(document).on('click', '.wave-unflag-cheating', function() {
+            const $btn = $(this);
+            toggleWaveCheatingFlag(
+                $btn.data('attempt-id'),
+                $btn.data('exam-id'),
+                $btn.data('student-id'),
+                $btn.data('wave-id'),
+                $btn.data('student-name'),
+                '',
+                true,
+                false
+            );
         });
 
         $('#btnShowUnassignedModal').on('click', function () {

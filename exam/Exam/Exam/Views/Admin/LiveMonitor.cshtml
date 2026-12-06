@@ -491,7 +491,9 @@
                         data: 'status',
                         render: function(data, type, row) {
                             const s = (data || '').toLowerCase();
-                            if (s === 'inprogress') {
+                            if (s === 'cheating') {
+                                return `<span class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200 w-fit">🚫 محاولة غش</span>`;
+                            } else if (s === 'inprogress') {
                                 return `
                                     <span class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-amber-50 text-amber-600 border border-amber-200 flex items-center gap-1 w-fit">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse flex-shrink-0"></span> In Progress
