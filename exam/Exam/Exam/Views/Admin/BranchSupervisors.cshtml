@@ -82,8 +82,11 @@
                                         </div>
                                         <div>
                                             <p class="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wide">@sup.FullName</p>
-                                            <span class="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-[8px] font-black text-slate-500 uppercase tracking-widest">
-                                                Branch Supervisor
+                                            @{
+                                                bool isRealSupervisor = string.Equals(sup.RoleName, "Branch Supervisor", StringComparison.OrdinalIgnoreCase);
+                                            }
+                                            <span class="@(isRealSupervisor ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200") px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest inline-block mt-0.5">
+                                                @sup.RoleName
                                             </span>
                                         </div>
                                     </div>
@@ -123,6 +126,12 @@
                                             <button onclick="editBranchesForUser('@sup.UserId', '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(sup.FullName))')" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 border border-indigo-100 dark:border-indigo-900/30 flex items-center gap-1.5">
                                                 <i class="fas fa-sliders-h"></i> Edit Branches / تعديل الفروع
                                             </button>
+                                            @if (sup.AssignedBranchIds.Any())
+                                            {
+                                                <button onclick="clearSupervisorBranches('@sup.UserId', '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(sup.FullName))')" class="bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 border border-rose-100 dark:border-rose-900/30 flex items-center gap-1.5" title="مسح الفروع المخصصة لهذا المستخدم">
+                                                    <i class="fas fa-trash-alt"></i> مسح الفروع
+                                                </button>
+                                            }
                                         }
                                         else
                                         {
@@ -172,7 +181,7 @@
             }
         });
 
-        async function editBranchesForUser(userId, userName) {
+        async function editBranchesForUser(userId, userName, assignSupervisorRole = false) {
             Swal.fire({
                 title: 'Loading Branches / جاري التحميل...',
                 didOpen: () => Swal.showLoading(),
@@ -238,7 +247,7 @@
                             url: '@Url.Action("SaveSupervisorBranches", "Admin")',
                             type: 'POST',
                             contentType: 'application/json',
-                            data: JSON.stringify({ userId: userId, branchIds: selectedBranchIds }),
+                            data: JSON.stringify({ userId: userId, branchIds: selectedBranchIds, assignSupervisorRole: assignSupervisorRole }),
                             headers: {
                                 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
                             },
@@ -266,11 +275,44 @@
             document.querySelectorAll('.branch-checkbox').forEach(cb => cb.checked = check);
         }
 
+        function clearSupervisorBranches(userId, userName) {
+            Swal.fire({
+                title: 'مسح الفروع المخصصة؟',
+                text: `سيتم مسح جميع الفروع الإضافية المخصصة للمستخدم (${userName}) من قائمة المشرفين.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'نعم، امسح الفروع',
+                cancelButtonText: 'إلغاء'
+            }).then(result => {
+                if (!result.isConfirmed) return;
+                $.ajax({
+                    url: '@Url.Action("DeleteSupervisorBranches", "Admin")',
+                    type: 'POST',
+                    data: { userId: userId },
+                    headers: {
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (res) {
+                        if (res && res.success) {
+                            Toast.fire({ icon: 'success', title: res.message });
+                            setTimeout(() => location.reload(), 800);
+                        } else {
+                            Swal.fire('خطأ', (res && res.message) ? res.message : 'تعذر مسح الفروع.', 'error');
+                        }
+                    },
+                    error: function () {
+                        Swal.fire('خطأ', 'تعذر الاتصال بالسيرفر.', 'error');
+                    }
+                });
+            });
+        }
+
         function openAssignSupervisorModal() {
-            let optionsHtml = '<option value="">-- Select Supervisor / اختر المشرف --</option>';
+            let optionsHtml = '<option value="">-- Select User / اختر الموظف أو المشرف --</option>';
             allSupervisorUsersList.forEach(u => {
                 let displayName = u.name && u.name.trim() !== '' ? u.name : (u.code ? `User Code: ${u.code}` : u.email);
-                let extraDetails = u.code ? `Code: ${u.code}` : u.email;
+                let extraDetails = [u.code ? `Code: ${u.code}` : u.email, u.role ? u.role : ''].filter(Boolean).join(' • ');
                 optionsHtml += `<option value="${u.id}">${displayName} (${extraDetails})</option>`;
             });
 
@@ -279,11 +321,17 @@
                 html: `
                     <div class="text-right space-y-4">
                         <div>
-                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Select Supervisor / اختر المشرف (Branch Supervisor Only)</label>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">ابحث واختر الموظف أو المشرف:</label>
+                            <input type="text" id="supervisorUserSearch" placeholder="ابحث بالاسم أو الكود..." oninput="filterSupervisorUserOptions(this.value)"
+                                   class="w-full mb-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500" />
                             <select id="selectedSupervisorId" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500">
                                 ${optionsHtml}
                             </select>
                         </div>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/40 cursor-pointer">
+                            <input type="checkbox" id="chkAssignSupervisorRole" class="w-4 h-4 text-indigo-600 rounded border-slate-300" />
+                            <span class="text-xs font-bold text-indigo-900 dark:text-indigo-200">تعيين الرول كـ Branch Supervisor أيضاً (إذا كان برول مختلف)</span>
+                        </label>
                     </div>
                 `,
                 showCancelButton: true,
@@ -297,17 +345,30 @@
                 preConfirm: () => {
                     const selectedId = document.getElementById('selectedSupervisorId').value;
                     if (!selectedId) {
-                        Swal.showValidationMessage('Please select a supervisor / يرجى اختيار مشرف من القائمة');
+                        Swal.showValidationMessage('يرجى اختيار مشرف أو موظف من القائمة');
                         return false;
                     }
+                    const assignRole = document.getElementById('chkAssignSupervisorRole').checked;
                     const userObj = allSupervisorUsersList.find(u => u.id === selectedId);
                     const selectedName = userObj ? (userObj.name || userObj.code || userObj.email) : 'Selected Supervisor';
-                    return { id: selectedId, name: selectedName };
+                    return { id: selectedId, name: selectedName, assignRole };
                 }
             }).then((result) => {
                 if (result.isConfirmed) {
-                    editBranchesForUser(result.value.id, result.value.name);
+                    editBranchesForUser(result.value.id, result.value.name, result.value.assignRole);
                 }
+            });
+        }
+
+        function filterSupervisorUserOptions(q) {
+            const term = (q || '').trim().toLowerCase();
+            const sel = document.getElementById('selectedSupervisorId');
+            if (!sel) return;
+            Array.from(sel.options).forEach((opt, idx) => {
+                if (idx === 0) return;
+                const match = !term || opt.textContent.toLowerCase().includes(term);
+                opt.hidden = !match;
+                opt.style.display = match ? '' : 'none';
             });
         }
     </script>

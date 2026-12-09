@@ -20,6 +20,11 @@
     var shiftsList = Model?.ToList() ?? new List<Exam.DTOs.ShiftDto>();
     int totalAssigned = shiftsList.Sum(s => s.AssignedUsersCount);
     int overnightCount = shiftsList.Count(s => s.IsOvernight);
+    var duplicateTimeKeys = shiftsList
+        .GroupBy(s => $"{s.StartTime.Hours:D2}:{s.StartTime.Minutes:D2}-{s.EndTime.Hours:D2}:{s.EndTime.Minutes:D2}")
+        .Where(g => g.Count() > 1)
+        .Select(g => g.Key)
+        .ToHashSet();
 }
 
 @Html.AntiForgeryToken()
@@ -52,6 +57,14 @@
                         <button onclick="openManageShiftGroupsModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-purple-600/20 flex items-center gap-2">
                             <i class="fas fa-layer-group text-xs"></i>
                             <span>Shift Groups / مجموعات الشيفتات</span>
+                        </button>
+                        <button onclick="openMergeShiftsModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2">
+                            <i class="fas fa-code-merge text-xs"></i>
+                            <span>Merge Duplicates / دمج المكرر</span>
+                            @if (duplicateTimeKeys.Count > 0)
+                            {
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-amber-700">@duplicateTimeKeys.Count</span>
+                            }
                         </button>
                         <button onclick="openUploadShiftsModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2">
                             <i class="fas fa-file-excel text-xs"></i>
@@ -237,6 +250,17 @@
                                 </td>
                                 <td class="py-4 px-6 text-right">
                                     <div class="flex items-center justify-end gap-2">
+                                        @{
+                                            var rowTimeKey = $"{s.StartTime.Hours:D2}:{s.StartTime.Minutes:D2}-{s.EndTime.Hours:D2}:{s.EndTime.Minutes:D2}";
+                                        }
+                                        @if ((User.IsInRole("Admin") || HasSpecificPermission("edit")) && duplicateTimeKeys.Contains(rowTimeKey))
+                                        {
+                                            <button onclick="openMergeShiftsModal('@rowTimeKey')"
+                                                    class="p-2 text-amber-600 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-400 rounded-lg transition-all"
+                                                    title="دمج الشيفتات المكررة بنفس التوقيت">
+                                                <i class="fas fa-code-merge text-xs"></i>
+                                            </button>
+                                        }
                                         @if (User.IsInRole("Admin") || HasSpecificPermission("edit"))
                                         {
                                             <button onclick="openShiftModal(@s.Id, '@JavaScriptEncoder.Default.Encode(s.ShiftName)', '@s.StartTime.ToString(@"hh\:mm")', '@s.EndTime.ToString(@"hh\:mm")', @(s.GroupId ?? 0))" 
@@ -258,6 +282,39 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Merge Duplicate Shifts -->
+<div id="mergeShiftsModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] shadow-2xl w-full max-w-2xl overflow-hidden text-right" dir="rtl">
+        <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center">
+                    <i class="fas fa-code-merge text-base"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">دمج الشيفتات المتشابهة في التوقيت</h3>
+                    <p class="text-[11px] text-slate-500">اختر الشيفت الذي تريد الإبقاء عليه ليتم نقل جميع الموظفين إليه وحذف الشيفت المكرر بأمان</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeMergeShiftsModal()" class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div id="mergeShiftsModalBody" class="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+            <div class="text-center py-8 text-slate-400 text-xs">
+                <i class="fas fa-spinner fa-spin text-amber-500 text-lg mb-2 block"></i>
+                جاري فحص الشيفتات المكررة...
+            </div>
+        </div>
+
+        <div class="p-4 px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex justify-end">
+            <button type="button" onclick="closeMergeShiftsModal()" class="px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">
+                إغلاق
+            </button>
         </div>
     </div>
 </div>
@@ -1192,5 +1249,125 @@
             btn.disabled = false;
             btn.innerHTML = originalHtml;
         }
+    }
+
+    let mergeGroupsCache = [];
+
+    function openMergeShiftsModal(focusTimeKey = null) {
+        const $modal = document.getElementById('mergeShiftsModal');
+        const $body = document.getElementById('mergeShiftsModalBody');
+        $modal.classList.remove('hidden');
+        $body.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs"><i class="fas fa-spinner fa-spin text-amber-500 text-lg mb-2 block"></i> جاري فحص الشيفتات المكررة...</div>';
+
+        fetch('/Admin/GetDuplicateTimeShifts')
+            .then(r => r.json())
+            .then(res => {
+                if (!res || !res.success || !res.groups || res.groups.length === 0) {
+                    $body.innerHTML = `
+                        <div class="text-center py-10 space-y-2">
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-xl">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <p class="text-sm font-black text-slate-800 dark:text-white">لا توجد أي شيفتات مكررة بنفس التوقيت</p>
+                            <p class="text-xs text-slate-400">جميع الشيفتات الحالية لها مواعيد مستقلة بدون تكرار.</p>
+                        </div>`;
+                    return;
+                }
+
+                mergeGroupsCache = res.groups;
+                let listToRender = res.groups.map((g, idx) => ({ g, idx }));
+                if (focusTimeKey) {
+                    const focused = listToRender.filter(x => x.g.timeKey === focusTimeKey);
+                    const others = listToRender.filter(x => x.g.timeKey !== focusTimeKey);
+                    listToRender = focused.concat(others);
+                }
+
+                $body.innerHTML = listToRender.map(({ g, idx }) => {
+                    const totalUsers = g.shifts.reduce((acc, s) => acc + (s.assignedUsersCount || 0), 0);
+                    const optionsHtml = g.shifts.map((s, sIdx) => `
+                        <label class="flex items-center justify-between p-3 rounded-xl border ${sIdx === 0 ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} cursor-pointer transition-all hover:border-amber-400">
+                            <div class="flex items-center gap-3">
+                                <input type="radio" name="mergeTarget_${idx}" value="${s.id}" ${sIdx === 0 ? 'checked' : ''} class="text-amber-600 focus:ring-amber-500" />
+                                <div>
+                                    <span class="text-xs font-black text-slate-900 dark:text-white">${String(s.shiftName).replace(/</g, '&lt;')}</span>
+                                    <span class="text-[10px] font-mono text-slate-400 mr-1.5">(#${s.id})</span>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                ${s.assignedUsersCount} موظف
+                            </span>
+                        </label>
+                    `).join('');
+
+                    return `
+                        <div class="rounded-2xl border ${focusTimeKey === g.timeKey ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-slate-200 dark:border-slate-800'} bg-slate-50/60 dark:bg-slate-800/30 p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-black font-mono" dir="ltr">
+                                        ${g.startTime} - ${g.endTime}
+                                    </span>
+                                    <span class="text-[11px] font-bold text-slate-500">(${g.durationHours} ساعة • إجمالي ${totalUsers} موظف)</span>
+                                </div>
+                                <button type="button" onclick="submitMergeGroup(${idx})"
+                                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm transition-all flex items-center gap-1.5">
+                                    <i class="fas fa-code-merge"></i>
+                                    <span>دمج في المختار</span>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500 font-semibold">اختر الشيفت الذي سيتم الإبقاء عليه ونقل باقي الموظفين إليه:</p>
+                            <div class="space-y-2">${optionsHtml}</div>
+                        </div>`;
+                }).join('');
+            })
+            .catch(() => {
+                $body.innerHTML = '<div class="text-center py-6 text-rose-500 text-xs font-bold">تعذر تحميل الشيفتات المكررة.</div>';
+            });
+    }
+
+    function closeMergeShiftsModal() {
+        document.getElementById('mergeShiftsModal').classList.add('hidden');
+    }
+
+    function submitMergeGroup(groupIdx) {
+        const g = mergeGroupsCache[groupIdx];
+        if (!g) return;
+        const selectedRadio = document.querySelector(`input[name="mergeTarget_${groupIdx}"]:checked`);
+        if (!selectedRadio) return;
+
+        const targetId = parseInt(selectedRadio.value);
+        const sourceIds = g.shifts.map(s => s.id).filter(id => id !== targetId);
+        const targetObj = g.shifts.find(s => s.id === targetId);
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+        Swal.fire({
+            title: 'تأكيد دمج الشيفتات؟',
+            text: `سيتم نقل جميع الموظفين من الشيفتات المكررة إلى "${targetObj ? targetObj.shiftName : ''}" وحذف المكرر نهائياً.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d97706',
+            confirmButtonText: 'نعم، ادمج الآن',
+            cancelButtonText: 'إلغاء'
+        }).then(result => {
+            if (!result.isConfirmed) return;
+
+            fetch('/Admin/MergeShifts', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({ targetShiftId: targetId, sourceShiftIds: sourceIds })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res && res.success) {
+                    Swal.fire({ icon: 'success', title: 'تم الدمج بنجاح', text: res.message, timer: 2200, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire('خطأ', (res && res.message) ? res.message : 'فشل الدمج', 'error');
+                }
+            })
+            .catch(() => Swal.fire('خطأ', 'تعذر الاتصال بالسيرفر أثناء الدمج.', 'error'));
+        });
     }
 </script>
