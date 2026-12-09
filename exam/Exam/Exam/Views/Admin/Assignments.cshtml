@@ -156,7 +156,22 @@
         </div>
 
         <!-- Modal Body -->
-        <div class="overflow-y-auto p-6 flex-1">
+        <div class="overflow-y-auto p-6 flex-1 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="relative flex-1 max-w-md">
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text"
+                           id="attemptsSearchInput"
+                           oninput="filterAttemptsTable()"
+                           placeholder="Search by student name, code, email, or status..."
+                           class="w-full pl-9 pr-8 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all" />
+                    <button type="button"
+                            id="btnClearAttemptsSearch"
+                            onclick="$('#attemptsSearchInput').val(''); filterAttemptsTable();"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-black">×</button>
+                </div>
+                <span id="attemptsCountLabel" class="text-[11px] font-bold text-slate-500"></span>
+            </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -1256,8 +1271,27 @@
 
         let activeAssignmentId = 0;
 
+        function filterAttemptsTable() {
+            const q = ($('#attemptsSearchInput').val() || '').trim().toLowerCase();
+            $('#btnClearAttemptsSearch').toggleClass('hidden', !q);
+            const $rows = $('#attemptsTableBody tr.attempt-row');
+            let visible = 0;
+            $rows.each(function () {
+                const text = ($(this).attr('data-search') || $(this).text() || '').toLowerCase();
+                const match = !q || text.indexOf(q) !== -1;
+                $(this).toggle(match);
+                if (match) visible++;
+            });
+            if ($rows.length > 0) {
+                $('#attemptsCountLabel').text(q ? `Showing ${visible} of ${$rows.length} trainees` : `Total: ${$rows.length} trainees`);
+            }
+        }
+
         function viewAttempts(id) {
             activeAssignmentId = id;
+            $('#attemptsSearchInput').val('');
+            $('#btnClearAttemptsSearch').addClass('hidden');
+            $('#attemptsCountLabel').text('');
             const $body = $('#attemptsTableBody');
             $body.html('<tr><td colspan="8" class="text-center py-8"><i class="fas fa-sync fa-spin text-brand-600 text-lg"></i> Loading attempts...</td></tr>');
 
@@ -1312,8 +1346,9 @@
                                </div>`
                             : `<span class="text-xs text-slate-300">-</span>`;
 
+                        const searchIndex = `${att.fullName || ''} ${att.userName || ''} ${att.email || ''} ${att.userCode || ''} ${att.roleName || ''} ${statusLabel}`.toLowerCase();
                         const row = `
-                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10 transition-colors">
+                            <tr class="attempt-row hover:bg-slate-50/50 dark:hover:bg-slate-800/10 transition-colors" data-search="${escapeQuote(searchIndex)}">
                                 <td class="py-3.5 px-4">
                                     <div class="flex flex-col">
                                         <span class="font-bold text-slate-800 dark:text-slate-200">${att.fullName || att.userName}</span>
@@ -1338,6 +1373,7 @@
                         `;
                         $body.append(row);
                     });
+                    filterAttemptsTable();
                 }
             });
         }
