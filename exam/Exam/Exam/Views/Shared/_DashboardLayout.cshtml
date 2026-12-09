@@ -1003,10 +1003,22 @@
                     </a>
 
                     <!-- Theme Toggle -->
-                    <button id="theme-toggle" type="button" class="text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-200 dark:focus:ring-slate-700 rounded-lg text-sm p-2.5 transition-all">
+                    <button id="theme-toggle" type="button" class="text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-200 dark:focus:ring-slate-700 rounded-lg text-sm p-2.5 transition-all" title="Toggle Dark / Light Mode">
                         <i id="theme-toggle-dark-icon" class="hidden fas fa-moon"></i>
                         <i id="theme-toggle-light-icon" class="hidden fas fa-sun"></i>
                     </button>
+
+                    <!-- Language Toggle (AR / Simple EN) -->
+                    <div id="lang-switcher" class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs" title="Choose Language / اختر اللغة">
+                        <button type="button" data-lang-btn="ar" onclick="setAppLanguage('ar')"
+                                class="lang-opt-btn px-2.5 py-1 rounded-lg text-[11px] font-black transition-all">
+                            عربي
+                        </button>
+                        <button type="button" data-lang-btn="en" onclick="setAppLanguage('en')"
+                                class="lang-opt-btn px-2.5 py-1 rounded-lg text-[11px] font-black transition-all">
+                            EN
+                        </button>
+                    </div>
 
                     <!-- Notification Ring Bell Dropdown -->
                     <partial name="_NotificationBellPartial" />
@@ -1107,6 +1119,363 @@
                 } catch(e) {}
             });
         });
+
+        // =========================================================================
+        // GLOBAL LANGUAGE SWITCHER (ARABIC / SIMPLE ENGLISH) + IFRAME SYNC
+        // =========================================================================
+        (function () {
+            const EN_SIMPLE_MAP = {
+                'LMS Performance Dashboard': 'Training Dashboard',
+                'LMS Overview': 'Dashboard Home',
+                'Personnel Registry': 'Employees',
+                'Personnel Node': 'Employee',
+                'Personnel & Trainees': 'Employees & Trainees',
+                'Weekly Evaluation Matrix': 'Weekly Results',
+                'All Exams Matrix': 'All Exams',
+                'Performance Filter': 'Filters',
+                'Selected Module': 'Exam',
+                'Assessment Analytics': 'Exam Results',
+                'Exam Varieties': 'Exam Types',
+                'Wave Cycles': 'Waves',
+                'Wave Operations': 'Wave Management',
+                'Analytics & Reports': 'Results & Reports',
+                'Course Structure': 'Courses',
+                'Organizational Structure': 'Company Structure',
+                'Automated Grading Active': 'Auto-Grading On',
+                'Live Shift Enforcer': 'Active Shift Check',
+                'Points Contribution': 'Points',
+                'Actioned By': 'Updated By',
+                'Actor Role': 'Role',
+                'Rejection Reason': 'Reason',
+                'Scheduled Start Time': 'Start Time',
+                'Scheduled End Time': 'End Time',
+                'No sessions defined for this training ciclo yet.': 'No sessions added for this wave yet.',
+                'Training Wave Operations': 'Wave Management',
+                'Shift Configuration Console': 'Work Shifts',
+                'Active Work Windows': 'Available Shifts',
+                'Assigned Personnel': 'Assigned Employees',
+                'New Come Requests': 'New User Requests',
+                'Deactivated Users': 'Inactive Users',
+                'Role Permissions': 'Permissions',
+                'System Roles': 'Roles',
+                'Homepage CMS': 'Home Page Content',
+                'Curriculum & Content': 'Courses & Content',
+                'Curriculum Flow': 'Course Plan',
+                'Branch Supervisors': 'Branch Supervisors',
+                'All Decisions': 'All Statuses',
+                'Pending Approval': 'Pending',
+                'Rejected / Declined': 'Rejected'
+            };
+
+            const AR_MAP = {
+                'Dashboard & Settings': 'الرئيسية والإعدادات',
+                'LMS Performance Dashboard': 'لوحة إدارة التدريب',
+                'LMS Overview': 'ملخص النظام',
+                'Homepage CMS': 'إدارة الصفحة الرئيسية',
+                'Change Requests (CR)': 'طلبات التعديل (CR)',
+                'System Roles': 'الأدوار الوظيفية',
+                'Role Permissions': 'صلاحيات الأدوار',
+                'Organizational Structure': 'الهيكل التنظيمي',
+                'Companies': 'الشركات',
+                'Branches': 'الفروع',
+                'Branch Supervisors': 'مشرفي الفروع',
+                'Work Shifts': 'الشيفتات',
+                'Departments': 'الأقسام',
+                'Personnel & Trainees': 'الموظفون والمتدربون',
+                'Personnel Registry': 'سجل الموظفين',
+                'All Users': 'كل الموظفين',
+                'Trainee 360° Profile': 'ملف المتدرب',
+                'Certificates': 'الشهادات',
+                'New Come Requests': 'طلبات التسجيل الجديدة',
+                'Deactivated Users': 'الحسابات الموقوفة',
+                'Curriculum & Content': 'المحتوى والمناهج',
+                'Program Dash': 'لوحة البرنامج',
+                'Course Structure': 'هيكل الكورسات',
+                'Items Management': 'إدارة الأصناف',
+                'Skill Tracks': 'مسارات المهارات',
+                'Exam & Assessment': 'الامتحانات والتقييم',
+                'Question Categories': 'تصنيفات الأسئلة',
+                'Exam Varieties': 'أنواع الامتحانات',
+                'Weekly Exams': 'الامتحانات الأسبوعية',
+                'Wave Exams': 'امتحانات الويفات',
+                'All Exams Matrix': 'كل الامتحانات',
+                'Exam Instructions': 'تعليمات الامتحان',
+                'Wave Operations': 'إدارة الويفات',
+                'Wave Cycles': 'دورات الويف',
+                'Smart Wave Planner': 'مخطط الويف الذكي',
+                'Wave Assignments': 'تكليفات الويف',
+                'Wave Quizzes': 'كويزات الويف',
+                'Curriculum Flow': 'خطة المنهج',
+                'Live Monitor': 'المتابعة المباشرة',
+                'Nomination History': 'سجل الترشيحات',
+                'Analytics & Reports': 'النتائج والتقارير',
+                'Weekly Analytics': 'نتائج الويكلي',
+                'Wave Analytics': 'نتائج الويفات',
+                'General Analytics': 'التحليلات العامة',
+                'Attendance Dash': 'لوحة الحضور',
+                'Attendance Trends': 'إحصائيات الحضور',
+                'Dashboard': 'الرئيسية',
+                'NETWORK ACTIVE': 'متصل',
+                'Control Center': 'لوحة التحكم',
+                'Performance Filter': 'الفلاتر',
+                'Weekly Evaluation Matrix': 'نتائج الامتحانات الأسبوعية',
+                'Exam Type': 'نوع الامتحان',
+                'Branch': 'الفرع',
+                'All Branches': 'كل الفروع',
+                'Year': 'السنة',
+                'Month': 'الشهر',
+                'Selected Module': 'الامتحان',
+                'Export Report': 'تصدير التقرير',
+                'Export Excel': 'تصدير إكسيل',
+                'Personnel Node': 'الموظف',
+                'Email Address': 'البريد الإلكتروني',
+                'Status': 'الحالة',
+                'Start Time': 'وقت البدء',
+                'Finish Time': 'وقت الانتهاء',
+                'Time (M)': 'المدة (د)',
+                'Score': 'الدرجة',
+                'User Code': 'الكود',
+                'Actions': 'الإجراءات',
+                'Action': 'الإجراء',
+                'Student': 'المتدرب',
+                'Role': 'الوظيفة',
+                'Target Role': 'الوظيفة المستهدفة',
+                'Submit Time': 'وقت التسليم',
+                'Title': 'العنوان',
+                'Wave': 'الويف',
+                'Start Date': 'تاريخ البدء',
+                'End Date': 'تاريخ الانتهاء',
+                'Created At': 'تاريخ الإنشاء',
+                'Apply Filter': 'تطبيق الفلتر',
+                'All Decisions': 'كل الحالات',
+                'Approved': 'تم التأكيد',
+                'Rejected': 'مرفوض',
+                'Rejected / Declined': 'مرفوض',
+                'Replaced': 'تم الاستبدال',
+                'Pending Approval': 'في انتظار التأكيد',
+                'Pending': 'في انتظار التأكيد',
+                'Completed': 'مكتمل',
+                'Failed': 'راسب',
+                'Passed': 'ناجح',
+                'Previous': 'السابق',
+                'Next': 'التالي',
+                'Cancel': 'إلغاء',
+                'Close': 'إغلاق',
+                'Save': 'حفظ',
+                'Create': 'إنشاء',
+                'Delete': 'حذف',
+                'Edit': 'تعديل',
+                'View Details': 'عرض التفاصيل',
+                'Refresh Data': 'تحديث البيانات',
+                'New Assignment': 'تكليف جديد',
+                'Wave Assignments Manager': 'إدارة تكليفات الويف',
+                'Automated Grading Active': 'التصحيح التلقائي مفعل',
+                'Student Assignment Attempts': 'محاولات المتدربين للتكليف',
+                'Search records...': 'ابحث في السجلات...',
+                'Search by student name, code, email, or status...': 'ابحث باسم المتدرب أو الكود أو الإيميل أو الحالة...'
+            };
+
+            const origTextMap = new WeakMap();
+            const origAttrMap = new WeakMap();
+            const hasArabic = /[\u0600-\u06FF]/;
+            const hasLatin = /[A-Za-z]/;
+            let observer = null;
+            let observerTimer = null;
+
+            function getEffectiveLang() {
+                try {
+                    if (window.self !== window.top && window.parent && window.parent.localStorage) {
+                        const pLang = window.parent.localStorage.getItem('app_lang');
+                        if (pLang === 'ar' || pLang === 'en') return pLang;
+                    }
+                } catch (e) {}
+                const saved = localStorage.getItem('app_lang');
+                return (saved === 'ar' || saved === 'en') ? saved : 'en';
+            }
+
+            function stripMixedForLang(text, lang) {
+                if (!text || !hasArabic.test(text) || !hasLatin.test(text)) return text;
+
+                // Handle "Text A (Text B)"
+                const parenMatch = text.match(/^(.+?)\s*\(([^)]+)\)\s*(:?)$/);
+                if (parenMatch) {
+                    const part1 = parenMatch[1].trim();
+                    const part2 = parenMatch[2].trim();
+                    const colon = parenMatch[3] || '';
+                    if (lang === 'en') {
+                        if (hasLatin.test(part1) && !hasArabic.test(part1)) return part1 + colon;
+                        if (hasLatin.test(part2) && !hasArabic.test(part2)) return part2 + colon;
+                    } else {
+                        if (hasArabic.test(part1) && !hasLatin.test(part1)) return part1 + colon;
+                        if (hasArabic.test(part2) && !hasLatin.test(part2)) return part2 + colon;
+                    }
+                }
+
+                // Handle "Text A / Text B"
+                if (text.includes('/')) {
+                    const slashParts = text.split('/').map(s => s.trim()).filter(Boolean);
+                    if (slashParts.length === 2) {
+                        const p1Ar = hasArabic.test(slashParts[0]) && !hasLatin.test(slashParts[0]);
+                        const p2Ar = hasArabic.test(slashParts[1]) && !hasLatin.test(slashParts[1]);
+                        const p1En = hasLatin.test(slashParts[0]) && !hasArabic.test(slashParts[0]);
+                        const p2En = hasLatin.test(slashParts[1]) && !hasArabic.test(slashParts[1]);
+                        if (lang === 'en' && (p1En || p2En)) return p1En ? slashParts[0] : slashParts[1];
+                        if (lang === 'ar' && (p1Ar || p2Ar)) return p1Ar ? slashParts[0] : slashParts[1];
+                    }
+                }
+
+                return text;
+            }
+
+            function translateString(raw, lang) {
+                if (!raw) return raw;
+                const trimmed = raw.trim();
+                if (!trimmed) return raw;
+
+                const lead = raw.match(/^\s*/)[0];
+                const trail = raw.match(/\s*$/)[0];
+
+                let candidate = stripMixedForLang(trimmed, lang);
+
+                if (lang === 'en') {
+                    // Direct lookup or case-insensitive lookup in EN_SIMPLE_MAP
+                    if (EN_SIMPLE_MAP[candidate]) {
+                        return lead + EN_SIMPLE_MAP[candidate] + trail;
+                    }
+                    const lower = candidate.toLowerCase();
+                    for (const k in EN_SIMPLE_MAP) {
+                        if (k.toLowerCase() === lower) {
+                            return lead + EN_SIMPLE_MAP[k] + trail;
+                        }
+                    }
+                    return lead + candidate + trail;
+                } else {
+                    if (AR_MAP[candidate]) {
+                        return lead + AR_MAP[candidate] + trail;
+                    }
+                    const lower = candidate.toLowerCase();
+                    for (const k in AR_MAP) {
+                        if (k.toLowerCase() === lower) {
+                            return lead + AR_MAP[k] + trail;
+                        }
+                    }
+                    return lead + candidate + trail;
+                }
+            }
+
+            function applyToElementTree(root, lang) {
+                if (!root) return;
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                    acceptNode: function (node) {
+                        const parent = node.parentElement;
+                        if (!parent) return NodeFilter.FILTER_REJECT;
+                        const tag = parent.tagName;
+                        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') {
+                            return NodeFilter.FILTER_REJECT;
+                        }
+                        if (parent.closest && parent.closest('#lang-switcher')) {
+                            return NodeFilter.FILTER_REJECT;
+                        }
+                        if (!node.nodeValue || !node.nodeValue.trim()) {
+                            return NodeFilter.FILTER_REJECT;
+                        }
+                        return NodeFilter.FILTER_ACCEPT;
+                    }
+                });
+
+                const nodes = [];
+                let current;
+                while ((current = walker.nextNode())) {
+                    nodes.push(current);
+                }
+
+                nodes.forEach(function (node) {
+                    if (!origTextMap.has(node)) {
+                        origTextMap.set(node, node.nodeValue);
+                    }
+                    const orig = origTextMap.get(node);
+                    const nextVal = translateString(orig, lang);
+                    if (node.nodeValue !== nextVal) {
+                        node.nodeValue = nextVal;
+                    }
+                });
+
+                root.querySelectorAll('input[placeholder], textarea[placeholder], [title]').forEach(function (el) {
+                    if (el.closest && el.closest('#lang-switcher')) return;
+                    let saved = origAttrMap.get(el);
+                    if (!saved) {
+                        saved = {
+                            placeholder: el.getAttribute('placeholder'),
+                            title: el.getAttribute('title')
+                        };
+                        origAttrMap.set(el, saved);
+                    }
+                    if (saved.placeholder) {
+                        const np = translateString(saved.placeholder, lang);
+                        if (el.getAttribute('placeholder') !== np) el.setAttribute('placeholder', np);
+                    }
+                    if (saved.title) {
+                        const nt = translateString(saved.title, lang);
+                        if (el.getAttribute('title') !== nt) el.setAttribute('title', nt);
+                    }
+                });
+            }
+
+            function updateSwitcherButtons(lang) {
+                document.querySelectorAll('.lang-opt-btn').forEach(function (btn) {
+                    const isActive = btn.getAttribute('data-lang-btn') === lang;
+                    if (isActive) {
+                        btn.classList.add('bg-brand-600', 'text-white', 'shadow-xs');
+                        btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:text-slate-900');
+                    } else {
+                        btn.classList.remove('bg-brand-600', 'text-white', 'shadow-xs');
+                        btn.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:text-slate-900');
+                    }
+                });
+            }
+
+            window.applyAppLanguage = function (lang) {
+                const activeLang = (lang === 'ar' || lang === 'en') ? lang : getEffectiveLang();
+                document.documentElement.setAttribute('data-app-lang', activeLang);
+                updateSwitcherButtons(activeLang);
+
+                if (observer) observer.disconnect();
+                if (document.body) {
+                    applyToElementTree(document.body, activeLang);
+                    if (observer) {
+                        observer.observe(document.body, { childList: true, subtree: true });
+                    }
+                }
+            };
+
+            window.setAppLanguage = function (lang) {
+                const target = (lang === 'ar') ? 'ar' : 'en';
+                localStorage.setItem('app_lang', target);
+                window.applyAppLanguage(target);
+
+                // Sync to all open child tab iframes in real-time
+                document.querySelectorAll('iframe.iframe-pane').forEach(function (iframe) {
+                    try {
+                        if (iframe.contentWindow && typeof iframe.contentWindow.applyAppLanguage === 'function') {
+                            iframe.contentWindow.applyAppLanguage(target);
+                        }
+                    } catch (e) {}
+                });
+            };
+
+            document.addEventListener('DOMContentLoaded', function () {
+                const initialLang = getEffectiveLang();
+                if (typeof MutationObserver !== 'undefined' && document.body) {
+                    observer = new MutationObserver(function () {
+                        clearTimeout(observerTimer);
+                        observerTimer = setTimeout(function () {
+                            window.applyAppLanguage(getEffectiveLang());
+                        }, 60);
+                    });
+                }
+                window.applyAppLanguage(initialLang);
+            });
+        })();
     </script>
 
     <!-- Scripts at Bottom (Old Way - Most Stable) -->
