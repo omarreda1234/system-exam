@@ -540,8 +540,19 @@
 
                     if (selectedExamId) {
                         Swal.fire({ title: 'Cloning...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-                        const rules = await $.getJSON('/Admin/GetGenerationRules?examId=' + selectedExamId);
-                        if (rules && rules.length > 0) {
+                        const rawRules = await $.getJSON('/Admin/GetGenerationRules?examId=' + selectedExamId);
+                        if (rawRules && rawRules.length > 0) {
+                            // Deduplicate rules by CategoryId + TopicId + TargetRole so previously doubled exams never propagate duplicates
+                            const seenKeys = new Set();
+                            const rules = rawRules.filter(r => {
+                                const cId = r.categoryId || r.CategoryId || 0;
+                                const tId = r.topicId || r.TopicId || 0;
+                                const role = String(r.targetRole || r.TargetRole || 'All').trim().toLowerCase();
+                                const key = `${cId}|${tId}|${role}`;
+                                if (tId > 0 && seenKeys.has(key)) return false;
+                                seenKeys.add(key);
+                                return true;
+                            });
                             $('#rulesContainer').empty();
                             rIdx = 0;
                             for (const rule of rules) {
@@ -623,7 +634,11 @@
                 $btn.prop('disabled', true).text('Creating Exam...');
 
                 try {
-                    await ensureDraft(true);
+                    // Only call ensureDraft before submit if a draft was ALREADY created earlier while adding manual questions
+                    if (currentExamId && currentExamId > 0) {
+                        $('#examForm input[name="Id"]').remove();
+                        $('#examForm').append(`<input type="hidden" name="Id" value="${currentExamId}" />`);
+                    }
                     
                     const fd = new FormData(this);
                     const res = await fetch(this.action, {
@@ -826,7 +841,21 @@
             $(document).on('change', 'select[name$=".TargetRole"]', function() {
                 updateTotalQuestions();
             });
-            $(document).on('click', '.remove-rule', function() { $(this).closest('.rule-row').remove(); });
+            function reindexCreateRules() {
+                $('#rulesContainer .rule-row').each(function(idx) {
+                    $(this).find('select, input').each(function() {
+                        const nm = $(this).attr('name');
+                        if (nm) $(this).attr('name', nm.replace(/GenerationRules\[\d+\]/, `GenerationRules[${idx}]`));
+                    });
+                });
+                rIdx = $('#rulesContainer .rule-row').length;
+                updateTotalQuestions();
+            }
+
+            $(document).on('click', '.remove-rule', function() {
+                $(this).closest('.rule-row').remove();
+                reindexCreateRules();
+            });
             $(document).on('click', '.remove-question', function() { $(this).closest('.question-panel').remove(); });
         });
     </script>

@@ -362,11 +362,18 @@
 
                 $('.question-block').each(function () {
                     const blockId = $(this).data('id');
+                    const dbQuestionId = parseInt($(this).attr('data-db-id')) || 0;
                     const qType = $(this).find('.q-type').val();
                     const role = $(this).find('.q-role').val();
                     const points = parseFloat($(this).find('.q-points').val()) || 0;
 
+                    // If admin typed an active ingredient and didn't press Enter/+Add yet, commit it automatically
+                    if (qType === 'CriteriaMatch') {
+                        addActiveIngredientFromInput(blockId);
+                    }
+
                     const q = {
+                        Id: dbQuestionId > 0 ? dbQuestionId : null,
                         QuestionType: qType,
                         TargetRole: role,
                         Points: points,
@@ -484,42 +491,54 @@
                     didOpen: () => { Swal.showLoading(); }
                 });
 
-                $.get('/Admin/GetAssignmentDetails/' + id, function (res) {
-                    Swal.close();
-                    if (!res || !res.success) {
-                        Swal.fire('Error', (res && res.message) ? res.message : 'Failed to load assignment details.', 'error');
-                        return;
-                    }
+                $.get('/Admin/GetAssignmentDetails/' + id)
+                    .done(function (res) {
+                        Swal.close();
+                        if (!res || !res.success) {
+                            Swal.fire('Error', (res && res.message) ? res.message : 'Failed to load assignment details.', 'error');
+                            return;
+                        }
 
-                    editingAssignmentId = id;
-                    $('#modalTitle').text('Edit Assignment & Manage Questions');
-                    $('#btnSaveAssignment').text('Save Modifications');
+                        editingAssignmentId = id;
+                        $('#modalTitle').text('Edit Assignment & Manage Questions');
+                        $('#btnSaveAssignment').text('Save Modifications');
 
-                    const a = res.assignment;
-                    $('#assignTitle').val(a.title);
-                    $('#assignWaveId').val(a.waveId);
-                    $('#assignPharmScore').val(a.pharmacistMaxScore);
-                    $('#assignAssistScore').val(a.assistantMaxScore);
-                    $('#assignStart').val(a.scheduledStartTime);
-                    $('#assignEnd').val(a.scheduledEndTime);
+                        const a = res.assignment;
+                        $('#assignTitle').val(a.title);
+                        if (a.waveId && $(`#assignWaveId option[value="${a.waveId}"]`).length === 0) {
+                            $('#assignWaveId').append($('<option>').val(a.waveId).text('WAVE #' + a.waveId));
+                        }
+                        $('#assignWaveId').val(a.waveId);
+                        $('#assignPharmScore').val(a.pharmacistMaxScore);
+                        $('#assignAssistScore').val(a.assistantMaxScore);
+                        $('#assignStart').val(a.scheduledStartTime);
+                        $('#assignEnd').val(a.scheduledEndTime);
 
-                    $('#questionsContainer').empty();
-                    questionCounter = 0;
+                        $('#questionsContainer').empty();
+                        questionCounter = 0;
 
-                    if (res.questions && res.questions.length > 0) {
-                        res.questions.forEach(q => {
-                            addQuestionBlock(q);
-                        });
-                    } else {
-                        addQuestionBlock();
-                    }
+                        if (res.questions && res.questions.length > 0) {
+                            res.questions.forEach(q => {
+                                try {
+                                    addQuestionBlock(q);
+                                } catch (err) {
+                                    console.error('Error rendering question block:', err);
+                                }
+                            });
+                        } else {
+                            addQuestionBlock();
+                        }
 
-                    const $modal = $('#createModal');
-                    $modal.removeClass('hidden').addClass('flex');
-                    setTimeout(() => {
-                        $modal.find('> div').removeClass('scale-95 opacity-0').addClass('scale-100 opacity-100');
-                    }, 50);
-                });
+                        const $modal = $('#createModal');
+                        $modal.removeClass('hidden').addClass('flex');
+                        setTimeout(() => {
+                            $modal.find('> div').removeClass('scale-95 opacity-0').addClass('scale-100 opacity-100');
+                        }, 50);
+                    })
+                    .fail(function (xhr) {
+                        Swal.close();
+                        Swal.fire('Error', 'تعذر تحميل بيانات التكليف للتعديل (' + (xhr.status || 'Network Error') + ').', 'error');
+                    });
             });
         }
 
@@ -527,10 +546,13 @@
             if (appCategories && appCategories.length > 0) {
                 if (callback) callback();
             } else {
-                $.get('/Admin/GetAppCategories', function (data) {
-                    appCategories = data;
-                    if (callback) callback();
-                });
+                $.get('/Admin/GetAppCategories')
+                    .done(function (data) {
+                        appCategories = Array.isArray(data) ? data : [];
+                    })
+                    .always(function () {
+                        if (callback) callback();
+                    });
             }
         }
 
@@ -567,9 +589,10 @@
         function addQuestionBlock(qData = null) {
             questionCounter++;
             const id = questionCounter;
+            const dbId = qData ? (qData.id || qData.Id || 0) : 0;
 
             const blockHtml = `
-                <div class="question-block bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative" data-id="${id}">
+                <div class="question-block bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative" data-id="${id}" data-db-id="${dbId}">
                     <button type="button" onclick="removeQuestionBlock(${id})" class="absolute top-4 right-4 text-slate-400 hover:text-rose-600 transition-colors">
                         <i class="fas fa-trash-alt"></i>
                     </button>
@@ -690,9 +713,33 @@
                             </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <div class="space-y-1">
-                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Active Ingredient (المادة الفعالة)</label>
-                                    <input type="text" class="criteria-active-ing bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all" placeholder="e.g. Bergamot, Panthenol..." oninput="updateCriteriaRulePreview(${id})" />
+                                <div class="space-y-1.5 relative">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Active Ingredient (المادة الفعالة)</label>
+                                        <span class="text-[9px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200/70 dark:border-purple-800/60">يدعم أكثر من مادة فعالة</span>
+                                    </div>
+                                    <input type="hidden" class="criteria-active-ing" value="" />
+                                    <div class="criteria-active-ing-chips flex flex-wrap items-center gap-1.5 empty:hidden"></div>
+                                    <div class="flex items-center gap-1.5 relative">
+                                        <div class="relative flex-1">
+                                            <input type="text"
+                                                   class="criteria-active-ing-input bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all"
+                                                   placeholder="ابحث أو اكتب المادة الفعالة ثم اضغط + أو Enter..."
+                                                   autocomplete="off"
+                                                   oninput="handleActiveIngredientSearch(${id})"
+                                                   onfocus="handleActiveIngredientSearch(${id})"
+                                                   onkeydown="handleActiveIngredientKeydown(event, ${id})" />
+                                            <div class="active-ing-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                        </div>
+                                        <button type="button"
+                                                onclick="addActiveIngredientFromInput(${id})"
+                                                class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-black shrink-0 transition-all shadow-xs flex items-center gap-1"
+                                                title="إضافة مادة فعالة أخرى كإجابة مقبولة لنفس السؤال">
+                                            <i class="fas fa-plus text-[10px]"></i>
+                                            <span>إضافة</span>
+                                        </button>
+                                    </div>
+                                    <p class="text-[9px] text-slate-400 font-medium leading-tight">أضيفي مادة فعالة واحدة أو أكثر؛ يُحتسب الصنف صحيحاً إذا طابق أي مادة فعالة مضافة.</p>
                                 </div>
 
                                 <div class="space-y-1">
@@ -811,7 +858,7 @@
                     $block.find('.type2-fields').hide();
                     $block.find('.type3-fields').hide();
                 } else if (qType === 'CriteriaMatch') {
-                    $block.find('.criteria-active-ing').val(qData.criteriaActiveIngredient || qData.CriteriaActiveIngredient || '');
+                    setActiveIngredientsForBlock(id, qData.criteriaActiveIngredient || qData.CriteriaActiveIngredient || '');
                     $block.find('.criteria-mfr').val(qData.criteriaManufacturer || qData.CriteriaManufacturer || '');
                     $block.find('.criteria-form').val(qData.criteriaProductForm || qData.CriteriaProductForm || '');
                     $block.find('.criteria-key-feature').val(qData.criteriaKeyFeature || qData.CriteriaKeyFeature || '');
@@ -888,7 +935,10 @@
             const pMax = $block.find('.criteria-price-max').val();
 
             const filters = [];
-            if (activeIng) filters.push(`المادة الفعالة: "${activeIng}"`);
+            if (activeIng) {
+                const ingDisplay = activeIng.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
+                filters.push(`المادة الفعالة: "${escapeHtml(ingDisplay)}"`);
+            }
             if (mfr) filters.push(`الشركة: "${mfr}"`);
             if (form) filters.push(`الشكل: "${form}"`);
             if (op && pMin) {
@@ -1045,8 +1095,164 @@
 
         function escapeQuote(str) {
             if (!str) return '';
-            return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
         }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getBlockActiveIngredients(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const raw = ($block.find('.criteria-active-ing').val() || '').trim();
+            if (!raw) return [];
+            return raw.split('||').map(x => x.trim()).filter(Boolean);
+        }
+
+        function setActiveIngredientsForBlock(id, rawValue) {
+            const list = (rawValue || '')
+                .split('||')
+                .map(x => x.trim())
+                .filter(Boolean);
+            const unique = [];
+            list.forEach(item => {
+                if (!unique.some(u => u.toLowerCase() === item.toLowerCase())) {
+                    unique.push(item);
+                }
+            });
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-active-ing').val(unique.join('||'));
+            renderActiveIngredientChips(id, unique);
+            updateCriteriaRulePreview(id);
+        }
+
+        function renderActiveIngredientChips(id, list) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $chips = $block.find('.criteria-active-ing-chips');
+            $chips.empty();
+            list.forEach((ing, idx) => {
+                if (idx > 0) {
+                    $chips.append('<span class="text-[9px] font-black text-purple-500 px-0.5">أو</span>');
+                }
+                const $chip = $(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-700/60 text-[11px] font-bold shadow-2xs">
+                        <i class="fas fa-flask text-[9px] text-purple-500"></i>
+                        <span class="ing-label"></span>
+                        <button type="button" class="remove-ing-btn text-purple-500 hover:text-rose-600 transition-colors ml-0.5" title="حذف المادة الفعالة">
+                            <i class="fas fa-times text-[10px]"></i>
+                        </button>
+                    </span>
+                `);
+                $chip.find('.ing-label').text(ing);
+                $chip.find('.remove-ing-btn').on('click', function () {
+                    removeActiveIngredientChip(id, ing);
+                });
+                $chips.append($chip);
+            });
+        }
+
+        function addActiveIngredientChip(id, ingredientText) {
+            const val = (ingredientText || '').trim();
+            if (!val) return;
+            const current = getBlockActiveIngredients(id);
+            if (!current.some(x => x.toLowerCase() === val.toLowerCase())) {
+                current.push(val);
+            }
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-active-ing').val(current.join('||'));
+            $block.find('.criteria-active-ing-input').val('');
+            $block.find('.active-ing-suggestions').empty().addClass('hidden');
+            renderActiveIngredientChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function addActiveIngredientFromInput(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $input = $block.find('.criteria-active-ing-input');
+            const val = ($input.val() || '').trim();
+            if (val) {
+                addActiveIngredientChip(id, val);
+            }
+        }
+
+        function removeActiveIngredientChip(id, ingredientText) {
+            const current = getBlockActiveIngredients(id).filter(x => x.toLowerCase() !== (ingredientText || '').toLowerCase());
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-active-ing').val(current.join('||'));
+            renderActiveIngredientChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function handleActiveIngredientKeydown(e, id) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addActiveIngredientFromInput(id);
+            }
+        }
+
+        let activeIngSearchTimers = {};
+        function handleActiveIngredientSearch(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-active-ing-input').val() || '').trim();
+            const $sug = $block.find('.active-ing-suggestions');
+
+            clearTimeout(activeIngSearchTimers[id]);
+            activeIngSearchTimers[id] = setTimeout(function () {
+                $.get('/Admin/SearchActiveIngredients', { q: val }, function (items) {
+                    $sug.empty();
+                    const existing = getBlockActiveIngredients(id).map(x => x.toLowerCase());
+                    const filtered = (items || []).filter(it => it.name && !existing.includes(it.name.toLowerCase()));
+                    if (filtered.length === 0) {
+                        if (val) {
+                            const $customRow = $(`
+                                <div class="p-2.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer flex items-center justify-between text-purple-700 dark:text-purple-300 font-bold">
+                                    <span class="custom-add-label"></span>
+                                    <span class="text-[10px] bg-purple-100 dark:bg-purple-900/60 px-2 py-0.5 rounded">+ إضافة</span>
+                                </div>
+                            `);
+                            $customRow.find('.custom-add-label').text(`إضافة "${val}"`);
+                            $customRow.on('mousedown', function (ev) {
+                                ev.preventDefault();
+                                addActiveIngredientChip(id, val);
+                            });
+                            $sug.append($customRow);
+                            $sug.removeClass('hidden');
+                        } else {
+                            $sug.addClass('hidden');
+                        }
+                        return;
+                    }
+
+                    filtered.forEach(it => {
+                        const $row = $(`
+                            <div class="p-2.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 ing-opt-name"></span>
+                                <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                            </div>
+                        `);
+                        $row.find('.ing-opt-name').text(it.name);
+                        $row.on('mousedown', function (ev) {
+                            ev.preventDefault();
+                            addActiveIngredientChip(id, it.name);
+                        });
+                        $sug.append($row);
+                    });
+                    $sug.removeClass('hidden');
+                });
+            }, 180);
+        }
+
+        $(document).on('mousedown', function (e) {
+            if (!$(e.target).closest('.criteria-active-ing-input, .active-ing-suggestions').length) {
+                $('.active-ing-suggestions').addClass('hidden');
+            }
+        });
 
         let activeAssignmentId = 0;
 
@@ -1356,7 +1562,10 @@
                                 </div>
                             `;
                         } else if (qType === 'CriteriaMatch') {
-                            const actIng = q.criteriaActiveIngredient || q.CriteriaActiveIngredient || '';
+                            const rawActIng = q.criteriaActiveIngredient || q.CriteriaActiveIngredient || '';
+                            const actIng = rawActIng
+                                ? rawActIng.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
+                                : '';
                             const mfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
                             const pForm = q.criteriaProductForm || q.CriteriaProductForm || '';
                             const keyFeat = q.criteriaKeyFeature || q.CriteriaKeyFeature || '';

@@ -191,16 +191,28 @@
                                     <div class="col-span-1 md:col-span-1">
                                         <label class="block text-[8px] font-black uppercase text-indigo-400 mb-1">Injected Category</label>
                                         <select name="GenerationRules[@i].CategoryId" required class="rule-cat-selector w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-bold outline-none">
-                                            @foreach (var cat in categories)
-                                            {
-                                                <option value="@cat.Id" selected="@(cat.Id == Model.GenerationRules[i].CategoryId)">@cat.CategoryName.ToUpper()</option>
+                                            @{
+                                                bool catMatched = false;
+                                                foreach (var cat in categories)
+                                                {
+                                                    if (cat.Id == Model.GenerationRules[i].CategoryId) { catMatched = true; }
+                                                    <option value="@cat.Id" selected="@(cat.Id == Model.GenerationRules[i].CategoryId)">@cat.CategoryName.ToUpper()</option>
+                                                }
+                                                if (!catMatched && Model.GenerationRules[i].CategoryId > 0)
+                                                {
+                                                    <option value="@Model.GenerationRules[i].CategoryId" selected>@((Model.GenerationRules[i].CategoryName ?? $"CATEGORY #{Model.GenerationRules[i].CategoryId}").ToUpper())</option>
+                                                }
                                             }
                                         </select>
                                     </div>
                                     <div class="col-span-1 md:col-span-1">
                                         <label class="block text-[8px] font-black uppercase text-indigo-400 mb-1">Specific Topic</label>
-                                        <select name="GenerationRules[@i].TopicId" class="rule-topic-selector w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-bold outline-none" data-selected-id="@Model.GenerationRules[i].TopicId">
+                                        <select name="GenerationRules[@i].TopicId" class="rule-topic-selector w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs font-bold outline-none" data-selected-id="@(Model.GenerationRules[i].TopicId?.ToString() ?? "")">
                                             <option value="">ALL TOPICS</option>
+                                            @if (Model.GenerationRules[i].TopicId.HasValue && Model.GenerationRules[i].TopicId.Value > 0)
+                                            {
+                                                <option value="@Model.GenerationRules[i].TopicId.Value" selected>@((Model.GenerationRules[i].TopicName ?? $"TOPIC #{Model.GenerationRules[i].TopicId.Value}").ToUpper())</option>
+                                            }
                                         </select>
                                     </div>
                                     <div class="col-span-1">
@@ -410,6 +422,7 @@
             });
 
             const topicCache = {};
+            const topicPromiseCache = {};
             async function loadTopicsForRule($ruleRow, selectedTopicId) {
                 const $catSelector = $ruleRow.find('.rule-cat-selector');
                 const $topicSelector = $ruleRow.find('.rule-topic-selector');
@@ -421,21 +434,28 @@
                     if (topicCache[catId]) {
                         topics = topicCache[catId];
                     } else {
-                        topics = await $.get(`/Admin/GetTopicsByCategoryId?categoryId=${catId}`);
+                        if (!topicPromiseCache[catId]) {
+                            topicPromiseCache[catId] = $.get(`/Admin/GetTopicsByCategoryId?categoryId=${catId}`);
+                        }
+                        topics = await topicPromiseCache[catId];
                         topicCache[catId] = topics;
                     }
+
+                    const targetIdStr = (selectedTopicId !== null && selectedTopicId !== undefined && selectedTopicId !== '' && String(selectedTopicId) !== '0')
+                        ? String(selectedTopicId)
+                        : '';
 
                     $topicSelector.empty().append('<option value="">ALL TOPICS</option>');
                     if (topics && Array.isArray(topics)) {
                         topics.forEach(t => {
-                            const tId = t.id !== undefined ? t.id : t.Id;
+                            const tId = String(t.id !== undefined ? t.id : t.Id);
                             const tName = t.topicName || t.TopicName || "Unnamed Topic";
                             $topicSelector.append($('<option></option>').val(tId).text(tName.toUpperCase()));
                         });
                     }
 
-                    if (selectedTopicId) {
-                        $topicSelector.val(selectedTopicId);
+                    if (targetIdStr) {
+                        $topicSelector.val(targetIdStr);
                     }
                 } catch (err) { console.error("Topic load failed", err); }
             }
@@ -497,7 +517,7 @@
             // Initialize existing rules
             $('.rule-row').each(function(){
                 const $row = $(this);
-                const selectedTopicId = $row.find('.rule-topic-selector').data('selected-id');
+                const selectedTopicId = $row.find('.rule-topic-selector').attr('data-selected-id');
                 loadTopicsForRule($row, selectedTopicId);
             });
             updateTotalQuestions();
@@ -646,7 +666,35 @@
                 var origText = $btn.html();
                 $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-2"></i> Scanning...');
 
-                $.get('/Admin/AuditExamInjectionRules?examId=@Model.Id')
+                // Collect live rules directly from the form so unsaved changes are also verified immediately
+                var liveRules = [];
+                $('#rulesContainer .rule-row').each(function() {
+                    var $row = $(this);
+                    var catId = parseInt($row.find('.rule-cat-selector').val(), 10) || 0;
+                    var topicVal = $row.find('.rule-topic-selector').val();
+                    var topicId = topicVal ? (parseInt(topicVal, 10) || null) : null;
+                    var targetRole = $row.find('select[name$=".TargetRole"]').val() || 'All';
+                    var easyCount = parseInt($row.find('input[name$=".EasyCount"]').val(), 10) || 0;
+                    var medCount = parseInt($row.find('input[name$=".MediumCount"]').val(), 10) || 0;
+                    var hardCount = parseInt($row.find('input[name$=".HardCount"]').val(), 10) || 0;
+                    if (catId > 0) {
+                        liveRules.push({
+                            categoryId: catId,
+                            topicId: topicId,
+                            targetRole: targetRole,
+                            easyCount: easyCount,
+                            mediumCount: medCount,
+                            hardCount: hardCount
+                        });
+                    }
+                });
+
+                $.ajax({
+                    url: '/Admin/AuditExamInjectionRules?examId=@Model.Id',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(liveRules)
+                })
                     .done(function(res) {
                         $btn.prop('disabled', false).html(origText);
                         if (!res || !res.success) {
@@ -664,16 +712,23 @@
                             return;
                         }
 
-                        var isHealthy = res.isHealthy;
-                        var totalShortages = res.totalShortages;
+                        var totalShortages = Number(res.totalShortages || 0);
+                        var isHealthy = (totalShortages === 0) && (res.isHealthy !== false || res.isFullyHealthy === true);
+                        var roleList = res.roleSummaries || res.roleSummary || [];
                         
                         var rolesHtml = '';
-                        if (res.roleSummaries && res.roleSummaries.length > 0) {
+                        if (roleList.length > 0) {
                             rolesHtml = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">';
-                            res.roleSummaries.forEach(function(rs) {
-                                var badgeBg = rs.isHealthy ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' 
-                                                           : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300';
-                                var statusIcon = rs.isHealthy ? '<i class="fas fa-check-circle text-emerald-500"></i>' : '<i class="fas fa-exclamation-triangle text-rose-500"></i>';
+                            roleList.forEach(function(rs) {
+                                var roleHealthy = (Number(rs.deficit || 0) === 0) && rs.isHealthy !== false;
+                                var reqQs = rs.totalRequired !== undefined ? rs.totalRequired : (rs.requiredQuestions || 0);
+                                var availQs = rs.totalAvailable !== undefined ? rs.totalAvailable : (rs.availableQuestions || 0);
+                                var pts = rs.totalPoints !== undefined ? rs.totalPoints : reqQs;
+                                var def = Number(rs.deficit || 0);
+
+                                var badgeBg = roleHealthy ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' 
+                                                          : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300';
+                                var statusIcon = roleHealthy ? '<i class="fas fa-check-circle text-emerald-500"></i>' : '<i class="fas fa-exclamation-triangle text-rose-500"></i>';
                                 rolesHtml += `
                                     <div class="border rounded-2xl p-4 text-left ${badgeBg}">
                                         <div class="flex items-center justify-between mb-2">
@@ -681,9 +736,9 @@
                                             ${statusIcon}
                                         </div>
                                         <div class="text-xs space-y-1 font-semibold">
-                                            <div>Required: <span class="font-bold">${rs.totalRequired} Qs</span> (${rs.totalPoints} Pts)</div>
-                                            <div>Available: <span class="font-bold">${rs.totalAvailable} Qs</span></div>
-                                            ${rs.deficit > 0 ? `<div class="text-rose-600 font-bold">Deficit Shortage: -${rs.deficit} Qs (-${rs.deficit * 2} Pts)</div>` : '<div class="text-emerald-600 font-bold">100% Ready</div>'}
+                                            <div>Required: <span class="font-bold">${reqQs} Qs</span> (${pts} Pts)</div>
+                                            <div>Available: <span class="font-bold">${availQs} Qs</span></div>
+                                            ${def > 0 ? `<div class="text-rose-600 font-bold">Deficit Shortage: -${def} Qs</div>` : '<div class="text-emerald-600 font-bold">✓ 100% Ready (0 Missing)</div>'}
                                         </div>
                                     </div>
                                 `;
@@ -692,9 +747,12 @@
                         }
 
                         var shortagesHtml = '';
-                        var shortageRules = (res.rules || []).filter(function(r) { return !r.isHealthy; });
+                        var shortageRules = (res.rules || []).filter(function(r) {
+                            var defTotal = r.deficits ? Number(r.deficits.total || 0) : (Number(r.easyDeficit || 0) + Number(r.medDeficit || 0) + Number(r.hardDeficit || 0));
+                            return defTotal > 0 || r.isHealthy === false;
+                        });
 
-                        if (shortageRules.length > 0) {
+                        if (!isHealthy && shortageRules.length > 0) {
                             shortagesHtml = `
                                 <div class="mt-4 text-left">
                                     <h5 class="text-xs font-black uppercase text-rose-600 tracking-wider mb-2.5 flex items-center gap-2">
@@ -704,10 +762,20 @@
                             `;
 
                             shortageRules.forEach(function(sr) {
+                                var eDef = sr.easyDeficit !== undefined ? sr.easyDeficit : (sr.deficits ? sr.deficits.easy : 0);
+                                var mDef = sr.medDeficit !== undefined ? sr.medDeficit : (sr.deficits ? sr.deficits.medium : 0);
+                                var hDef = sr.hardDeficit !== undefined ? sr.hardDeficit : (sr.deficits ? sr.deficits.hard : 0);
+                                var eAv = sr.easyAvail !== undefined ? sr.easyAvail : (sr.available ? sr.available.easy : 0);
+                                var mAv = sr.medAvail !== undefined ? sr.medAvail : (sr.available ? sr.available.medium : 0);
+                                var hAv = sr.hardAvail !== undefined ? sr.hardAvail : (sr.available ? sr.available.hard : 0);
+                                var eRq = sr.easyReq !== undefined ? sr.easyReq : (sr.required ? sr.required.easy : 0);
+                                var mRq = sr.medReq !== undefined ? sr.medReq : (sr.required ? sr.required.medium : 0);
+                                var hRq = sr.hardReq !== undefined ? sr.hardReq : (sr.required ? sr.required.hard : 0);
+
                                 var details = [];
-                                if (sr.easyDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Easy: <b>${sr.easyAvail}/${sr.easyReq}</b> (Missing ${sr.easyDeficit})</span>`);
-                                if (sr.medDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Medium: <b>${sr.medAvail}/${sr.medReq}</b> (Missing ${sr.medDeficit})</span>`);
-                                if (sr.hardDeficit > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Hard: <b>${sr.hardAvail}/${sr.hardReq}</b> (Missing ${sr.hardDeficit})</span>`);
+                                if (eDef > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Easy: <b>${eAv}/${eRq}</b> (Missing ${eDef})</span>`);
+                                if (mDef > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Medium: <b>${mAv}/${mRq}</b> (Missing ${mDef})</span>`);
+                                if (hDef > 0) details.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800">Hard: <b>${hAv}/${hRq}</b> (Missing ${hDef})</span>`);
 
                                 shortagesHtml += `
                                     <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-2">
@@ -735,20 +803,22 @@
                         var $inlinePanel = $('#inlineScanReportPanel');
                         if ($inlinePanel.length) {
                             $inlinePanel.removeClass('hidden').html(`
-                                <div class="bg-white dark:bg-slate-900 rounded-3xl border-2 ${isHealthy ? 'border-emerald-300 dark:border-emerald-800' : 'border-rose-300 dark:border-rose-800'} p-6 shadow-md space-y-3">
-                                    <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                                <div class="${isHealthy ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800' : 'bg-white dark:bg-slate-900 border-rose-300 dark:border-rose-800'} rounded-3xl border-2 p-6 shadow-md space-y-3">
+                                    <div class="flex items-center justify-between gap-3 pb-3 border-b ${isHealthy ? 'border-emerald-200/70 dark:border-emerald-800/60' : 'border-slate-100 dark:border-slate-800'}">
                                         <div class="flex items-center gap-2.5">
-                                            <span class="w-8 h-8 rounded-xl ${isHealthy ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} flex items-center justify-center text-sm">
+                                            <span class="w-8 h-8 rounded-xl ${isHealthy ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30' : 'bg-rose-50 text-rose-600'} flex items-center justify-center text-sm">
                                                 <i class="fas ${isHealthy ? 'fa-check-circle' : 'fa-exclamation-triangle'}"></i>
                                             </span>
                                             <div>
                                                 <h4 class="text-sm font-black ${isHealthy ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">
-                                                    ${isHealthy ? 'Question Bank Ready (100%)' : `Shortages Detected (${totalShortages} Missing Questions)`}
+                                                    ${isHealthy ? 'All Rules Verified — 0 Missing (100% Ready)' : `Shortages Detected (${totalShortages} Missing Questions)`}
                                                 </h4>
-                                                <p class="text-[11px] text-slate-500">Pinned scan summary — stays open while you review or adjust rules below.</p>
+                                                <p class="text-[11px] ${isHealthy ? 'text-emerald-600/80 dark:text-emerald-400/80 font-semibold' : 'text-slate-500'}">
+                                                    ${isHealthy ? 'Every dynamic injection rule has enough questions in the Question Bank.' : 'Pinned scan summary — stays open while you review or adjust rules below.'}
+                                                </p>
                                             </div>
                                         </div>
-                                        <button type="button" onclick="$('#inlineScanReportPanel').addClass('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition-all flex items-center gap-1.5">
+                                        <button type="button" onclick="$('#inlineScanReportPanel').addClass('hidden')" class="px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700 text-[11px] font-bold transition-all flex items-center gap-1.5">
                                             <i class="fas fa-times"></i> Dismiss
                                         </button>
                                     </div>
@@ -758,8 +828,9 @@
                             `);
                         }
 
-                        var modalTitle = isHealthy ? '<span class="text-emerald-600 font-black flex items-center justify-center gap-2"><i class="fas fa-check-circle"></i> Question Bank Ready (100%)</span>' 
-                                                   : `<span class="text-rose-600 font-black flex items-center justify-center gap-2"><i class="fas fa-exclamation-triangle"></i> Shortages Detected (${totalShortages} Missing)</span>`;
+                        var modalTitle = isHealthy
+                            ? '<span class="text-emerald-600 font-black flex items-center justify-center gap-2"><i class="fas fa-check-circle"></i> Question Bank Ready (0 Missing)</span>' 
+                            : `<span class="text-rose-600 font-black flex items-center justify-center gap-2"><i class="fas fa-exclamation-triangle"></i> Shortages Detected (${totalShortages} Missing)</span>`;
 
                         Swal.fire({
                             forceModal: true,
@@ -768,18 +839,20 @@
                             title: modalTitle,
                             html: `
                                 <div class="py-2">
-                                    <p class="text-xs text-slate-500 mb-4">${isHealthy ? 'All dynamic injection rules are 100% matched with existing questions in the bank.' : 'Some dynamic injection rules require more questions than are currently available in the question bank.'}</p>
+                                    <p class="text-xs ${isHealthy ? 'text-emerald-600 font-semibold' : 'text-slate-500'} mb-4">${isHealthy ? 'All dynamic injection rules are 100% matched with existing questions in the bank.' : 'Some dynamic injection rules require more questions than are currently available in the question bank.'}</p>
                                     ${rolesHtml}
                                     ${shortagesHtml}
                                 </div>
                             `,
                             width: '680px',
-                            confirmButtonText: 'Close (Keep Report Pinned)',
+                            confirmButtonText: isHealthy ? 'Great! Close' : 'Close (Keep Report Pinned)',
                             confirmButtonColor: isHealthy ? '#059669' : '#0f172a',
                             background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
                             color: document.documentElement.classList.contains('dark') ? '#fff' : '#000',
                             customClass: {
-                                popup: 'rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-2xl'
+                                popup: isHealthy
+                                    ? 'rounded-[32px] border-2 border-emerald-300 dark:border-emerald-800 shadow-2xl'
+                                    : 'rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-2xl'
                             }
                         });
                     })

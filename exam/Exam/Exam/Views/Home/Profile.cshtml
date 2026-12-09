@@ -14,7 +14,7 @@
     }
 }
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 
     <!-- 1. USER PROFILE CARD (SIMPLE & CLEAN) -->
     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -32,6 +32,13 @@
                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                             @Model.RoleName
                         </span>
+                        @if (Model.IsInActiveWave && !string.IsNullOrWhiteSpace(Model.ActiveWaveName))
+                        {
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center gap-1">
+                                <i class="fas fa-water text-[10px] text-amber-500"></i>
+                                <span>@Model.ActiveWaveName</span>
+                            </span>
+                        }
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -80,112 +87,267 @@
         </div>
     </div>
 
-    <!-- 2. PROFILE NAVIGATION TABS -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2 p-1 bg-slate-100 rounded-xl" id="profileTabsNav" role="tablist">
-                <!-- Tab 1: My Certificates -->
-                <button type="button" 
-                        onclick="switchProfileTab('certificates')" 
-                        id="tabBtn-certificates"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm">
-                    <i class="fas fa-award text-sm text-brand-600"></i>
-                    <span>شهاداتي (Certificates)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-600">
-                        @Model.Certificates.Count()
+    <!-- 2. SMART-STYLE WORKSPACE: LEFT SIDEBAR NAVIGATION + RIGHT CONTENT AREA -->
+    <div class="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-6 items-start">
+
+        <!-- LEFT SIDEBAR (SMART-INSPIRED DEEP NAVY PANEL) -->
+        <aside class="lg:sticky lg:top-24 rounded-2xl overflow-hidden shadow-xl shadow-blue-950/15 border border-[#1a4f95]/60 bg-gradient-to-b from-[#0b4086] via-[#093572] to-[#07295a] text-white select-none">
+
+            <!-- Mobile Drawer Toggle Button -->
+            <button type="button"
+                    onclick="toggleSmartMobileMenu()"
+                    class="lg:hidden w-full px-4 py-3.5 flex items-center justify-between border-b border-white/10 text-right"
+                    dir="rtl">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-amber-400">
+                        <i class="fas fa-bars"></i>
                     </span>
-                </button>
+                    <div>
+                        <span class="text-sm font-black block leading-tight">أقسام الملف الشخصي</span>
+                        <span id="mobileActiveTabLabel" class="text-[11px] text-blue-200/80 font-medium">شهاداتي</span>
+                    </div>
+                </div>
+                <i id="smartMobileChevron" class="fas fa-chevron-down text-xs text-blue-200 transition-transform duration-200"></i>
+            </button>
 
-                <!-- Tab 2: My Exams -->
-                <button type="button" 
-                        onclick="switchProfileTab('exams')" 
-                        id="tabBtn-exams"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-file-signature text-sm text-emerald-600"></i>
-                    <span>امتحاناتي (My Exams)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                        @(Model.Exams?.Count() ?? 0)
-                    </span>
-                </button>
+            <div id="smartSidebarBody" class="hidden lg:block p-4 space-y-4" dir="rtl">
 
-                <!-- Tab: My Quizzes -->
-                <button type="button" 
-                        onclick="switchProfileTab('quizzes')" 
-                        id="tabBtn-quizzes"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-bolt text-sm text-purple-600"></i>
-                    <span>كويزاتي (My Quizzes)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700">
-                        @(Model.Quizzes?.Count() ?? 0)
-                    </span>
-                </button>
+                <!-- Top Quick Search (بحث عام...) -->
+                <div class="relative">
+                    <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-blue-200/80 text-xs pointer-events-none"></i>
+                    <input type="text"
+                           id="smartTabSearchInput"
+                           oninput="filterSmartSidebarTabs(this.value)"
+                           placeholder="بحث عام..."
+                           class="w-full bg-[#194c8f]/70 hover:bg-[#1d549c]/75 focus:bg-[#1d549c] border border-white/20 focus:border-amber-400/70 rounded-xl pr-9 pl-3 py-2.5 text-xs font-semibold text-white placeholder-blue-200/75 focus:outline-none transition-all" />
+                </div>
 
-                <!-- Tab 3: My Assignments -->
-                <button type="button" 
-                        onclick="switchProfileTab('assignments')" 
-                        id="tabBtn-assignments"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-tasks text-sm text-indigo-600"></i>
-                    <span>تكليفاتي (My Assignments)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
-                        @(Model.Assignments?.Count() ?? 0)
-                    </span>
-                </button>
-
-
-
-                <!-- Tab 4: My Waves (دوراتي التدريبية) -->
-                <button type="button" 
-                        onclick="switchProfileTab('mywaves')" 
-                        id="tabBtn-mywaves"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-layer-group text-sm text-amber-500"></i>
-                    <span>دوراتي التدريبية (My Waves)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700">
-                        @Model.MyWaves.Count
-                    </span>
-                </button>
-
-                <!-- Tab 5: My Companies (تدريبات الشركات) -->
-                <button type="button" 
-                        onclick="switchProfileTab('mycompanies')" 
-                        id="tabBtn-mycompanies"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-building text-sm text-emerald-600"></i>
-                    <span>تدريبات الشركات (My Companies)</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                        @Model.MyCompanies.Count
-                    </span>
-                </button>
-
-                <!-- Tab 6: Wave Registration Form -->
-                <button type="button" 
-                        onclick="switchProfileTab('waveform')" 
-                        id="tabBtn-waveform"
-                        class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                    <i class="fas fa-clipboard-list text-sm text-amber-500"></i>
-                    <span>استمارة تسجيل الويف (Wave Form)</span>
-                </button>
-
-                @if (Model.HasProgramDashAccess)
-                {
-                    <!-- Tab 7: Program Dash -->
-                    <button type="button" 
-                            onclick="switchProfileTab('program')" 
-                            id="tabBtn-program"
-                            class="profile-tab-btn px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-white/60">
-                        <i class="fas fa-project-diagram text-sm text-slate-800"></i>
-                        <span>لوحة التدريب (Program Dash)</span>
+                <!-- CORE SECTION: Always visible for everyone (Certificates & Weekly Exams) -->
+                <div class="border-t border-white/10 pt-3 space-y-1.5" id="profileTabsNav" role="tablist">
+                    <!-- Tab 1: My Certificates -->
+                    <button type="button"
+                            onclick="switchProfileTab('certificates')"
+                            id="tabBtn-certificates"
+                            data-tab-label="شهاداتي"
+                            data-search-terms="شهاداتي certificates شهادة"
+                            class="profile-tab-btn smart-nav-item is-active w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                <i class="fas fa-award text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="text-[13px] font-extrabold block truncate">شهاداتي</span>
+                                <span class="text-[10px] text-blue-200/70 font-medium block">My Certificates</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                @Model.Certificates.Count()
+                            </span>
+                            <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                        </div>
                     </button>
-                }
-            </div>
 
-            <div class="hidden lg:flex items-center gap-2 px-3 text-xs text-slate-400 font-medium">
-                <i class="fas fa-compass text-slate-300"></i>
-                <span>Trainee Hub Navigation</span>
+                    <!-- Tab 2: Weekly / Scheduled Exams -->
+                    <button type="button"
+                            onclick="switchProfileTab('exams')"
+                            id="tabBtn-exams"
+                            data-tab-label="@(Model.IsInActiveWave ? "امتحاناتي والويكلي" : "امتحانات الويكلي")"
+                            data-search-terms="امتحانات الويكلي امتحاناتي weekly exams"
+                            class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                <i class="fas fa-file-signature text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="text-[13px] font-extrabold block truncate">@(Model.IsInActiveWave ? "امتحاناتي والويكلي" : "امتحانات الويكلي")</span>
+                                <span class="text-[10px] text-blue-200/70 font-medium block">@(Model.IsInActiveWave ? "Scheduled & Weekly" : "Weekly Exams")</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                @(Model.Exams?.Count() ?? 0)
+                            </span>
+                            <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                        </div>
+                    </button>
+                </div>
+
+                @if (Model.IsInActiveWave)
+                {
+                    <!-- WAVE FEATURES SECTION (ONLY VISIBLE WHEN ENROLLED IN AN ACTIVE WAVE) -->
+                    <div class="border-t border-white/10 pt-3 space-y-1.5" id="smartWaveSectionWrap">
+                        <button type="button"
+                                onclick="toggleSmartSection('smartWaveItems', 'smartWaveSectionChevron')"
+                                class="w-full px-2 py-1.5 flex items-center justify-between text-[11px] font-black tracking-wider text-amber-400 hover:text-amber-300 transition-colors">
+                            <span class="flex items-center gap-2">
+                                <span class="uppercase tracking-widest">WAVE FEATURES</span>
+                                @if (!string.IsNullOrWhiteSpace(Model.ActiveWaveName))
+                                {
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/25">@Model.ActiveWaveName</span>
+                                }
+                            </span>
+                            <i id="smartWaveSectionChevron" class="fas fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                        </button>
+
+                        <div id="smartWaveItems" class="space-y-1.5">
+                            <!-- Wave Tab: Assignments -->
+                            <button type="button"
+                                    onclick="switchProfileTab('assignments')"
+                                    id="tabBtn-assignments"
+                                    data-tab-label="تكليفاتي (Assignments)"
+                                    data-search-terms="تكليفاتي assignments مهام واجبات"
+                                    class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                        <i class="fas fa-tasks text-sm"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <span class="text-[13px] font-extrabold block truncate">تكليفاتي</span>
+                                        <span class="text-[10px] text-blue-200/70 font-medium block">Assignments</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                        @(Model.Assignments?.Count() ?? 0)
+                                    </span>
+                                    <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                                </div>
+                            </button>
+
+                            <!-- Wave Tab: Quizzes -->
+                            <button type="button"
+                                    onclick="switchProfileTab('quizzes')"
+                                    id="tabBtn-quizzes"
+                                    data-tab-label="كويزاتي (Quizzes)"
+                                    data-search-terms="كويزاتي quizzes اختبارات قصيرة"
+                                    class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                        <i class="fas fa-bolt text-sm"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <span class="text-[13px] font-extrabold block truncate">كويزاتي</span>
+                                        <span class="text-[10px] text-blue-200/70 font-medium block">Wave Quizzes</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                        @(Model.Quizzes?.Count() ?? 0)
+                                    </span>
+                                    <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                                </div>
+                            </button>
+
+                            <!-- Wave Tab: Wave Registration Form -->
+                            <button type="button"
+                                    onclick="switchProfileTab('waveform')"
+                                    id="tabBtn-waveform"
+                                    data-tab-label="استمارة تسجيل الويف"
+                                    data-search-terms="استمارة تسجيل الويف wave form فورم"
+                                    class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                        <i class="fas fa-clipboard-list text-sm"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <span class="text-[13px] font-extrabold block truncate">استمارة تسجيل الويف</span>
+                                        <span class="text-[10px] text-blue-200/70 font-medium block">Wave Form</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                                </div>
+                            </button>
+
+                            <!-- Wave Tab: My Active Wave Details -->
+                            <button type="button"
+                                    onclick="switchProfileTab('mywaves')"
+                                    id="tabBtn-mywaves"
+                                    data-tab-label="دورتي التدريبية (My Wave)"
+                                    data-search-terms="دوراتي التدريبية دورتي my waves ويف"
+                                    class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                        <i class="fas fa-layer-group text-sm"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <span class="text-[13px] font-extrabold block truncate">دورتي التدريبية</span>
+                                        <span class="text-[10px] text-blue-200/70 font-medium block">My Wave Details</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                        @Model.MyWaves.Count
+                                    </span>
+                                    <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                                </div>
+                            </button>
+
+                            @if (Model.HasProgramDashAccess)
+                            {
+                                <!-- Wave Tab: Program Dash -->
+                                <button type="button"
+                                        onclick="switchProfileTab('program')"
+                                        id="tabBtn-program"
+                                        data-tab-label="لوحة التدريب (Program Dash)"
+                                        data-search-terms="لوحة التدريب المنهج المحاضرات program dash materials"
+                                        class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                            <i class="fas fa-project-diagram text-sm"></i>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <span class="text-[13px] font-extrabold block truncate">لوحة التدريب</span>
+                                            <span class="text-[10px] text-blue-200/70 font-medium block">Program Dash</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2 flex-shrink-0">
+                                        <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                                    </div>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (Model.MyCompanies != null && Model.MyCompanies.Any())
+                {
+                    <!-- COMPANY SESSIONS SECTION (ONLY VISIBLE IF ASSIGNED TO A COMPANY TRAINING SESSION) -->
+                    <div class="border-t border-white/10 pt-3 space-y-1.5">
+                        <div class="px-2 py-1 flex items-center justify-between text-[11px] font-bold text-blue-200/80">
+                            <span>الأقسام الإضافية</span>
+                        </div>
+                        <button type="button"
+                                onclick="switchProfileTab('mycompanies')"
+                                id="tabBtn-mycompanies"
+                                data-tab-label="تدريبات الشركات"
+                                data-search-terms="تدريبات الشركات companies sessions"
+                                class="profile-tab-btn smart-nav-item w-full px-3 py-2.5 rounded-xl transition-all flex items-center justify-between gap-2 text-right group">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="smart-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all">
+                                    <i class="fas fa-building text-sm"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="text-[13px] font-extrabold block truncate">تدريبات الشركات</span>
+                                    <span class="text-[10px] text-blue-200/70 font-medium block">Company Sessions</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <span class="smart-count-badge px-2 py-0.5 rounded-full text-[10px] font-black">
+                                    @Model.MyCompanies.Count
+                                </span>
+                                <i class="fas fa-chevron-left text-[10px] smart-chevron opacity-80 transition-transform group-hover:-translate-x-0.5"></i>
+                            </div>
+                        </button>
+                    </div>
+                }
+
             </div>
-        </div>
-    </div>
+        </aside>
+
+        <!-- RIGHT CONTENT WORKSPACE (ONLY SELECTED TAB DISPLAYS HERE) -->
+        <div class="min-w-0 space-y-4">
 
     <!-- 3. TAB CONTENT 1: MY CERTIFICATES -->
     <div id="tabContent-certificates" class="profile-tab-content space-y-4">
@@ -263,6 +425,8 @@
         </div>
     </div>
 
+    @if (Model.IsInActiveWave)
+    {
     <!-- 4. TAB CONTENT 2: WAVE EXAM REGISTRATION FORM -->
     <div id="tabContent-waveform" class="profile-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
@@ -362,15 +526,16 @@
 
         </div>
     </div>
+    }
 
-    <!-- 5. TAB CONTENT 3: MY EXAMS -->
+    <!-- 5. TAB CONTENT 3: MY EXAMS / WEEKLY EXAMS -->
     <div id="tabContent-exams" class="profile-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                         <i class="fas fa-file-signature text-emerald-600"></i>
-                        <span>امتحاناتي المجدولة (My Scheduled Assessments)</span>
+                        <span>@(Model.IsInActiveWave ? "امتحاناتي المجدولة (My Scheduled Assessments)" : "امتحانات الويكلي (Weekly Assessments)")</span>
                     </h2>
                     <p class="text-xs text-slate-500 mt-0.5">الامتحانات المسندة لك مع فترات التفعيل ومواعيد الدخول المحددة.</p>
                 </div>
@@ -482,6 +647,8 @@
         </div>
     </div>
 
+    @if (Model.IsInActiveWave)
+    {
     <!-- TAB CONTENT: MY QUIZZES -->
     <div id="tabContent-quizzes" class="profile-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
@@ -929,7 +1096,10 @@
             }
         </div>
     </div>
+    }
 
+    @if (Model.MyCompanies != null && Model.MyCompanies.Any())
+    {
     <!-- 7. TAB CONTENT 5: MY COMPANIES (تدريبات الشركات) -->
     <div id="tabContent-mycompanies" class="profile-tab-content hidden space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
@@ -1002,8 +1172,9 @@
             }
         </div>
     </div>
+    }
 
-    @if (Model.HasProgramDashAccess)
+    @if (Model.IsInActiveWave && Model.HasProgramDashAccess)
     {
         <!-- 7. TAB CONTENT 5: PROGRAM DASH -->
         <div id="tabContent-program" class="profile-tab-content hidden space-y-4">
@@ -1028,7 +1199,51 @@
         </div>
     }
 
+        </div><!-- /RIGHT CONTENT WORKSPACE -->
+    </div><!-- /SMART-STYLE WORKSPACE GRID -->
 </div>
+
+<style>
+    .smart-nav-item {
+        color: rgba(226, 238, 255, 0.92);
+        background: transparent;
+        border: 1px solid transparent;
+    }
+    .smart-nav-item:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+    }
+    .smart-nav-item .smart-icon-box {
+        background: rgba(255, 255, 255, 0.10);
+        color: #93c5fd;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .smart-nav-item .smart-count-badge {
+        background: rgba(255, 255, 255, 0.12);
+        color: #dbeafe;
+    }
+    .smart-nav-item .smart-chevron {
+        color: #93c5fd;
+    }
+    .smart-nav-item.is-active {
+        background: rgba(251, 191, 36, 0.14);
+        border-color: rgba(251, 191, 36, 0.38);
+        color: #fbbf24;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    }
+    .smart-nav-item.is-active .smart-icon-box {
+        background: rgba(251, 191, 36, 0.18);
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.45);
+    }
+    .smart-nav-item.is-active .smart-count-badge {
+        background: #fbbf24;
+        color: #07295a;
+    }
+    .smart-nav-item.is-active .smart-chevron {
+        color: #fbbf24;
+    }
+</style>
 
 <script>
     function copyToClipboard(text, elem) {
@@ -1042,28 +1257,73 @@
         });
     }
 
-    function switchProfileTab(tabKey) {
-        // Update button states
+    function toggleSmartMobileMenu() {
+        const body = document.getElementById('smartSidebarBody');
+        const chevron = document.getElementById('smartMobileChevron');
+        if (!body) return;
+        body.classList.toggle('hidden');
+        if (chevron) {
+            chevron.classList.toggle('rotate-180');
+        }
+    }
+
+    function toggleSmartSection(itemsId, chevronId) {
+        const items = document.getElementById(itemsId);
+        const chevron = document.getElementById(chevronId);
+        if (!items) return;
+        items.classList.toggle('hidden');
+        if (chevron) {
+            chevron.classList.toggle('-rotate-90');
+        }
+    }
+
+    function filterSmartSidebarTabs(query) {
+        const q = (query || '').trim().toLowerCase();
         document.querySelectorAll('.profile-tab-btn').forEach(btn => {
-            btn.classList.remove('bg-white', 'text-brand-700', 'shadow-sm');
-            btn.classList.add('text-slate-600', 'hover:text-slate-900', 'hover:bg-white/60');
+            const terms = ((btn.getAttribute('data-search-terms') || '') + ' ' + (btn.textContent || '')).toLowerCase();
+            btn.style.display = (!q || terms.includes(q)) ? '' : 'none';
+        });
+    }
+
+    function switchProfileTab(tabKey) {
+        let activeBtn = document.getElementById('tabBtn-' + tabKey);
+        let activeContent = document.getElementById('tabContent-' + tabKey);
+
+        // Fallback to certificates if requested tab is hidden for non-wave users
+        if (!activeBtn || !activeContent) {
+            tabKey = 'certificates';
+            activeBtn = document.getElementById('tabBtn-certificates');
+            activeContent = document.getElementById('tabContent-certificates');
+        }
+
+        document.querySelectorAll('.profile-tab-btn').forEach(btn => {
+            btn.classList.remove('is-active');
         });
 
-        // Hide all tab contents
         document.querySelectorAll('.profile-tab-content').forEach(content => {
             content.classList.add('hidden');
         });
 
-        const activeBtn = document.getElementById('tabBtn-' + tabKey);
-        const activeContent = document.getElementById('tabContent-' + tabKey);
-
         if (activeBtn) {
-            activeBtn.classList.add('bg-white', 'text-brand-700', 'shadow-sm');
-            activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900', 'hover:bg-white/60');
+            activeBtn.classList.add('is-active');
+            const mobileLabel = document.getElementById('mobileActiveTabLabel');
+            if (mobileLabel) {
+                mobileLabel.textContent = activeBtn.getAttribute('data-tab-label') || '';
+            }
         }
 
         if (activeContent) {
             activeContent.classList.remove('hidden');
+        }
+
+        // Auto-collapse mobile drawer after selecting a tab on small screens
+        if (window.innerWidth < 1024) {
+            const body = document.getElementById('smartSidebarBody');
+            const chevron = document.getElementById('smartMobileChevron');
+            if (body && !body.classList.contains('hidden')) {
+                body.classList.add('hidden');
+                if (chevron) chevron.classList.remove('rotate-180');
+            }
         }
 
         if (history.replaceState) {

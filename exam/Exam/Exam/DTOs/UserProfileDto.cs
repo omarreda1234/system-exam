@@ -31,6 +31,7 @@ namespace Exam.DTOs
         public IEnumerable<dynamic> Quizzes { get; set; } = new List<dynamic>();
         public UserShiftDto? UserShift { get; set; }
         public IEnumerable<dynamic> Assignments { get; set; } = new List<dynamic>();
+        public bool IsInActiveWave { get; set; }
         public string? ActiveWaveName { get; set; }
         public bool HasProgramDashAccess { get; set; }
         public List<UserWaveItemViewModel> MyWaves { get; set; } = new();
@@ -45,6 +46,7 @@ namespace Exam.DTOs
         public DateTime? EndDate { get; set; }
         public string? Mode { get; set; }
         public bool IsOnline { get; set; }
+        public bool IsWaveActive { get; set; }
         public string ApprovalStatus { get; set; } = "Approved";
         public DateTime? JoinDate { get; set; }
     }

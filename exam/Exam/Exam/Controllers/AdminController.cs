@@ -83,7 +83,9 @@ namespace Exam.Controllers
             "DownloadShiftUpdateTemplate", "ImportShiftUpdatesFromExcel", "DownloadShiftsTemplate", "ImportShiftsFromExcel",
             "UpdateUserDepartment", "DownloadDepartmentUpdateTemplate", "ImportDepartmentUpdatesFromExcel", "Departments", "SaveDepartment", "DeleteDepartment",
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
-            "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation"
+            "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
+            "ExportNominationHistoryExcel",
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -667,31 +669,77 @@ namespace Exam.Controllers
         {
             using var conn = new SqlConnection(_connectionString);
             var rules = await conn.QueryAsync<ExamGenerationRuleDto>(
-                @"SELECT r.*, c.CategoryName 
+                @"SELECT r.*, c.CategoryName, t.TopicName
                   FROM ExamGenerationRules r 
                   LEFT JOIN Categories c ON r.CategoryId = c.Id 
-                  WHERE r.ExamId = @ExamId",
+                  LEFT JOIN Topics t ON r.TopicId = t.Id
+                  WHERE r.ExamId = @ExamId
+                  ORDER BY r.Id ASC",
                 new { ExamId = examId }
             );
             return Json(rules);
         }
 
-        [HttpGet]
+        public class AuditRuleInputDto
+        {
+            public int CategoryId { get; set; }
+            public int? TopicId { get; set; }
+            public string? TargetRole { get; set; }
+            public int EasyCount { get; set; }
+            public int MediumCount { get; set; }
+            public int HardCount { get; set; }
+        }
+
+        [AcceptVerbs("GET", "POST")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AuditExamInjectionRules(int examId)
         {
             try
             {
+                List<AuditRuleInputDto>? liveRules = null;
+                if (HttpMethods.IsPost(Request.Method) && Request.ContentLength > 0)
+                {
+                    liveRules = await System.Text.Json.JsonSerializer.DeserializeAsync<List<AuditRuleInputDto>>(
+                        Request.Body,
+                        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                }
+
                 using var conn = new SqlConnection(_connectionString);
-                var rules = (await conn.QueryAsync<dynamic>(@"
-                    SELECT r.Id, r.ExamId, r.TargetRole, r.CategoryId, c.CategoryName, 
-                           r.TopicId, t.TopicName, r.EasyCount, r.MediumCount, r.HardCount
-                    FROM ExamGenerationRules r
-                    LEFT JOIN Categories c ON r.CategoryId = c.Id
-                    LEFT JOIN Topics t ON r.TopicId = t.Id
-                    WHERE r.ExamId = @ExamId
-                    ORDER BY r.TargetRole, c.CategoryName, t.TopicName",
-                    new { ExamId = examId })).ToList();
+                List<dynamic> rules;
+
+                if (liveRules != null && liveRules.Any())
+                {
+                    var catNames = (await conn.QueryAsync<(int Id, string CategoryName)>("SELECT Id, CategoryName FROM Categories WITH (NOLOCK)"))
+                        .ToDictionary(x => x.Id, x => x.CategoryName);
+                    var topicNames = (await conn.QueryAsync<(int Id, string TopicName)>("SELECT Id, TopicName FROM Topics WITH (NOLOCK)"))
+                        .ToDictionary(x => x.Id, x => x.TopicName);
+
+                    rules = liveRules.Select((lr, idx) => (dynamic)new
+                    {
+                        Id = idx + 1,
+                        ExamId = examId,
+                        TargetRole = string.IsNullOrWhiteSpace(lr.TargetRole) ? "All" : lr.TargetRole,
+                        CategoryId = lr.CategoryId,
+                        CategoryName = catNames.TryGetValue(lr.CategoryId, out var cn) ? cn : "Unknown Category",
+                        TopicId = (lr.TopicId.HasValue && lr.TopicId.Value > 0) ? lr.TopicId : null,
+                        TopicName = (lr.TopicId.HasValue && lr.TopicId.Value > 0 && topicNames.TryGetValue(lr.TopicId.Value, out var tn)) ? tn : "All Topics",
+                        EasyCount = Math.Max(0, lr.EasyCount),
+                        MediumCount = Math.Max(0, lr.MediumCount),
+                        HardCount = Math.Max(0, lr.HardCount)
+                    }).ToList();
+                }
+                else
+                {
+                    rules = (await conn.QueryAsync<dynamic>(@"
+                        SELECT r.Id, r.ExamId, r.TargetRole, r.CategoryId, c.CategoryName, 
+                               r.TopicId, t.TopicName, r.EasyCount, r.MediumCount, r.HardCount
+                        FROM ExamGenerationRules r
+                        LEFT JOIN Categories c ON r.CategoryId = c.Id
+                        LEFT JOIN Topics t ON r.TopicId = t.Id
+                        WHERE r.ExamId = @ExamId
+                        ORDER BY r.TargetRole, c.CategoryName, t.TopicName",
+                        new { ExamId = examId })).ToList();
+                }
 
                 if (!rules.Any())
                 {
@@ -703,7 +751,11 @@ namespace Exam.Controllers
                 }
 
                 var examInfo = await conn.QueryFirstOrDefaultAsync<dynamic>(
-                    "SELECT Id, Title, TotalQuestionsToShow FROM Exams WHERE Id = @ExamId", new { ExamId = examId });
+                    "SELECT Id, Title, TotalQuestionsToShow, ExamTypeId FROM Exams WHERE Id = @ExamId", new { ExamId = examId });
+                var examTypeName = examInfo?.ExamTypeId != null
+                    ? await conn.QueryFirstOrDefaultAsync<string>("SELECT TypeName FROM ExamTypes WHERE Id = @Id", new { Id = (int)examInfo.ExamTypeId })
+                    : "";
+                int ptsPerQuestion = (!string.IsNullOrEmpty(examTypeName) && examTypeName.Contains("wave", StringComparison.OrdinalIgnoreCase)) ? 2 : 1;
 
                 var ruleAudits = new List<object>();
                 int totalShortages = 0;
@@ -762,6 +814,15 @@ namespace Exam.Controllers
                         categoryName = catName,
                         topicId = topicId,
                         topicName = topicName,
+                        easyReq,
+                        medReq,
+                        hardReq,
+                        easyAvail,
+                        medAvail,
+                        hardAvail,
+                        easyDeficit,
+                        medDeficit,
+                        hardDeficit,
                         required = new { easy = easyReq, medium = medReq, hard = hardReq, total = totalReq },
                         available = new { easy = easyAvail, medium = medAvail, hard = hardAvail, total = totalAvail },
                         deficits = new { easy = easyDeficit, medium = medDeficit, hard = hardDeficit, total = ruleDeficit },
@@ -772,10 +833,15 @@ namespace Exam.Controllers
                 var roleSummary = roleStats.Select(kv => new {
                     role = kv.Key,
                     requiredQuestions = kv.Value.required,
+                    totalRequired = kv.Value.required,
+                    totalPoints = kv.Value.required * ptsPerQuestion,
                     availableQuestions = kv.Value.available,
+                    totalAvailable = kv.Value.available,
                     deficit = kv.Value.deficit,
                     isHealthy = kv.Value.deficit == 0
                 }).ToList();
+
+                bool healthy = totalShortages == 0;
 
                 return Json(new {
                     success = true,
@@ -784,8 +850,10 @@ namespace Exam.Controllers
                     totalQuestionsToShow = examInfo?.TotalQuestionsToShow ?? 0,
                     totalRules = rules.Count,
                     totalShortages = totalShortages,
-                    isFullyHealthy = totalShortages == 0,
+                    isHealthy = healthy,
+                    isFullyHealthy = healthy,
                     roleSummary = roleSummary,
+                    roleSummaries = roleSummary,
                     rules = ruleAudits
                 });
             }
@@ -4618,6 +4686,8 @@ ORDER BY U.UserName ASC";
                 var colBranchName = GetCol("BranchCode", "BranchName", "Branch Name", "Branch Code", "Branch", "Location", "الفرع", "كود الفرع", "اسم الفرع", "فرع", "المنطقة");
                 var colCertificateCode = GetCol("CertificateCode", "Certificate Code", "Certificate", "كود الشهادة", "الشهادة");
                 var colshiftid = GetCol("ShiftIdentity", "ShiftId", "Shift Id", "Shift Identity", "Shift Name", "ShiftName", "Shift", "ShieftId", "Shift Window", "الشفت", "اسم الشفت", "كود الشفت", "الوردية", "فترة العمل");
+                var colShiftStart = GetCol("ShiftStartTime", "StartTime", "Start Time", "وقت البداية", "بداية الشيفت", "بداية الشفت", "من");
+                var colShiftEnd = GetCol("ShiftEndTime", "EndTime", "End Time", "وقت النهاية", "نهاية الشيفت", "نهاية الشفت", "إلى", "الى");
                 var colDepartment = GetCol("Department", "DepartmentName", "Dept", "القسم", "اسم القسم", "التخصص");
 
                 var missingColumns = new List<string>();
@@ -4788,18 +4858,27 @@ ORDER BY U.UserName ASC";
                             continue;
                         }
 
-                        // F. Shift (MANDATORY and must resolve to valid shift)
+                        // F. Shift (MANDATORY - match existing by Id/Name OR by exact StartTime & EndTime; auto-create only if no shift matches)
                         var shiftRaw = colshiftid != null ? worksheet.Cell(row, colshiftid.Value).Value.ToString()?.Trim() : null;
-                        if (string.IsNullOrWhiteSpace(shiftRaw))
+                        TimeSpan? parsedShiftStart = null;
+                        TimeSpan? parsedShiftEnd = null;
+                        if (colShiftStart != null && TryParseExcelTime(worksheet.Cell(row, colShiftStart.Value), out var psStart))
+                            parsedShiftStart = psStart;
+                        if (colShiftEnd != null && TryParseExcelTime(worksheet.Cell(row, colShiftEnd.Value), out var psEnd))
+                            parsedShiftEnd = psEnd;
+
+                        if (string.IsNullOrWhiteSpace(shiftRaw) && (!parsedShiftStart.HasValue || !parsedShiftEnd.HasValue))
                         {
                             errorLines.Add($"Row {row}: خانة الشفت (ShiftIdentity / ShiftId) إلزامية ولا يمكن تركها فارغة للموظف '{rawUserName}' (كود: {cleanUserCode}). يرجى تحديد شفت معتمد. تم تخطي الصف.");
                             continue;
                         }
                         int? sId = null;
-                        if (!shiftIdByExcelValue.TryGetValue(shiftRaw, out sId))
+                        string shiftCacheKey = $"{shiftRaw ?? ""}|{parsedShiftStart?.ToString(@"hh\:mm") ?? ""}|{parsedShiftEnd?.ToString(@"hh\:mm") ?? ""}";
+                        if (!shiftIdByExcelValue.TryGetValue(shiftCacheKey, out sId))
                         {
-                            sId = ShiftNameResolver.ResolveShiftId(shiftRaw, allShifts);
-                            shiftIdByExcelValue[shiftRaw] = sId;
+                            var resolved = await ResolveOrCreateShiftByWindowAsync(conn, allShifts, shiftRaw, parsedShiftStart, parsedShiftEnd, autoCreateIfMissing: true);
+                            sId = resolved.ShiftId;
+                            shiftIdByExcelValue[shiftCacheKey] = sId;
                         }
                         if (!sId.HasValue || sId.Value <= 0)
                         {
@@ -5861,7 +5940,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -5880,6 +5959,7 @@ ORDER BY U.UserName ASC";
             ("BatchCycles", "Wave Cycles (Waves)", "Admin", "Waves", new[] { "WaveDetails", "GetWaves", "CreateWave", "EditWave", "GetWaveUserIds", "GetUsersByWaveId", "AssignUsersToWave", "ImportUsersToWaveFromExcel", "DeleteWave" }),
             ("BatchCycles_RemoveUser", "Wave Action: Remove User from Wave", "Admin", "RemoveUserFromWave", new string[] { }),
             ("SmartWavePlanner", "Smart Wave Planner", "Admin", "SmartWaveProposal", new[] { "GenerateWaveCandidates", "ExportProposedCandidatesToExcel", "ConfirmWaveProposalEnrollment" }),
+            ("NominationHistory", "Nomination History (Waves & Companies)", "Admin", "NominationHistory", new[] { "ExportNominationHistoryExcel" }),
             ("WaveQuizzes", "Wave Quizzes & Certification Scoring", "Admin", "Quizzes", new[] { "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation" }),
             ("Companies", "Companies Management", "Admin", "Companies", new[] { "AddCompany", "EditCompany", "DeleteCompany", "ClearCompanyTrainees", "ImportCompanyTraineesFromExcel", "GetCompanyTrainees", "DeleteCompanyTrainee", "AddCompanyTraineeManually" }),
             ("Branches", "Branches Management", "Admin", "Branches", new[] { "AddBranch", "EditBranch", "DeleteBranch", "DownloadBranchesTemplate", "ImportBranchesFromExcel", "MergeBranch" }),
@@ -8036,6 +8116,8 @@ ORDER BY U.UserName ASC";
 
                 int? colUserCode = GetCol("كود الموظف", "UserCode", "Code", "كود", "EmployeeCode", "كود المستخدم", "User Code");
                 int? colShift = GetCol("اسم أو كود الشيفت", "Shift", "ShiftName", "ShiftId", "الشيفت", "اسم الشيفت", "كود الشيفت", "الوردية", "اسم الوردية", "كود الوردية", "Shift Window", "Shift_Name");
+                int? colShiftStart = GetCol("StartTime", "Start Time", "وقت البداية", "بداية الشيفت", "من", "From");
+                int? colShiftEnd = GetCol("EndTime", "End Time", "وقت النهاية", "نهاية الشيفت", "إلى", "الى", "To");
 
                 var missingColumns = new List<string>();
                 if (colUserCode == null) missingColumns.Add("كود الموظف (UserCode)");
@@ -8107,35 +8189,20 @@ ORDER BY U.UserName ASC";
                     string cleanUserCode = rawUserCode.Trim();
                     string cleanShiftVal = rawShiftVal.Trim();
 
-                    // Find matching shift
-                    int? targetShiftId = null;
-                    if (int.TryParse(cleanShiftVal, out var parsedShiftId))
-                    {
-                        var matchById = allShifts.FirstOrDefault(s => s.Id == parsedShiftId);
-                        if (matchById != null) targetShiftId = matchById.Id;
-                    }
+                    TimeSpan? parsedRowStart = null;
+                    TimeSpan? parsedRowEnd = null;
+                    if (colShiftStart != null && TryParseExcelTime(worksheet.Cell(row, colShiftStart.Value), out var rs))
+                        parsedRowStart = rs;
+                    if (colShiftEnd != null && TryParseExcelTime(worksheet.Cell(row, colShiftEnd.Value), out var re))
+                        parsedRowEnd = re;
+
+                    // Find matching shift by Id/Name OR by exact StartTime & EndTime (auto-create only if not found)
+                    var resolvedShift = await ResolveOrCreateShiftByWindowAsync(conn, allShifts, cleanShiftVal, parsedRowStart, parsedRowEnd, autoCreateIfMissing: true);
+                    int? targetShiftId = resolvedShift.ShiftId;
 
                     if (!targetShiftId.HasValue)
                     {
-                        var matchByName = allShifts.FirstOrDefault(s => 
-                            string.Equals(s.ShiftName?.Trim(), cleanShiftVal, StringComparison.OrdinalIgnoreCase));
-                        if (matchByName != null)
-                        {
-                            targetShiftId = matchByName.Id;
-                        }
-                        else
-                        {
-                            // Fuzzy / partial name match
-                            var fuzzyMatch = allShifts.FirstOrDefault(s => 
-                                (s.ShiftName != null && s.ShiftName.ToLower().Contains(cleanShiftVal.ToLower())) ||
-                                (s.ShiftName != null && cleanShiftVal.ToLower().Contains(s.ShiftName.ToLower())));
-                            if (fuzzyMatch != null) targetShiftId = fuzzyMatch.Id;
-                        }
-                    }
-
-                    if (!targetShiftId.HasValue)
-                    {
-                        errorLines.Add($"السطر {row}: لم يتم العثور على شيفت باسم أو كود '{cleanShiftVal}' (كود الموظف: {cleanUserCode}).");
+                        errorLines.Add($"السطر {row}: لم يتم العثور على شيفت باسم أو توقيت '{cleanShiftVal}' (كود الموظف: {cleanUserCode}).");
                         continue;
                     }
 
@@ -9596,6 +9663,24 @@ ORDER BY U.UserName ASC";
                 if (exists > 0)
                     return Json(new { success = false, message = "A shift with this name already exists." });
 
+                var existingByTime = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                    SELECT TOP 1 Id, ShiftName, StartTime, EndTime
+                    FROM Shifts
+                    WHERE DATEPART(HOUR, StartTime) = @StartHour AND DATEPART(MINUTE, StartTime) = @StartMin
+                      AND DATEPART(HOUR, EndTime) = @EndHour AND DATEPART(MINUTE, EndTime) = @EndMin",
+                    new { StartHour = parsedStart.Hours, StartMin = parsedStart.Minutes, EndHour = parsedEnd.Hours, EndMin = parsedEnd.Minutes });
+
+                if (existingByTime != null)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        duplicateTime = true,
+                        existingShiftId = (int)existingByTime.Id,
+                        message = $"يوجد شيفت مسجل بالفعل بنفس توقيت البداية والنهاية وساعات العمل: '{existingByTime.ShiftName}' ({((TimeSpan)existingByTime.StartTime):hh\\:mm} - {((TimeSpan)existingByTime.EndTime):hh\\:mm})."
+                    });
+                }
+
                 var newShiftId = await conn.ExecuteScalarAsync<int>(
                     "INSERT INTO Shifts (ShiftName, StartTime, EndTime) VALUES (@Name, @Start, @End); SELECT SCOPE_IDENTITY();",
                     new { Name = name.Trim(), Start = parsedStart, End = parsedEnd });
@@ -9641,6 +9726,23 @@ ORDER BY U.UserName ASC";
 
                 if (exists > 0)
                     return Json(new { success = false, message = "Another shift with this name already exists." });
+
+                var existingByTime = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                    SELECT TOP 1 Id, ShiftName, StartTime, EndTime
+                    FROM Shifts
+                    WHERE DATEPART(HOUR, StartTime) = @StartHour AND DATEPART(MINUTE, StartTime) = @StartMin
+                      AND DATEPART(HOUR, EndTime) = @EndHour AND DATEPART(MINUTE, EndTime) = @EndMin
+                      AND Id != @Id",
+                    new { Id = id, StartHour = parsedStart.Hours, StartMin = parsedStart.Minutes, EndHour = parsedEnd.Hours, EndMin = parsedEnd.Minutes });
+
+                if (existingByTime != null)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = $"يوجد شيفت آخر مسجل بالفعل بنفس توقيت البداية والنهاية وساعات العمل: '{existingByTime.ShiftName}' ({((TimeSpan)existingByTime.StartTime):hh\\:mm} - {((TimeSpan)existingByTime.EndTime):hh\\:mm})."
+                    });
+                }
 
                 await conn.ExecuteAsync(
                     "UPDATE Shifts SET ShiftName = @Name, StartTime = @Start, EndTime = @End WHERE Id = @Id",
@@ -9883,6 +9985,7 @@ ORDER BY U.UserName ASC";
 
             int insertedCount = 0;
             int updatedCount = 0;
+            int reusedCount = 0;
             var errorLines = new List<string>();
 
             try
@@ -10004,14 +10107,29 @@ ORDER BY U.UserName ASC";
                         continue;
                     }
 
-                    // Check if shift already exists
-                    var existing = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    // Validate if a shift with the exact same StartTime & EndTime (and duration) already exists
+                    var existingByTime = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                        SELECT TOP 1 Id, ShiftName
+                        FROM Shifts
+                        WHERE DATEPART(HOUR, StartTime) = @StartHour AND DATEPART(MINUTE, StartTime) = @StartMin
+                          AND DATEPART(HOUR, EndTime) = @EndHour AND DATEPART(MINUTE, EndTime) = @EndMin",
+                        new { StartHour = parsedStart.Hours, StartMin = parsedStart.Minutes, EndHour = parsedEnd.Hours, EndMin = parsedEnd.Minutes });
+
+                    if (existingByTime != null)
+                    {
+                        // Reuse existing shift with identical timing instead of creating a duplicate
+                        reusedCount++;
+                        continue;
+                    }
+
+                    // Check if shift already exists by name
+                    var existingByName = await conn.QueryFirstOrDefaultAsync<dynamic>(
                         "SELECT Id, ShiftName FROM Shifts WHERE LOWER(LTRIM(RTRIM(ShiftName))) = LOWER(@Name)",
                         new { Name = rawName.Trim() });
 
-                    if (existing != null)
+                    if (existingByName != null)
                     {
-                        int shiftId = (int)existing.Id;
+                        int shiftId = (int)existingByName.Id;
                         await conn.ExecuteAsync(
                             "UPDATE Shifts SET StartTime = @Start, EndTime = @End WHERE Id = @Id",
                             new { Id = shiftId, Start = parsedStart, End = parsedEnd });
@@ -10026,13 +10144,14 @@ ORDER BY U.UserName ASC";
                     }
                 }
 
-                var msg = $"تم حفظ الشيفتات بنجاح. (إضافة {insertedCount} شيفت جديد، وتحديث {updatedCount} شيفت موجود)";
+                var msg = $"تم حفظ الشيفتات بنجاح. (إضافة {insertedCount} شيفت جديد، ربط/مطابقة {reusedCount} شيفت موجود بنفس التوقيت، وتحديث {updatedCount} شيفت)";
 
                 return Json(new
                 {
                     success = true,
                     insertedCount = insertedCount,
                     updatedCount = updatedCount,
+                    reusedCount = reusedCount,
                     errors = errorLines,
                     message = msg
                 });
@@ -10118,6 +10237,115 @@ ORDER BY U.UserName ASC";
             }
 
             return false;
+        }
+
+        private static bool TryParseShiftTimeText(string raw, out TimeSpan time)
+        {
+            time = TimeSpan.Zero;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+
+            string normalized = raw
+                .Replace("مساءً", "PM")
+                .Replace("صباحاً", "AM")
+                .Replace("مساء", "PM")
+                .Replace("صباح", "AM")
+                .Replace("م", "PM")
+                .Replace("ص", "AM")
+                .Trim();
+
+            if (DateTime.TryParse(normalized, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.NoCurrentDateDefault, out var dt))
+            {
+                time = dt.TimeOfDay;
+                return true;
+            }
+            if (TimeSpan.TryParse(normalized, out var ts))
+            {
+                time = ts;
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryParseShiftTimeRange(string? raw, out TimeSpan startTime, out TimeSpan endTime)
+        {
+            startTime = TimeSpan.Zero;
+            endTime = TimeSpan.Zero;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+
+            var cleaned = raw.Trim();
+            foreach (var sep in new[] { " - ", "-", " to ", " TO ", " إلى ", " الى ", "->", "|" })
+            {
+                var parts = cleaned.Split(new[] { sep }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 2
+                    && TryParseShiftTimeText(parts[0], out var s)
+                    && TryParseShiftTimeText(parts[1], out var e))
+                {
+                    startTime = s;
+                    endTime = e;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static async Task<(int? ShiftId, bool CreatedNew)> ResolveOrCreateShiftByWindowAsync(
+            SqlConnection conn,
+            List<ShiftDto> allShifts,
+            string? rawShiftVal,
+            TimeSpan? explicitStart,
+            TimeSpan? explicitEnd,
+            bool autoCreateIfMissing)
+        {
+            if (!string.IsNullOrWhiteSpace(rawShiftVal))
+            {
+                var byNameOrId = ShiftNameResolver.ResolveShiftId(rawShiftVal, allShifts);
+                if (byNameOrId.HasValue)
+                    return (byNameOrId.Value, false);
+            }
+
+            TimeSpan? st = explicitStart;
+            TimeSpan? en = explicitEnd;
+            if ((!st.HasValue || !en.HasValue) && TryParseShiftTimeRange(rawShiftVal, out var parsedS, out var parsedE))
+            {
+                st = parsedS;
+                en = parsedE;
+            }
+
+            if (!st.HasValue || !en.HasValue)
+                return (null, false);
+
+            var existingByTime = allShifts.FirstOrDefault(s =>
+                s.StartTime.Hours == st.Value.Hours && s.StartTime.Minutes == st.Value.Minutes &&
+                s.EndTime.Hours == en.Value.Hours && s.EndTime.Minutes == en.Value.Minutes);
+
+            if (existingByTime != null)
+                return (existingByTime.Id, false);
+
+            if (!autoCreateIfMissing)
+                return (null, false);
+
+            string newName = (!string.IsNullOrWhiteSpace(rawShiftVal) && !TryParseShiftTimeRange(rawShiftVal, out _, out _))
+                ? rawShiftVal.Trim()
+                : $"SH-{st.Value:hhmm}-{en.Value:hhmm}";
+
+            if (allShifts.Any(s => string.Equals(s.ShiftName?.Trim(), newName, StringComparison.OrdinalIgnoreCase)))
+            {
+                newName = $"{newName} ({st.Value:hh\\:mm}-{en.Value:hh\\:mm})";
+            }
+
+            int newId = await conn.ExecuteScalarAsync<int>(
+                "INSERT INTO Shifts (ShiftName, StartTime, EndTime) VALUES (@Name, @Start, @End); SELECT CAST(SCOPE_IDENTITY() AS INT);",
+                new { Name = newName, Start = st.Value, End = en.Value });
+
+            allShifts.Add(new ShiftDto
+            {
+                Id = newId,
+                ShiftName = newName,
+                StartTime = st.Value,
+                EndTime = en.Value
+            });
+
+            return (newId, true);
         }
 
         private static bool _assignmentFeedbackColumnsEnsured = false;
@@ -10364,7 +10592,6 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpPost("Admin/GetAssignmentsPaged")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAssignmentsPaged()
         {
             var draw = Request.Form["draw"].FirstOrDefault();
@@ -10429,12 +10656,34 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpGet("Admin/GetAppCategories")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAppCategories()
         {
             using var conn = new SqlConnection(_connectionString);
             var categories = await conn.QueryAsync<dynamic>("SELECT DISTINCT Categories AS categories, Groups AS groups, Subcategories AS subcategories FROM dbo.[App Categories ] ORDER BY categories, groups, subcategories");
             return Json(categories);
+        }
+
+        [HttpGet("Admin/SearchActiveIngredients")]
+        public async Task<IActionResult> SearchActiveIngredients(string? q)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            string term = (q ?? "").Trim();
+            var sql = string.IsNullOrEmpty(term)
+                ? @"SELECT TOP 30 LTRIM(RTRIM([Active Ingredient])) AS Name, COUNT(1) AS ItemCount
+                    FROM dbo.Items WITH (NOLOCK)
+                    WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''
+                    GROUP BY LTRIM(RTRIM([Active Ingredient]))
+                    ORDER BY COUNT(1) DESC, LTRIM(RTRIM([Active Ingredient])) ASC"
+                : @"SELECT TOP 30 LTRIM(RTRIM([Active Ingredient])) AS Name, COUNT(1) AS ItemCount
+                    FROM dbo.Items WITH (NOLOCK)
+                    WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''
+                      AND [Active Ingredient] LIKE @Search
+                    GROUP BY LTRIM(RTRIM([Active Ingredient]))
+                    ORDER BY CASE WHEN LTRIM(RTRIM([Active Ingredient])) LIKE @StartsWith THEN 0 ELSE 1 END,
+                             COUNT(1) DESC, LTRIM(RTRIM([Active Ingredient])) ASC";
+
+            var list = await conn.QueryAsync<dynamic>(sql, new { Search = $"%{term}%", StartsWith = $"{term}%" });
+            return Json(list.Select(x => new { name = (string)x.Name, count = (int)x.ItemCount }));
         }
 
         [HttpGet("Admin/SearchItems")]
@@ -10465,7 +10714,6 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpPost("Admin/CreateAssignment")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateAssignment([FromBody] CreateAssignmentDto model)
         {
             if (model == null || string.IsNullOrWhiteSpace(model.Title) || model.WaveId <= 0)
@@ -10555,13 +10803,18 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpPost("Admin/DeleteAssignment/{id}")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteAssignment(int id)
         {
             using var conn = new SqlConnection(_connectionString);
             try
             {
-                await conn.ExecuteAsync("DELETE FROM dbo.Assignments WHERE Id = @Id", new { Id = id });
+                await conn.ExecuteAsync(@"
+                    DELETE ans FROM dbo.StudentAssignmentAnswers ans
+                    INNER JOIN dbo.AssignmentQuestions q ON ans.QuestionId = q.Id
+                    WHERE q.AssignmentId = @Id;
+                    DELETE FROM dbo.StudentAssignmentAttempts WHERE AssignmentId = @Id;
+                    DELETE FROM dbo.AssignmentQuestions WHERE AssignmentId = @Id;
+                    DELETE FROM dbo.Assignments WHERE Id = @Id;", new { Id = id });
                 return Json(new { success = true, message = "Assignment deleted successfully." });
             }
             catch (Exception ex)
@@ -10571,7 +10824,6 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpGet("Admin/GetAssignmentQuestions/{id}")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAssignmentQuestions(int id)
         {
             using var conn = new SqlConnection(_connectionString);
@@ -10588,7 +10840,6 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpGet("Admin/GetAssignmentDetails/{id}")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAssignmentDetails(int id)
         {
             using var conn = new SqlConnection(_connectionString);
@@ -10627,7 +10878,6 @@ ORDER BY U.UserName ASC";
         }
 
         [HttpPost("Admin/UpdateAssignment")]
-        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateAssignment([FromBody] UpdateAssignmentDto model)
         {
             if (model == null || model.Id <= 0 || string.IsNullOrWhiteSpace(model.Title) || model.WaveId <= 0)
@@ -10640,6 +10890,12 @@ ORDER BY U.UserName ASC";
             using var transaction = conn.BeginTransaction();
             try
             {
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                    ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CriteriaActiveIngredient NVARCHAR(MAX) NULL;
+                ", transaction: transaction);
+
                 // Update Assignment Header
                 string updateAssignSql = @"
                     UPDATE dbo.Assignments 
@@ -10662,60 +10918,120 @@ ORDER BY U.UserName ASC";
                     model.ScheduledEndTime
                 }, transaction: transaction);
 
-                // Replace Questions
-                await conn.ExecuteAsync("DELETE FROM dbo.AssignmentQuestions WHERE AssignmentId = @AssignmentId", new { AssignmentId = model.Id }, transaction: transaction);
+                var existingIds = (await conn.QueryAsync<int>(
+                    "SELECT Id FROM dbo.AssignmentQuestions WHERE AssignmentId = @AssignmentId",
+                    new { AssignmentId = model.Id },
+                    transaction: transaction)).ToHashSet();
 
-                await conn.ExecuteAsync(@"
-                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
-                        ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
-                ", transaction: transaction);
+                var incomingQuestions = model.Questions ?? new List<CreateAssignmentQuestionDto>();
+                var keptIds = incomingQuestions
+                    .Where(q => q.Id.HasValue && q.Id.Value > 0 && existingIds.Contains(q.Id.Value))
+                    .Select(q => q.Id!.Value)
+                    .ToHashSet();
 
-                if (model.Questions != null && model.Questions.Any())
+                var removedIds = existingIds.Where(id => !keptIds.Contains(id)).ToList();
+                if (removedIds.Any())
                 {
-                    string insertQuestionSql = @"
-                        INSERT INTO dbo.AssignmentQuestions (
-                            AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
-                            RequiredItemsCount, ItemDefinition, CorrectItemNo,
-                            CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
-                            CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
-                            CustomPrompt
-                        ) VALUES (
-                            @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
-                            @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
-                            @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
-                            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
-                            @CustomPrompt
-                        );";
+                    await conn.ExecuteAsync(
+                        "DELETE FROM dbo.StudentAssignmentAnswers WHERE QuestionId IN @RemovedIds",
+                        new { RemovedIds = removedIds },
+                        transaction: transaction);
+                    await conn.ExecuteAsync(
+                        "DELETE FROM dbo.AssignmentQuestions WHERE Id IN @RemovedIds AND AssignmentId = @AssignmentId",
+                        new { RemovedIds = removedIds, AssignmentId = model.Id },
+                        transaction: transaction);
+                }
 
-                    foreach (var q in model.Questions)
+                string updateQuestionSql = @"
+                    UPDATE dbo.AssignmentQuestions
+                    SET QuestionType = @QuestionType,
+                        TargetRole = @TargetRole,
+                        Points = @Points,
+                        CategoryName = @CategoryName,
+                        GroupName = @GroupName,
+                        SubcategoryName = @SubcategoryName,
+                        RequiredItemsCount = @RequiredItemsCount,
+                        ItemDefinition = @ItemDefinition,
+                        CorrectItemNo = @CorrectItemNo,
+                        CriteriaActiveIngredient = @CriteriaActiveIngredient,
+                        CriteriaManufacturer = @CriteriaManufacturer,
+                        CriteriaProductForm = @CriteriaProductForm,
+                        CriteriaPriceMin = @CriteriaPriceMin,
+                        CriteriaPriceMax = @CriteriaPriceMax,
+                        CriteriaPriceOp = @CriteriaPriceOp,
+                        CriteriaKeyFeature = @CriteriaKeyFeature,
+                        CriteriaHowToUse = @CriteriaHowToUse,
+                        CustomPrompt = @CustomPrompt
+                    WHERE Id = @Id AND AssignmentId = @AssignmentId;";
+
+                string insertQuestionSql = @"
+                    INSERT INTO dbo.AssignmentQuestions (
+                        AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
+                        RequiredItemsCount, ItemDefinition, CorrectItemNo,
+                        CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
+                        CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
+                        CustomPrompt
+                    ) VALUES (
+                        @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
+                        @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
+                        @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
+                        @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
+                        @CustomPrompt
+                    );";
+
+                foreach (var q in incomingQuestions)
+                {
+                    var qParams = new
                     {
-                        await conn.ExecuteAsync(insertQuestionSql, new
-                        {
-                            AssignmentId = model.Id,
-                            q.QuestionType,
-                            q.TargetRole,
-                            q.Points,
-                            q.CategoryName,
-                            q.GroupName,
-                            q.SubcategoryName,
-                            q.RequiredItemsCount,
-                            q.ItemDefinition,
-                            CorrectItemNo = string.IsNullOrWhiteSpace(q.CorrectItemNo) ? null : q.CorrectItemNo.Trim(),
-                            CriteriaActiveIngredient = string.IsNullOrWhiteSpace(q.CriteriaActiveIngredient) ? null : q.CriteriaActiveIngredient.Trim(),
-                            CriteriaManufacturer = string.IsNullOrWhiteSpace(q.CriteriaManufacturer) ? null : q.CriteriaManufacturer.Trim(),
-                            CriteriaProductForm = string.IsNullOrWhiteSpace(q.CriteriaProductForm) ? null : q.CriteriaProductForm.Trim(),
-                            q.CriteriaPriceMin,
-                            q.CriteriaPriceMax,
-                            CriteriaPriceOp = string.IsNullOrWhiteSpace(q.CriteriaPriceOp) ? null : q.CriteriaPriceOp.Trim(),
-                            CriteriaKeyFeature = string.IsNullOrWhiteSpace(q.CriteriaKeyFeature) ? null : q.CriteriaKeyFeature.Trim(),
-                            CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim(),
-                            CustomPrompt = string.IsNullOrWhiteSpace(q.CustomPrompt) ? null : q.CustomPrompt.Trim()
-                        }, transaction: transaction);
+                        Id = q.Id ?? 0,
+                        AssignmentId = model.Id,
+                        q.QuestionType,
+                        q.TargetRole,
+                        q.Points,
+                        q.CategoryName,
+                        q.GroupName,
+                        q.SubcategoryName,
+                        q.RequiredItemsCount,
+                        q.ItemDefinition,
+                        CorrectItemNo = string.IsNullOrWhiteSpace(q.CorrectItemNo) ? null : q.CorrectItemNo.Trim(),
+                        CriteriaActiveIngredient = string.IsNullOrWhiteSpace(q.CriteriaActiveIngredient) ? null : q.CriteriaActiveIngredient.Trim(),
+                        CriteriaManufacturer = string.IsNullOrWhiteSpace(q.CriteriaManufacturer) ? null : q.CriteriaManufacturer.Trim(),
+                        CriteriaProductForm = string.IsNullOrWhiteSpace(q.CriteriaProductForm) ? null : q.CriteriaProductForm.Trim(),
+                        q.CriteriaPriceMin,
+                        q.CriteriaPriceMax,
+                        CriteriaPriceOp = string.IsNullOrWhiteSpace(q.CriteriaPriceOp) ? null : q.CriteriaPriceOp.Trim(),
+                        CriteriaKeyFeature = string.IsNullOrWhiteSpace(q.CriteriaKeyFeature) ? null : q.CriteriaKeyFeature.Trim(),
+                        CriteriaHowToUse = string.IsNullOrWhiteSpace(q.CriteriaHowToUse) ? null : q.CriteriaHowToUse.Trim(),
+                        CustomPrompt = string.IsNullOrWhiteSpace(q.CustomPrompt) ? null : q.CustomPrompt.Trim()
+                    };
+
+                    if (q.Id.HasValue && q.Id.Value > 0 && keptIds.Contains(q.Id.Value))
+                    {
+                        await conn.ExecuteAsync(updateQuestionSql, qParams, transaction: transaction);
+                    }
+                    else
+                    {
+                        await conn.ExecuteAsync(insertQuestionSql, qParams, transaction: transaction);
                     }
                 }
 
                 transaction.Commit();
-                return Json(new { success = true, message = "Assignment updated successfully!" });
+
+                try
+                {
+                    var completedAttemptIds = (await conn.QueryAsync<int>(
+                        "SELECT Id FROM dbo.StudentAssignmentAttempts WHERE AssignmentId = @AssignmentId AND Status = 'Completed'",
+                        new { AssignmentId = model.Id })).ToList();
+                    foreach (var attId in completedAttemptIds)
+                    {
+                        await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt",
+                            new { AttemptId = attId },
+                            commandType: CommandType.StoredProcedure);
+                    }
+                }
+                catch { }
+
+                return Json(new { success = true, message = "Assignment updated and existing submissions re-evaluated successfully!" });
             }
             catch (Exception ex)
             {
@@ -11532,25 +11848,26 @@ ORDER BY U.UserName ASC";
 
     public class CreateAssignmentQuestionDto
     {
-        public string QuestionType { get; set; } // "CategorySelect", "ItemDefinitionMatch", or "CriteriaMatch"
-        public string TargetRole { get; set; } // "Pharmacist", "Assistant", "All"
+        public int? Id { get; set; }
+        public string? QuestionType { get; set; } // "CategorySelect", "ItemDefinitionMatch", or "CriteriaMatch"
+        public string? TargetRole { get; set; } // "Pharmacist", "Assistant", "All"
         public decimal Points { get; set; }
-        public string CategoryName { get; set; }
-        public string GroupName { get; set; }
-        public string SubcategoryName { get; set; }
+        public string? CategoryName { get; set; }
+        public string? GroupName { get; set; }
+        public string? SubcategoryName { get; set; }
         public int? RequiredItemsCount { get; set; }
-        public string ItemDefinition { get; set; }
-        public string CorrectItemNo { get; set; }
+        public string? ItemDefinition { get; set; }
+        public string? CorrectItemNo { get; set; }
 
         // Smart Criteria Match (Type 3) filters
-        public string CriteriaActiveIngredient { get; set; }
-        public string CriteriaManufacturer { get; set; }
-        public string CriteriaProductForm { get; set; }
+        public string? CriteriaActiveIngredient { get; set; }
+        public string? CriteriaManufacturer { get; set; }
+        public string? CriteriaProductForm { get; set; }
         public decimal? CriteriaPriceMin { get; set; }
         public decimal? CriteriaPriceMax { get; set; }
-        public string CriteriaPriceOp { get; set; }
-        public string CriteriaKeyFeature { get; set; }
-        public string CriteriaHowToUse { get; set; }
+        public string? CriteriaPriceOp { get; set; }
+        public string? CriteriaKeyFeature { get; set; }
+        public string? CriteriaHowToUse { get; set; }
         public string? CustomPrompt { get; set; }
     }
 

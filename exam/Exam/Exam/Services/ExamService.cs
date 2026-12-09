@@ -1372,11 +1372,22 @@ namespace Exam.Services
                     transaction: transaction,
                     commandType: CommandType.StoredProcedure);
 
-                // 1.5 Save Generation Rules if any
+                // 1.5 Save Generation Rules if any (normalize TopicId=0 -> NULL and prevent exact duplicate Category+Topic+Role rows)
                 if (dto.GenerationRules != null && dto.GenerationRules.Any())
                 {
-                    foreach (var rule in dto.GenerationRules)
+                    var uniqueRules = dto.GenerationRules
+                        .Where(r => r != null && r.CategoryId > 0 && (r.EasyCount + r.MediumCount + r.HardCount >= 0))
+                        .GroupBy(r => (
+                            r.CategoryId,
+                            TopicId: (r.TopicId.HasValue && r.TopicId.Value > 0) ? r.TopicId : (int?)null,
+                            TargetRole: (r.TargetRole ?? "All").Trim().ToLowerInvariant()
+                        ))
+                        .Select(g => g.First())
+                        .ToList();
+
+                    foreach (var rule in uniqueRules)
                     {
+                        int? normalizedTopicId = (rule.TopicId.HasValue && rule.TopicId.Value > 0) ? rule.TopicId : null;
                         var sql = @"INSERT INTO ExamGenerationRules 
                                    (ExamId, CategoryId, TopicId, TargetRole, EasyCount, MediumCount, HardCount)
                                    VALUES (@ExamId, @CategoryId, @TopicId, @TargetRole, @EasyCount, @MediumCount, @HardCount)";
@@ -1384,11 +1395,11 @@ namespace Exam.Services
                         {
                             ExamId = examId,
                             CategoryId = rule.CategoryId,
-                            TopicId = rule.TopicId,
-                            TargetRole = rule.TargetRole ?? "All",
-                            EasyCount = rule.EasyCount,
-                            MediumCount = rule.MediumCount,
-                            HardCount = rule.HardCount
+                            TopicId = normalizedTopicId,
+                            TargetRole = string.IsNullOrWhiteSpace(rule.TargetRole) ? "All" : rule.TargetRole.Trim(),
+                            EasyCount = Math.Max(0, rule.EasyCount),
+                            MediumCount = Math.Max(0, rule.MediumCount),
+                            HardCount = Math.Max(0, rule.HardCount)
                         }, transaction: transaction);
                     }
                 }
@@ -1665,14 +1676,61 @@ WHERE U.Id = @UserId;";
                     transaction,
                     commandType: CommandType.StoredProcedure);
 
-                // Clone Injection Rules
-                const string cloneRulesSql = @"
+                // NOTE: sp_Admin_CloneExam ALREADY inserts ExamGenerationRules!
+                // Previously, re-inserting here doubled the rules on every clone (45 -> 90 -> 180).
+                // Now we deterministically replace @NewId's rules with a single clean, deduplicated copy of @OldId's rules
+                // and recalculate TotalQuestionsToShow so cloned exams always match the exact intended blueprint.
+                await conn.ExecuteAsync("DELETE FROM ExamGenerationRules WHERE ExamId = @NewId", new { NewId = newExamId }, transaction);
+
+                const string cloneCleanRulesSql = @"
+                    ;WITH DeduplicatedSourceRules AS (
+                        SELECT CategoryId,
+                               NULLIF(TopicId, 0) AS TopicId,
+                               ISNULL(NULLIF(LTRIM(RTRIM(TargetRole)), ''), 'All') AS TargetRole,
+                               EasyCount,
+                               MediumCount,
+                               HardCount,
+                               Id,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY CategoryId,
+                                                ISNULL(NULLIF(TopicId, 0), -1),
+                                                LOWER(ISNULL(NULLIF(LTRIM(RTRIM(TargetRole)), ''), 'All')),
+                                                CASE WHEN NULLIF(TopicId, 0) IS NULL THEN EasyCount ELSE 0 END,
+                                                CASE WHEN NULLIF(TopicId, 0) IS NULL THEN MediumCount ELSE 0 END,
+                                                CASE WHEN NULLIF(TopicId, 0) IS NULL THEN HardCount ELSE 0 END
+                                   ORDER BY Id ASC
+                               ) AS rn
+                        FROM ExamGenerationRules
+                        WHERE ExamId = @OldId
+                    )
                     INSERT INTO ExamGenerationRules (ExamId, CategoryId, TopicId, EasyCount, MediumCount, HardCount, TargetRole)
                     SELECT @NewId, CategoryId, TopicId, EasyCount, MediumCount, HardCount, TargetRole
-                    FROM ExamGenerationRules
-                    WHERE ExamId = @OldId";
-                
-                await conn.ExecuteAsync(cloneRulesSql, new { NewId = newExamId, OldId = oldExamId }, transaction);
+                    FROM DeduplicatedSourceRules
+                    WHERE rn = 1
+                    ORDER BY Id ASC;";
+
+                await conn.ExecuteAsync(cloneCleanRulesSql, new { NewId = newExamId, OldId = oldExamId }, transaction);
+
+                // Recalculate TotalQuestionsToShow from the cloned blueprint rules if dynamic rules exist
+                await conn.ExecuteAsync(@"
+                    DECLARE @RuleCount INT = (SELECT COUNT(1) FROM ExamGenerationRules WHERE ExamId = @NewId);
+                    IF @RuleCount > 0
+                    BEGIN
+                        DECLARE @PharmaQs INT = ISNULL((
+                            SELECT SUM(EasyCount + MediumCount + HardCount)
+                            FROM ExamGenerationRules
+                            WHERE ExamId = @NewId AND LOWER(ISNULL(TargetRole, 'All')) IN ('all', 'pharmacist')
+                        ), 0);
+                        DECLARE @AssistQs INT = ISNULL((
+                            SELECT SUM(EasyCount + MediumCount + HardCount)
+                            FROM ExamGenerationRules
+                            WHERE ExamId = @NewId AND LOWER(ISNULL(TargetRole, 'All')) IN ('all', 'assistant')
+                        ), 0);
+                        DECLARE @MaxQs INT = CASE WHEN @PharmaQs >= @AssistQs THEN @PharmaQs ELSE @AssistQs END;
+                        IF @MaxQs > 0
+                            UPDATE Exams SET TotalQuestionsToShow = @MaxQs WHERE Id = @NewId;
+                    END",
+                    new { NewId = newExamId }, transaction);
 
                 transaction.Commit();
 
@@ -1743,9 +1801,14 @@ WHERE U.Id = @UserId;";
 
             if (exam != null)
             {
-                // Load Rules
-                exam.GenerationRules = (await conn.QueryAsync<ExamGenerationRuleDto>(
-                    "SELECT * FROM ExamGenerationRules WHERE ExamId = @ExamId",
+                // Load Rules with CategoryName and TopicName so Edit.cshtml can pre-render selected topics immediately without race conditions
+                exam.GenerationRules = (await conn.QueryAsync<ExamGenerationRuleDto>(@"
+                    SELECT r.*, c.CategoryName, t.TopicName
+                    FROM ExamGenerationRules r
+                    LEFT JOIN Categories c ON r.CategoryId = c.Id
+                    LEFT JOIN Topics t ON r.TopicId = t.Id
+                    WHERE r.ExamId = @ExamId
+                    ORDER BY r.Id ASC",
                     new { ExamId = id })).ToList();
 
                 // Load Total Possible Questions in Bank (Linked to this Exam)
@@ -2282,16 +2345,36 @@ WHERE U.Id = @UserId;";
                 commandType: CommandType.StoredProcedure
             );
 
-            // Sync Rules: Delete existing and re-insert
+            // Sync Rules: Delete existing and re-insert (normalizing TopicId=0 -> NULL and preventing duplicate Category+Topic+Role entries)
             await conn.ExecuteAsync("DELETE FROM ExamGenerationRules WHERE ExamId = @Id", new { Id = dto.Id });
             if (dto.GenerationRules != null && dto.GenerationRules.Any())
             {
-                foreach (var rule in dto.GenerationRules)
+                var uniqueRules = dto.GenerationRules
+                    .Where(r => r != null && r.CategoryId > 0 && (r.EasyCount + r.MediumCount + r.HardCount >= 0))
+                    .GroupBy(r => (
+                        r.CategoryId,
+                        TopicId: (r.TopicId.HasValue && r.TopicId.Value > 0) ? r.TopicId : (int?)null,
+                        TargetRole: (r.TargetRole ?? "All").Trim().ToLowerInvariant()
+                    ))
+                    .Select(g => g.First())
+                    .ToList();
+
+                foreach (var rule in uniqueRules)
                 {
+                    int? normalizedTopicId = (rule.TopicId.HasValue && rule.TopicId.Value > 0) ? rule.TopicId : null;
                     await conn.ExecuteAsync(@"
                         INSERT INTO ExamGenerationRules (ExamId, CategoryId, TopicId, TargetRole, EasyCount, MediumCount, HardCount)
                         VALUES (@ExamId, @CategoryId, @TopicId, @TargetRole, @EasyCount, @MediumCount, @HardCount)",
-                        new { ExamId = dto.Id, rule.CategoryId, rule.TopicId, TargetRole = rule.TargetRole ?? "All", rule.EasyCount, rule.MediumCount, rule.HardCount });
+                        new
+                        {
+                            ExamId = dto.Id,
+                            rule.CategoryId,
+                            TopicId = normalizedTopicId,
+                            TargetRole = string.IsNullOrWhiteSpace(rule.TargetRole) ? "All" : rule.TargetRole.Trim(),
+                            EasyCount = Math.Max(0, rule.EasyCount),
+                            MediumCount = Math.Max(0, rule.MediumCount),
+                            HardCount = Math.Max(0, rule.HardCount)
+                        });
                 }
             }
 
@@ -4554,7 +4637,27 @@ DELETE FROM AspNetUsers WHERE Id = @UserId;",
                           WHERE sub.RoleName = rp.RoleName 
                             AND LOWER(sub.ControllerName) = 'admin' 
                             AND LOWER(sub.ActionName) = LOWER(childAction.ActionName)
-                      );");
+                      );
+
+                    -- Ensure NominationHistory & ExportNominationHistoryExcel permissions for Branch Manager, Branch Supervisor, and HR
+                    INSERT INTO RolePermissions (RoleName, ControllerName, ActionName, CanAccess, CanCreate, CanEdit, CanDelete)
+                    SELECT v.RoleName, 'Admin', v.ActionName, 1, 0, 0, 0
+                    FROM (VALUES
+                        ('Branch Manager', 'NominationHistory'),
+                        ('Branch Manager', 'ExportNominationHistoryExcel'),
+                        ('Branch Supervisor', 'NominationHistory'),
+                        ('Branch Supervisor', 'ExportNominationHistoryExcel'),
+                        ('HR', 'NominationHistory'),
+                        ('HR', 'ExportNominationHistoryExcel'),
+                        ('Human Resources', 'NominationHistory'),
+                        ('Human Resources', 'ExportNominationHistoryExcel')
+                    ) AS v(RoleName, ActionName)
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM RolePermissions sub
+                        WHERE LOWER(sub.RoleName) = LOWER(v.RoleName)
+                          AND LOWER(sub.ControllerName) = 'admin'
+                          AND LOWER(sub.ActionName) = LOWER(v.ActionName)
+                    );");
             }
             catch (Exception ex)
             {

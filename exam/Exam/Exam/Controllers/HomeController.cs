@@ -404,63 +404,8 @@ namespace Exam.Controllers
 
             profile.Certificates = finalCerts;
 
-            // 3. Fetch Student Assigned Exams & Quizzes
-            try
-            {
-                var allExams = (await _examService.GetStudentExamsByStudentIdAsync(userId))?.ToList() ?? new List<ExamDto>();
-                profile.Exams = allExams.Where(e => !e.ExamTitle.Contains("Quiz", StringComparison.OrdinalIgnoreCase)).ToList();
-                profile.UserShift = await _examService.GetUserShiftAsync(userId);
-
-                // Fetch Quizzes for student (from enrolled wave or direct exam assignments)
-                var quizzes = (await conn.QueryAsync<dynamic>(@"
-                    SELECT 
-                        e.Id,
-                        e.Title,
-                        e.Description,
-                        ISNULL(a.ScheduledStartTime, ISNULL(e.StartTime, GETDATE())) AS StartTime,
-                        ISNULL(a.ScheduledEndTime, ISNULL(e.EndTime, DATEADD(day, 30, GETDATE()))) AS EndTime,
-                        e.DurationInMinutes,
-                        e.PassPercentage,
-                        e.IsActive,
-                        e.WaveId,
-                        ISNULL(w.WaveName, N'عام / كل الويفات') AS WaveName,
-                        e.CategoryId,
-                        ISNULL(c.CategoryName, N'عام') AS CategoryName,
-                        e.TopicId,
-                        ISNULL(t.TopicName, N'موضوع عام') AS TopicName,
-                        ISNULL(e.TotalPoints, 10) AS TotalPoints,
-                        (SELECT COUNT(1) FROM dbo.ExamQuestions eq WITH (NOLOCK) WHERE eq.ExamId = e.Id) AS QuestionCount,
-                        uea.Status AS AttemptStatus,
-                        uea.Score AS AttemptScore,
-                        uea.Id AS AttemptId,
-                        uea.AttemptDate
-                    FROM dbo.Exams e WITH (NOLOCK)
-                    LEFT JOIN dbo.ExamAssignments a WITH (NOLOCK) ON a.ExamId = e.Id AND a.StudentId = @UserId
-                    LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON e.WaveId = w.Id
-                    LEFT JOIN dbo.Categories c WITH (NOLOCK) ON e.CategoryId = c.Id
-                    LEFT JOIN dbo.Topics t WITH (NOLOCK) ON e.TopicId = t.Id
-                    LEFT JOIN (
-                        SELECT ExamId, UserId, Status, Score, Id, AttemptDate,
-                               ROW_NUMBER() OVER (PARTITION BY ExamId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 ELSE 2 END, Id DESC) as rn
-                        FROM dbo.UserExamAttempts WITH (NOLOCK)
-                        WHERE UserId = @UserId
-                    ) uea ON e.Id = uea.ExamId AND uea.rn = 1
-                    WHERE e.IsActive = 1
-                      AND (e.IsQuiz = 1 OR e.ExamTypeId = 9 OR e.Title LIKE '%Quiz%')
-                      AND (
-                          a.StudentId = @UserId
-                          OR
-                          (e.WaveId IS NOT NULL AND e.WaveId IN (SELECT WaveId FROM dbo.UserWaves WITH (NOLOCK) WHERE UserId = @UserId AND (IsDeactivated IS NULL OR IsDeactivated = 0)))
-                      )
-                    ORDER BY e.StartTime DESC, e.Id DESC",
-                    new { UserId = userId })).ToList();
-
-                profile.Quizzes = quizzes;
-            }
-            catch { }
-
-            // 4. Fetch Student Active Wave & Continuous Assignments
-            // 4. Fetch Student Waves, Continuous Assignments & Companies
+            // 3. Determine Active Wave Enrollment First (Wave-Conditional Profile Visibility)
+            var activeWaveIds = new List<int>();
             try
             {
                 var myWaves = (await conn.QueryAsync<UserWaveItemViewModel>(@"
@@ -471,35 +416,100 @@ namespace Exam.Controllers
                         w.EndDate, 
                         w.Mode, 
                         w.IsOnline, 
+                        ISNULL(w.IsActive, 0) AS IsWaveActive,
                         ISNULL(uw.ApprovalStatus, 'Approved') AS ApprovalStatus, 
                         uw.JoinDate
                     FROM dbo.UserWaves uw WITH (NOLOCK)
                     INNER JOIN dbo.TrainingWaves w WITH (NOLOCK) ON uw.WaveId = w.Id
                     WHERE uw.UserId = @UserId
-                    ORDER BY w.StartDate DESC, uw.Id DESC", 
+                      AND ISNULL(uw.IsDeactivated, 0) = 0
+                      AND ISNULL(uw.IsActive, 1) = 1
+                      AND ISNULL(uw.ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                    ORDER BY ISNULL(w.IsActive, 0) DESC, w.StartDate DESC, uw.Id DESC", 
                     new { UserId = userId })).ToList();
 
-                profile.MyWaves = myWaves;
-
-                var waveIds = myWaves.Select(w => w.WaveId).Distinct().ToList();
-                var activeWaveNames = myWaves
-                    .Where(w => string.IsNullOrEmpty(w.ApprovalStatus) || w.ApprovalStatus.Equals("Approved", StringComparison.OrdinalIgnoreCase))
-                    .Select(w => w.WaveName)
-                    .Distinct()
+                var activeApprovedWaves = myWaves
+                    .Where(w => w.IsWaveActive
+                        && (string.IsNullOrEmpty(w.ApprovalStatus) || w.ApprovalStatus.Equals("Approved", StringComparison.OrdinalIgnoreCase))
+                        && (!w.EndDate.HasValue || w.EndDate.Value.Date >= DateTime.Today))
                     .ToList();
 
-                if (!activeWaveNames.Any())
-                    activeWaveNames = myWaves.Select(w => w.WaveName).Distinct().ToList();
+                profile.IsInActiveWave = activeApprovedWaves.Any();
+                profile.MyWaves = profile.IsInActiveWave ? activeApprovedWaves : new List<UserWaveItemViewModel>();
+                activeWaveIds = activeApprovedWaves.Select(w => w.WaveId).Distinct().ToList();
+                profile.ActiveWaveName = activeApprovedWaves.Any()
+                    ? string.Join(" | ", activeApprovedWaves.Select(w => w.WaveName).Distinct())
+                    : null;
+            }
+            catch { }
 
-                profile.ActiveWaveName = activeWaveNames.Count == 1 ? activeWaveNames.First() : string.Join(" | ", activeWaveNames);
+            // 4. Fetch Student Assigned Exams (Weekly Exams for everyone; Wave Exams + Quizzes + Assignments ONLY if in an active wave)
+            try
+            {
+                var allExams = (await _examService.GetStudentExamsByStudentIdAsync(userId))?.ToList() ?? new List<ExamDto>();
+                var nonQuizExams = allExams.Where(e => !e.ExamTitle.Contains("Quiz", StringComparison.OrdinalIgnoreCase)).ToList();
 
-                await conn.ExecuteAsync(@"
-                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'Description')
-                        ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
-                ");
-
-                if (waveIds.Any())
+                if (!profile.IsInActiveWave && nonQuizExams.Any())
                 {
+                    var waveExamIds = (await conn.QueryAsync<int>(
+                        "SELECT Id FROM dbo.Exams WITH (NOLOCK) WHERE WaveId IS NOT NULL AND WaveId > 0")).ToHashSet();
+                    nonQuizExams = nonQuizExams.Where(e => !waveExamIds.Contains(e.ExamId)).ToList();
+                }
+
+                profile.Exams = nonQuizExams;
+                profile.UserShift = await _examService.GetUserShiftAsync(userId);
+
+                if (profile.IsInActiveWave && activeWaveIds.Any())
+                {
+                    var quizzes = (await conn.QueryAsync<dynamic>(@"
+                        SELECT 
+                            e.Id,
+                            e.Title,
+                            e.Description,
+                            ISNULL(a.ScheduledStartTime, ISNULL(e.StartTime, GETDATE())) AS StartTime,
+                            ISNULL(a.ScheduledEndTime, ISNULL(e.EndTime, DATEADD(day, 30, GETDATE()))) AS EndTime,
+                            e.DurationInMinutes,
+                            e.PassPercentage,
+                            e.IsActive,
+                            e.WaveId,
+                            ISNULL(w.WaveName, N'عام / كل الويفات') AS WaveName,
+                            e.CategoryId,
+                            ISNULL(c.CategoryName, N'عام') AS CategoryName,
+                            e.TopicId,
+                            ISNULL(t.TopicName, N'موضوع عام') AS TopicName,
+                            ISNULL(e.TotalPoints, 10) AS TotalPoints,
+                            (SELECT COUNT(1) FROM dbo.ExamQuestions eq WITH (NOLOCK) WHERE eq.ExamId = e.Id) AS QuestionCount,
+                            uea.Status AS AttemptStatus,
+                            uea.Score AS AttemptScore,
+                            uea.Id AS AttemptId,
+                            uea.AttemptDate
+                        FROM dbo.Exams e WITH (NOLOCK)
+                        LEFT JOIN dbo.ExamAssignments a WITH (NOLOCK) ON a.ExamId = e.Id AND a.StudentId = @UserId
+                        LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON e.WaveId = w.Id
+                        LEFT JOIN dbo.Categories c WITH (NOLOCK) ON e.CategoryId = c.Id
+                        LEFT JOIN dbo.Topics t WITH (NOLOCK) ON e.TopicId = t.Id
+                        LEFT JOIN (
+                            SELECT ExamId, UserId, Status, Score, Id, AttemptDate,
+                                   ROW_NUMBER() OVER (PARTITION BY ExamId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 ELSE 2 END, Id DESC) as rn
+                            FROM dbo.UserExamAttempts WITH (NOLOCK)
+                            WHERE UserId = @UserId
+                        ) uea ON e.Id = uea.ExamId AND uea.rn = 1
+                        WHERE e.IsActive = 1
+                          AND (e.IsQuiz = 1 OR e.ExamTypeId = 9 OR e.Title LIKE '%Quiz%')
+                          AND (
+                              a.StudentId = @UserId
+                              OR (e.WaveId IS NOT NULL AND e.WaveId IN @ActiveWaveIds)
+                          )
+                        ORDER BY e.StartTime DESC, e.Id DESC",
+                        new { UserId = userId, ActiveWaveIds = activeWaveIds })).ToList();
+
+                    profile.Quizzes = quizzes;
+
+                    await conn.ExecuteAsync(@"
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'Description')
+                            ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
+                    ");
+
                     var assignments = (await conn.QueryAsync<dynamic>(@"
                         WITH RankedAttempts AS (
                             SELECT Id, AssignmentId, UserId, Status, Score, 
@@ -519,40 +529,19 @@ namespace Exam.Controllers
                         FROM dbo.Assignments a WITH (NOLOCK)
                         LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
                         LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
-                        WHERE (a.WaveId IN @WaveIds OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WITH (NOLOCK) WHERE UserId = @UserId))
+                        WHERE a.WaveId IN @ActiveWaveIds
                         ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
-                        new { WaveIds = waveIds, UserId = userId })).ToList();
+                        new { ActiveWaveIds = activeWaveIds, UserId = userId })).ToList();
 
                     profile.Assignments = assignments;
                 }
                 else
                 {
-                    var assignments = (await conn.QueryAsync<dynamic>(@"
-                        WITH RankedAttempts AS (
-                            SELECT Id, AssignmentId, UserId, Status, Score, 
-                                   TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
-                                   ROW_NUMBER() OVER (PARTITION BY AssignmentId, UserId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) as rn
-                            FROM dbo.StudentAssignmentAttempts WITH (NOLOCK)
-                            WHERE UserId = @UserId
-                        )
-                        SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
-                               a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
-                               ISNULL(w.WaveName, N'غير محدد') AS WaveName,
-                               att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
-                               ISNULL(att.TrainerComment, N'') AS TrainerComment,
-                               att.TrainerCommentUpdatedAt,
-                               ISNULL(att.TrainerCommentBy, N'') AS TrainerCommentBy,
-                               (CASE WHEN att.Status = 'Completed' THEN 1 ELSE 0 END) AS SubmissionsCount
-                        FROM dbo.Assignments a WITH (NOLOCK)
-                        LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
-                        INNER JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
-                        ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
-                        new { UserId = userId })).ToList();
-
-                    profile.Assignments = assignments;
+                    profile.Quizzes = new List<dynamic>();
+                    profile.Assignments = new List<dynamic>();
                 }
 
-                // Fetch Student Company Sessions / Companies
+                // Fetch Active/Upcoming Student Company Sessions (only if assigned & not rejected/replaced)
                 var myCompanies = (await conn.QueryAsync<UserCompanySessionItemViewModel>(@"
                     SELECT DISTINCT
                         s.Id AS SessionId,
@@ -567,9 +556,10 @@ namespace Exam.Controllers
                     LEFT JOIN dbo.CompanyTrainees ct WITH (NOLOCK) ON cst.CompanyTraineeId = ct.Id
                     INNER JOIN dbo.AttendanceSessions s WITH (NOLOCK) ON cst.SessionId = s.Id
                     LEFT JOIN dbo.Companies c WITH (NOLOCK) ON s.CompanyId = c.Id
-                    WHERE cst.UserId = @UserId 
+                    WHERE (cst.UserId = @UserId 
                        OR (@UserCode <> '' AND ct.UserCode = @UserCode)
-                       OR (@Email <> '' AND ct.Email = @Email)
+                       OR (@Email <> '' AND ct.Email = @Email))
+                      AND ISNULL(cst.ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
                     ORDER BY s.SessionDate DESC, s.Id DESC",
                     new { UserId = userId, UserCode = userCode ?? "", Email = profile.Email ?? "" })).ToList();
 

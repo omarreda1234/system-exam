@@ -135,8 +135,9 @@
                         <div class="flex flex-wrap gap-2.5 mt-3 justify-start">
                             @if (!string.IsNullOrEmpty((string)q.CriteriaActiveIngredient))
                             {
+                                var formattedIng = ((string)q.CriteriaActiveIngredient).Replace("||", " أو ");
                                 <span class="bg-purple-50 text-purple-700 border border-purple-200 rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fas fa-flask text-purple-500"></i> Active Ingredient: @q.CriteriaActiveIngredient
+                                    <i class="fas fa-flask text-purple-500"></i> Active Ingredient: @formattedIng
                                 </span>
                             }
                             @if (!string.IsNullOrEmpty((string)q.CriteriaManufacturer))

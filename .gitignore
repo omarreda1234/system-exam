@@ -2,6 +2,8 @@
 .vs/
 [Db]in/
 [Oo]bj/
+publish/
+**/publish/
 *.user
 *.suo
 *.userosscache

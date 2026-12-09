@@ -114,7 +114,34 @@ namespace Exam.Controllers
                 return View(m);
             }
 
-            var examId = await _examService.CreateExamWithQuestionsAsync(m);
+            int examId;
+            if (m.Id > 0)
+            {
+                var updated = new adminExamDto
+                {
+                    Id = m.Id,
+                    Title = m.Title,
+                    Description = m.Description,
+                    StartTime = m.StartTime ?? DateTime.Now,
+                    EndTime = m.EndTime ?? DateTime.Now.AddHours(1),
+                    DurationInMinutes = m.Duration ?? 0,
+                    PassPercentage = m.PassPercentage ?? 0,
+                    IsActive = m.IsActive,
+                    IsGraded = m.IsGraded,
+                    WaveId = m.WaveId,
+                    ExamTypeId = m.ExamTypeId,
+                    TotalQuestionsToShow = m.TotalQuestionsToShow,
+                    ShowQuestionOverview = m.ShowQuestionOverview,
+                    IsFinalExam = m.IsFinalExam,
+                    GenerationRules = m.GenerationRules
+                };
+                await _examService.UpdateExamAsync(updated);
+                examId = m.Id;
+            }
+            else
+            {
+                examId = await _examService.CreateExamWithQuestionsAsync(m);
+            }
 
             string siteUrl = $"{Request.Scheme}://{Request.Host}";
             int assignedCount = await _examService.AutoAssignExamStudentsAsync(examId, siteUrl);

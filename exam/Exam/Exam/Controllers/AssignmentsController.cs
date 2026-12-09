@@ -39,7 +39,164 @@ namespace Exam.Controllers
                         ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                    ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CriteriaActiveIngredient NVARCHAR(MAX) NULL;
                 ");
+
+                await conn.ExecuteAsync(@"
+CREATE OR ALTER PROCEDURE dbo.sp_GradeAssignmentAttempt
+    @AttemptId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    DECLARE @AnswerId INT;
+    DECLARE @QuestionId INT;
+    DECLARE @QuestionType NVARCHAR(50);
+    DECLARE @Points DECIMAL(5,2);
+    DECLARE @SelectedItemNos NVARCHAR(MAX);
+    
+    DECLARE @CategoryName NVARCHAR(200);
+    DECLARE @GroupName NVARCHAR(200);
+    DECLARE @SubcategoryName NVARCHAR(200);
+    DECLARE @RequiredItemsCount INT;
+    
+    DECLARE @CorrectItemNo NVARCHAR(100);
+
+    DECLARE @CriteriaActiveIngredient NVARCHAR(MAX);
+    DECLARE @CriteriaManufacturer NVARCHAR(500);
+    DECLARE @CriteriaProductForm NVARCHAR(200);
+    DECLARE @CriteriaPriceMin DECIMAL(18,2);
+    DECLARE @CriteriaPriceMax DECIMAL(18,2);
+    DECLARE @CriteriaPriceOp NVARCHAR(10);
+    DECLARE @CriteriaKeyFeature NVARCHAR(MAX);
+    DECLARE @CriteriaHowToUse NVARCHAR(MAX);
+    
+    DECLARE @IsCorrect BIT;
+    DECLARE @EarnedPoints DECIMAL(5,2);
+    
+    DECLARE AnswerCursor CURSOR FOR 
+    SELECT 
+        a.Id, a.QuestionId, q.QuestionType, q.Points, a.SelectedItemNos,
+        q.CategoryName, q.GroupName, q.SubcategoryName, q.RequiredItemsCount, q.CorrectItemNo,
+        q.CriteriaActiveIngredient, q.CriteriaManufacturer, q.CriteriaProductForm,
+        q.CriteriaPriceMin, q.CriteriaPriceMax, q.CriteriaPriceOp, q.CriteriaKeyFeature, q.CriteriaHowToUse
+    FROM dbo.StudentAssignmentAnswers a
+    INNER JOIN dbo.AssignmentQuestions q ON a.QuestionId = q.Id
+    WHERE a.AttemptId = @AttemptId;
+    
+    OPEN AnswerCursor;
+    FETCH NEXT FROM AnswerCursor INTO 
+        @AnswerId, @QuestionId, @QuestionType, @Points, @SelectedItemNos,
+        @CategoryName, @GroupName, @SubcategoryName, @RequiredItemsCount, @CorrectItemNo,
+        @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm,
+        @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse;
+        
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        SET @IsCorrect = 0;
+        SET @EarnedPoints = 0.00;
+        
+        IF @QuestionType = 'CategorySelect'
+        BEGIN
+            DECLARE @MatchedCount INT = 0;
+            SELECT @MatchedCount = COUNT(DISTINCT i.No_)
+            FROM STRING_SPLIT(@SelectedItemNos, ',') s
+            INNER JOIN dbo.Items i ON LTRIM(RTRIM(s.value)) = i.No_
+            WHERE i.[Storage Instructions] = @CategoryName
+              AND i.[Incentive value] = @GroupName
+              AND i.Color = @SubcategoryName;
+              
+            IF @RequiredItemsCount > 0
+            BEGIN
+                IF @MatchedCount >= @RequiredItemsCount
+                BEGIN
+                    SET @IsCorrect = 1;
+                    SET @EarnedPoints = @Points;
+                END
+                ELSE
+                BEGIN
+                    SET @EarnedPoints = CAST(@MatchedCount AS DECIMAL(5,2)) / CAST(@RequiredItemsCount AS DECIMAL(5,2)) * @Points;
+                    IF @MatchedCount > 0 SET @IsCorrect = 1;
+                END
+            END
+        END
+        ELSE IF @QuestionType = 'ItemDefinitionMatch'
+        BEGIN
+            IF LTRIM(RTRIM(@SelectedItemNos)) = LTRIM(RTRIM(@CorrectItemNo))
+            BEGIN
+                SET @IsCorrect = 1;
+                SET @EarnedPoints = @Points;
+            END
+        END
+        ELSE IF @QuestionType = 'CriteriaMatch'
+        BEGIN
+            DECLARE @CriteriaMatchedCount INT = 0;
+            SELECT @CriteriaMatchedCount = COUNT(DISTINCT i.No_)
+            FROM STRING_SPLIT(@SelectedItemNos, ',') s
+            INNER JOIN dbo.Items i ON LTRIM(RTRIM(s.value)) = i.No_
+            WHERE 
+                (
+                    @CriteriaActiveIngredient IS NULL
+                    OR LTRIM(RTRIM(@CriteriaActiveIngredient)) = ''
+                    OR EXISTS (
+                        SELECT 1
+                        FROM STRING_SPLIT(REPLACE(@CriteriaActiveIngredient, '||', NCHAR(31)), NCHAR(31)) ing
+                        WHERE LTRIM(RTRIM(ing.value)) <> ''
+                          AND i.[Active Ingredient] LIKE '%' + LTRIM(RTRIM(ing.value)) + '%'
+                    )
+                )
+                AND (@CriteriaManufacturer IS NULL OR @CriteriaManufacturer = '' OR i.[Manufacturer Name] LIKE '%' + @CriteriaManufacturer + '%')
+                AND (@CriteriaProductForm IS NULL OR @CriteriaProductForm = '' OR i.[Form Type] LIKE '%' + @CriteriaProductForm + '%')
+                AND (@CriteriaHowToUse IS NULL OR @CriteriaHowToUse = '' OR i.[Original Vendor Item No_] LIKE '%' + @CriteriaHowToUse + '%')
+                AND (@CriteriaKeyFeature IS NULL OR @CriteriaKeyFeature = '' OR i.[Block Reason] LIKE '%' + @CriteriaKeyFeature + '%')
+                AND (
+                    @CriteriaPriceMin IS NULL 
+                    OR (@CriteriaPriceOp = '>=' AND ISNULL(i.[Unit Price], 0) >= @CriteriaPriceMin)
+                    OR (@CriteriaPriceOp = '<=' AND ISNULL(i.[Unit Price], 0) <= @CriteriaPriceMin)
+                    OR (@CriteriaPriceOp = '=' AND ISNULL(i.[Unit Price], 0) = @CriteriaPriceMin)
+                    OR (@CriteriaPriceOp = '>' AND ISNULL(i.[Unit Price], 0) > @CriteriaPriceMin)
+                    OR (@CriteriaPriceOp = '<' AND ISNULL(i.[Unit Price], 0) < @CriteriaPriceMin)
+                    OR (@CriteriaPriceOp = 'BETWEEN' AND ISNULL(i.[Unit Price], 0) >= @CriteriaPriceMin AND (@CriteriaPriceMax IS NULL OR ISNULL(i.[Unit Price], 0) <= @CriteriaPriceMax))
+                );
+
+            IF @RequiredItemsCount > 0
+            BEGIN
+                IF @CriteriaMatchedCount >= @RequiredItemsCount
+                BEGIN
+                    SET @IsCorrect = 1;
+                    SET @EarnedPoints = @Points;
+                END
+                ELSE
+                BEGIN
+                    SET @EarnedPoints = CAST(@CriteriaMatchedCount AS DECIMAL(5,2)) / CAST(@RequiredItemsCount AS DECIMAL(5,2)) * @Points;
+                    IF @CriteriaMatchedCount > 0 SET @IsCorrect = 1;
+                END
+            END
+        END
+        
+        UPDATE dbo.StudentAssignmentAnswers
+        SET IsCorrect = @IsCorrect, EarnedPoints = @EarnedPoints
+        WHERE Id = @AnswerId;
+        
+        FETCH NEXT FROM AnswerCursor INTO 
+            @AnswerId, @QuestionId, @QuestionType, @Points, @SelectedItemNos,
+            @CategoryName, @GroupName, @SubcategoryName, @RequiredItemsCount, @CorrectItemNo,
+            @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm,
+            @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse;
+    END;
+    
+    CLOSE AnswerCursor;
+    DEALLOCATE AnswerCursor;
+    
+    DECLARE @TotalScore DECIMAL(5,2);
+    SELECT @TotalScore = SUM(EarnedPoints) FROM dbo.StudentAssignmentAnswers WHERE AttemptId = @AttemptId;
+    
+    UPDATE dbo.StudentAssignmentAttempts
+    SET Score = ISNULL(@TotalScore, 0.00),
+        EndTime = ISNULL(EndTime, GETDATE()),
+        Status = 'Completed'
+    WHERE Id = @AttemptId;
+END;");
                 _assignmentFeedbackColumnsEnsured = true;
             }
             catch { }

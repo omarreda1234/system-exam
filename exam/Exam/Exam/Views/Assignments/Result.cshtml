@@ -233,7 +233,8 @@
                         <div class="flex flex-wrap gap-2 mt-2">
                             @if (!string.IsNullOrEmpty((string)r.CriteriaActiveIngredient))
                             {
-                                <span class="bg-purple-50 text-purple-700 rounded-lg px-2.5 py-1 text-xs font-semibold border border-purple-100">Active Ingredient: @r.CriteriaActiveIngredient</span>
+                                var formattedIngResult = ((string)r.CriteriaActiveIngredient).Replace("||", " أو ");
+                                <span class="bg-purple-50 text-purple-700 rounded-lg px-2.5 py-1 text-xs font-semibold border border-purple-100">Active Ingredient: @formattedIngResult</span>
                             }
                             @if (!string.IsNullOrEmpty((string)r.CriteriaManufacturer))
                             {

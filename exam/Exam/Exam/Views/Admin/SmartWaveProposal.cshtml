@@ -1450,7 +1450,9 @@
             const selectedBranches = [];
             $('input[name="branchFilter"]:checked').each(function () {
                 selectedBranches.push(parseInt($(this).val()));
+                
             });
+
 
             const daysVal = parseInt($('#filterDays').val());
             let capacity = parseInt($('#capacityInput').val()) || 50;

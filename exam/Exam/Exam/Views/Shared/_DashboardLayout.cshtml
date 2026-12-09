@@ -784,7 +784,7 @@
                     }
 
                     <!-- 6. Wave Operations -->
-                    @if (HasAccess("Admin", "Waves") || HasAccess("Admin", "SmartWaveProposal") || HasAccess("Admin", "Assignments") || HasAccess("Admin", "LiveMonitor"))
+                    @if (HasAccess("Admin", "Waves") || HasAccess("Admin", "SmartWaveProposal") || HasAccess("Admin", "Assignments") || HasAccess("Admin", "LiveMonitor") || HasAccess("Admin", "NominationHistory") || User.IsInRole("Branch Manager") || User.IsInRole("Branch Supervisor"))
                     {
                         <div class="nav-group">
                             <button type="button" onclick="toggleNavGroup('group-waves', this)"
@@ -849,7 +849,7 @@
                                         </a>
                                     </li>
                                 }
-                                @if (HasAccess("Admin", "Waves") || User.IsInRole("Admin"))
+                                @if (HasAccess("Admin", "NominationHistory") || HasAccess("Admin", "Waves") || User.IsInRole("Admin") || User.IsInRole("Branch Manager") || User.IsInRole("Branch Supervisor"))
                                 {
                                     <li>
                                         <a href="@Url.Action("NominationHistory", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "nominationhistory")">

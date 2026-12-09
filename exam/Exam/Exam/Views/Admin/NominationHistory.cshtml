@@ -4,7 +4,12 @@
     Layout = "~/Views/Shared/_DashboardLayout.cshtml";
 
     var stats = ViewBag.Stats;
+    var waves = ViewBag.Waves as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+    var companies = ViewBag.Companies as List<string> ?? new List<string>();
     var branches = ViewBag.Branches as List<string> ?? new List<string>();
+
+    int waveTabCount = ViewBag.WaveTabCount ?? 0;
+    int companyTabCount = ViewBag.CompanyTabCount ?? 0;
     int totalCount = ViewBag.TotalCount ?? 0;
     int currentPageNum = ViewBag.Page ?? 1;
     int pageSize = ViewBag.PageSize ?? 30;
@@ -12,11 +17,17 @@
 
     string currentSearch = ViewBag.Search ?? "";
     string currentAction = ViewBag.ActionType ?? "All";
-    string currentEntity = ViewBag.EntityType ?? "All";
+    string currentEntity = ViewBag.EntityType ?? "Wave";
+    int currentWaveId = ViewBag.WaveId ?? 0;
+    string currentCompany = ViewBag.CompanyName ?? "All";
     string currentBranch = ViewBag.Branch ?? "All";
     string currentDate = ViewBag.Date ?? "";
     string currentFromDate = ViewBag.FromDate ?? "";
     string currentToDate = ViewBag.ToDate ?? "";
+
+    bool isWaveTab = !string.Equals(currentEntity, "CompanySession", StringComparison.OrdinalIgnoreCase);
+    bool isBranchScoped = ViewBag.IsBranchScoped ?? false;
+    var allowedBranches = ViewBag.AllowedBranches as List<string> ?? new List<string>();
 }
 
 <div class="space-y-6 animate-in fade-in duration-500" dir="ltr">
@@ -24,48 +35,76 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-brand-500/5 rounded-full blur-3xl pointer-events-none"></div>
         <div class="flex items-center gap-4 relative z-10">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600 to-emerald-500 text-white flex items-center justify-center text-2xl shadow-lg shadow-brand-500/20 shrink-0">
-                <i class="fas fa-history"></i>
+            <div class="w-14 h-14 rounded-2xl @(isWaveTab ? "bg-gradient-to-tr from-brand-600 to-emerald-500 shadow-brand-500/20" : "bg-gradient-to-tr from-indigo-600 to-violet-500 shadow-indigo-500/20") text-white flex items-center justify-center text-2xl shadow-lg shrink-0">
+                <i class="fas @(isWaveTab ? "fa-layer-group" : "fa-building")"></i>
             </div>
             <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">Nomination & Approvals Audit Trail</h1>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 border border-brand-200/50">Audit Trail</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                        @(isWaveTab ? "Waves Nomination History" : "Companies Nomination History")
+                    </h1>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black @(isWaveTab ? "bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 border-brand-200/50" : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 border-indigo-200/50") border">
+                        @(isWaveTab ? "Wave 17+" : "Company Sessions")
+                    </span>
+                    @if (isBranchScoped && allowedBranches.Any())
+                    {
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/60">
+                            <i class="fas fa-store mr-1"></i> @string.Join(" • ", allowedBranches)
+                        </span>
+                    }
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-                    Track and document all branch nomination decisions (Approval, Rejection, and Replacement) for Waves and Company Sessions with full date & time audit.
+                    @(isWaveTab
+                        ? "Dedicated audit log for Training Waves nominations, approvals, rejections, and replacements (starting from Wave 17)."
+                        : "Dedicated audit log for Company Training Sessions nominations, approvals, rejections, and replacements.")
                 </p>
             </div>
         </div>
 
         <div class="flex items-center gap-3 relative z-10">
-            <a href="@Url.Action("ExportNominationHistoryExcel", new { search = currentSearch, actionType = currentAction, entityType = currentEntity, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })" 
+            <a href="@Url.Action("ExportNominationHistoryExcel", new { entityType = currentEntity, waveId = currentWaveId, companyName = currentCompany, search = currentSearch, actionType = currentAction, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })"
+               data-no-iframe="true"
                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-black shadow-md shadow-emerald-600/20 transition-all flex items-center gap-2">
                 <i class="fas fa-file-excel text-sm"></i>
-                <span>Export Excel</span>
+                <span>Export @(isWaveTab ? "Waves" : "Companies") Excel</span>
             </a>
-            <button type="button" onclick="window.location.reload()" 
-                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all" 
+            <button type="button" onclick="window.location.reload()"
+                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all"
                     title="Refresh Data">
                 <i class="fas fa-sync-alt"></i>
             </button>
         </div>
     </div>
 
-    <!-- KPI Metric Cards -->
+    <!-- Separate History Mode Switcher: Waves History vs Companies History -->
+    <div class="inline-flex flex-wrap items-center gap-2 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+        <a href="@Url.Action("NominationHistory", new { entityType = "Wave" })"
+           class="px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2.5 @(isWaveTab ? "bg-brand-600 text-white shadow-md shadow-brand-600/25" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+            <i class="fas fa-layer-group"></i>
+            <span>Waves History (سجل الويفات)</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black @(isWaveTab ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300")">@waveTabCount</span>
+        </a>
+
+        <a href="@Url.Action("NominationHistory", new { entityType = "CompanySession" })"
+           class="px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2.5 @(!isWaveTab ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+            <i class="fas fa-building"></i>
+            <span>Companies History (سجل الشركات)</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black @(!isWaveTab ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300")">@companyTabCount</span>
+        </a>
+    </div>
+
+    <!-- KPI Metric Cards (Scoped to Active Tab) -->
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <!-- Total -->
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-lg shrink-0">
                 <i class="fas fa-list-check"></i>
             </div>
             <div>
-                <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Operations</p>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">@(isWaveTab ? "Wave Records" : "Company Records")</p>
                 <h3 class="text-2xl font-black text-slate-900 dark:text-white">@(stats?.TotalCount ?? 0)</h3>
             </div>
         </div>
 
-        <!-- Approved -->
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0">
                 <i class="fas fa-check-circle"></i>
@@ -76,7 +115,6 @@
             </div>
         </div>
 
-        <!-- Rejected -->
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg shrink-0">
                 <i class="fas fa-times-circle"></i>
@@ -87,7 +125,6 @@
             </div>
         </div>
 
-        <!-- Replaced -->
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0">
                 <i class="fas fa-exchange-alt"></i>
@@ -98,7 +135,6 @@
             </div>
         </div>
 
-        <!-- Pending -->
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">
                 <i class="fas fa-clock"></i>
@@ -110,52 +146,89 @@
         </div>
     </div>
 
-    <!-- Advanced Filter Bar -->
+    <!-- Dedicated Filter Bar (Wave / Company Name / Branch / Decision / Date) -->
     <div class="bg-white dark:bg-slate-900 p-6 rounded-[24px] border border-slate-200 dark:border-slate-800 shadow-sm">
         <form method="get" action="@Url.Action("NominationHistory")" id="filterForm" class="space-y-4">
+            <input type="hidden" name="entityType" value="@currentEntity" />
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- Search Input -->
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Search by Name / Code / Course / Actor:</label>
-                    <div class="relative">
-                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                        <input type="text" name="search" value="@currentSearch" placeholder="Search trainee, code, wave, company..." 
-                               class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+                @if (isWaveTab)
+                {
+                    <!-- Wave Filter -->
+                    <div>
+                        <label class="block text-[11px] font-bold text-brand-600 dark:text-brand-400 mb-1.5 flex items-center gap-1.5">
+                            <i class="fas fa-layer-group"></i> Filter by Wave (الويف):
+                        </label>
+                        <select name="waveId" onchange="this.form.submit()" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                            <option value="0" selected="@(currentWaveId == 0)">All Waves (Wave 17+)</option>
+                            @foreach (var w in waves)
+                            {
+                                int wid = (int)w.Id;
+                                string wname = (string)w.WaveName;
+                                <option value="@wid" selected="@(currentWaveId == wid)">@wname</option>
+                            }
+                        </select>
                     </div>
+                }
+                else
+                {
+                    <!-- Company Name Filter -->
+                    <div>
+                        <label class="block text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1.5 flex items-center gap-1.5">
+                            <i class="fas fa-building"></i> Filter by Company (اسم الشركة):
+                        </label>
+                        <select name="companyName" onchange="this.form.submit()" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="All" selected="@(currentCompany == "All")">All Companies (كل الشركات)</option>
+                            @foreach (var c in companies)
+                            {
+                                <option value="@c" selected="@(string.Equals(currentCompany, c, StringComparison.OrdinalIgnoreCase))">@c</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <!-- Branch Filter -->
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Branch (الفرع):</label>
+                    @if (isBranchScoped && branches.Count == 1)
+                    {
+                        <div class="w-full px-4 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                            <i class="fas fa-lock text-brand-500 text-[10px]"></i>
+                            <span>@branches[0]</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <select name="branch" onchange="this.form.submit()" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                            <option value="All" selected="@(currentBranch == "All")">@(isBranchScoped ? "All My Branches (فروعي)" : "All Branches")</option>
+                            @foreach (var b in branches)
+                            {
+                                <option value="@b" selected="@(currentBranch == b)">@b</option>
+                            }
+                        </select>
+                    }
                 </div>
 
                 <!-- Action Type Filter -->
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Action / Decision:</label>
-                    <select name="actionType" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                        <option value="All" selected="@(currentAction == "All")">All Actions</option>
-                        <option value="Approved" selected="@(currentAction == "Approved")">Approved</option>
-                        <option value="Rejected" selected="@(currentAction == "Rejected")">Rejected</option>
-                        <option value="Replaced" selected="@(currentAction == "Replaced")">Replaced</option>
-                        <option value="Pending" selected="@(currentAction == "Pending")">Pending Approval</option>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Status / Decision (الحالة):</label>
+                    <select name="actionType" onchange="this.form.submit()" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                        <option value="All" selected="@(currentAction == "All")">All Statuses (الكل)</option>
+                        <option value="Approved" selected="@(currentAction == "Approved")">Approved (تم التأكيد)</option>
+                        <option value="Pending" selected="@(currentAction == "Pending")">Pending (مرشح - في انتظار التأكيد)</option>
+                        <option value="Rejected" selected="@(currentAction == "Rejected")">Rejected (مرفوض)</option>
+                        <option value="Replaced" selected="@(currentAction == "Replaced")">Replaced (تم الاستبدال)</option>
                     </select>
                 </div>
 
-                <!-- Entity Type Filter -->
+                <!-- Search Input -->
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Course / Session Type:</label>
-                    <select name="entityType" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                        <option value="All" selected="@(currentEntity == "All")">All (Waves & Company Sessions)</option>
-                        <option value="Wave" selected="@(currentEntity == "Wave")">Wave Sessions</option>
-                        <option value="CompanySession" selected="@(currentEntity == "CompanySession")">Company Sessions</option>
-                    </select>
-                </div>
-
-                <!-- Branch Filter -->
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Branch:</label>
-                    <select name="branch" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                        <option value="All" selected="@(currentBranch == "All")">All Branches</option>
-                        @foreach (var b in branches)
-                        {
-                            <option value="@b" selected="@(currentBranch == b)">@b</option>
-                        }
-                    </select>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Search Trainee / Code / Actor:</label>
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" name="search" value="@currentSearch" placeholder="@(isWaveTab ? "Search trainee, code, actor..." : "Search trainee, company, session...")"
+                               class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+                    </div>
                 </div>
             </div>
 
@@ -163,30 +236,30 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800/60 items-end">
                 <div>
                     <label class="block text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1.5 flex items-center gap-1.5">
-                        <i class="far fa-calendar-day"></i> Filter by Specific Date:
+                        <i class="far fa-calendar-day"></i> Specific Date (تاريخ محدد):
                     </label>
-                    <input type="date" name="date" value="@currentDate" 
+                    <input type="date" name="date" value="@currentDate" onchange="this.form.submit()"
                            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">From Date:</label>
-                    <input type="date" name="fromDate" value="@currentFromDate" 
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">From Date (من تاريخ):</label>
+                    <input type="date" name="fromDate" value="@currentFromDate"
                            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">To Date:</label>
-                    <input type="date" name="toDate" value="@currentToDate" 
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">To Date (إلى تاريخ):</label>
+                    <input type="date" name="toDate" value="@currentToDate"
                            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <button type="submit" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md shadow-brand-600/20 transition-all flex items-center justify-center gap-2">
+                    <button type="submit" class="flex-1 py-2.5 @(isWaveTab ? "bg-brand-600 hover:bg-brand-700 shadow-brand-600/20" : "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20") active:scale-95 text-white rounded-xl text-xs font-black shadow-md transition-all flex items-center justify-center gap-2">
                         <i class="fas fa-filter text-xs"></i>
                         <span>Apply Filter</span>
                     </button>
-                    <a href="@Url.Action("NominationHistory")" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all text-center" title="Reset Filters">
+                    <a href="@Url.Action("NominationHistory", new { entityType = currentEntity })" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all text-center" title="Reset Filters">
                         <i class="fas fa-undo"></i>
                     </a>
                 </div>
@@ -198,8 +271,10 @@
     <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         <div class="p-5 px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-xs font-black text-slate-800 dark:text-white">Operations Logs (@totalCount records)</span>
+                <span class="w-2.5 h-2.5 rounded-full @(isWaveTab ? "bg-emerald-500" : "bg-indigo-500") animate-pulse"></span>
+                <span class="text-xs font-black text-slate-800 dark:text-white">
+                    @(isWaveTab ? "Waves Nomination Logs" : "Companies Nomination Logs") (@totalCount records)
+                </span>
             </div>
             <span class="text-[11px] text-slate-400 font-bold">Page @currentPageNum of @totalPages</span>
         </div>
@@ -210,7 +285,15 @@
                     <tr class="bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-slate-400 font-black text-[10px] uppercase tracking-wider">
                         <th class="py-4 px-6">Trainee / Candidate</th>
                         <th class="py-4 px-4">Branch</th>
-                        <th class="py-4 px-4">Course / Session</th>
+                        @if (isWaveTab)
+                        {
+                            <th class="py-4 px-4">Training Wave</th>
+                        }
+                        else
+                        {
+                            <th class="py-4 px-4">Company</th>
+                            <th class="py-4 px-4">Session / Course</th>
+                        }
                         <th class="py-4 px-4">Decision</th>
                         <th class="py-4 px-4">Reason / Replacement</th>
                         <th class="py-4 px-4">Actioned By</th>
@@ -221,9 +304,11 @@
                     @if (Model == null || !Model.Any())
                     {
                         <tr>
-                            <td colspan="7" class="py-16 text-center text-slate-400">
+                            <td colspan="@(isWaveTab ? 7 : 8)" class="py-16 text-center text-slate-400">
                                 <i class="far fa-folder-open text-3xl mb-3 opacity-40 block"></i>
-                                No records match the selected search and filter criteria.
+                                @(isWaveTab
+                                    ? "No Wave nomination records match the selected filter criteria."
+                                    : "No Company session nomination records match the selected filter criteria.")
                             </td>
                         </tr>
                     }
@@ -232,7 +317,6 @@
                         foreach (var row in Model)
                         {
                             string action = (string)row.Action;
-                            string entityType = (string)row.EntityType;
                             DateTime actionDate = (DateTime)row.ActionDate;
                             string reason = (string)row.ActionReason;
                             string repName = (string)row.ReplacementTraineeName;
@@ -265,26 +349,31 @@
                                     </span>
                                 </td>
 
-                                <!-- Course / Session Details -->
-                                <td class="py-3.5 px-4">
-                                    <div>
-                                        <p class="font-black text-slate-800 dark:text-slate-200">@row.EntityName</p>
-                                        <div class="flex items-center gap-1.5 mt-0.5">
-                                            @if (entityType == "Wave")
-                                             {
-                                                <span class="px-2 py-0.5 rounded text-[9px] font-black bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 border border-brand-200/50">
-                                                    <i class="fas fa-layer-group text-[8px] mr-1"></i> Wave Session
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="px-2 py-0.5 rounded text-[9px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200/50">
-                                                    <i class="fas fa-building text-[8px] mr-1"></i> Company: @(row.CompanyName ?? "General")
-                                                </span>
-                                            }
-                                        </div>
-                                    </div>
-                                </td>
+                                @if (isWaveTab)
+                                {
+                                    <!-- Training Wave -->
+                                    <td class="py-3.5 px-4">
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-black bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-400 border border-brand-200/60 dark:border-brand-800">
+                                            <i class="fas fa-layer-group text-[9px]"></i>
+                                            @(row.EntityName ?? "--")
+                                        </span>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <!-- Company Name -->
+                                    <td class="py-3.5 px-4">
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-black bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800">
+                                            <i class="fas fa-building text-[9px]"></i>
+                                            @(row.CompanyName ?? "General")
+                                        </span>
+                                    </td>
+
+                                    <!-- Session Name -->
+                                    <td class="py-3.5 px-4">
+                                        <span class="font-bold text-slate-800 dark:text-slate-200">@(row.EntityName ?? "--")</span>
+                                    </td>
+                                }
 
                                 <!-- Action / Status Badge -->
                                 <td class="py-3.5 px-4">
@@ -366,7 +455,7 @@
                 <div class="flex items-center gap-1.5">
                     @if (currentPageNum > 1)
                     {
-                        <a href="@Url.Action("NominationHistory", new { page = currentPageNum - 1, search = currentSearch, actionType = currentAction, entityType = currentEntity, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })" 
+                        <a href="@Url.Action("NominationHistory", new { page = currentPageNum - 1, entityType = currentEntity, waveId = currentWaveId, companyName = currentCompany, search = currentSearch, actionType = currentAction, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })"
                            class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-all">
                             Previous
                         </a>
@@ -374,15 +463,15 @@
 
                     @for (int i = Math.Max(1, currentPageNum - 2); i <= Math.Min(totalPages, currentPageNum + 2); i++)
                     {
-                        <a href="@Url.Action("NominationHistory", new { page = i, search = currentSearch, actionType = currentAction, entityType = currentEntity, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })" 
-                           class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black transition-all @(i == currentPageNum ? "bg-brand-600 text-white shadow-md shadow-brand-600/20" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100")">
+                        <a href="@Url.Action("NominationHistory", new { page = i, entityType = currentEntity, waveId = currentWaveId, companyName = currentCompany, search = currentSearch, actionType = currentAction, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })"
+                           class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black transition-all @(i == currentPageNum ? (isWaveTab ? "bg-brand-600 text-white shadow-md shadow-brand-600/20" : "bg-indigo-600 text-white shadow-md shadow-indigo-600/20") : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100")">
                             @i
                         </a>
                     }
 
                     @if (currentPageNum < totalPages)
                     {
-                        <a href="@Url.Action("NominationHistory", new { page = currentPageNum + 1, search = currentSearch, actionType = currentAction, entityType = currentEntity, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })" 
+                        <a href="@Url.Action("NominationHistory", new { page = currentPageNum + 1, entityType = currentEntity, waveId = currentWaveId, companyName = currentCompany, search = currentSearch, actionType = currentAction, branch = currentBranch, date = currentDate, fromDate = currentFromDate, toDate = currentToDate })"
                            class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-all">
                             Next
                         </a>
