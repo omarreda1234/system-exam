@@ -11249,7 +11249,9 @@ ORDER BY U.UserName ASC";
                 LEFT JOIN AspNetUserRoles ur ON u.Id = ur.UserId
                 LEFT JOIN AspNetRoles r ON ur.RoleId = r.Id
                 WHERE ISNULL(u.IsActive, 1) = 1
-                ORDER BY CASE WHEN r.Name = 'Branch Supervisor' THEN 0 ELSE 1 END, u.FullName, u.UserName")).ToList();
+                ORDER BY u.FullName, u.UserName"))
+                .OrderBy(u => string.Equals((string)(u.RoleName ?? ""), "Branch Supervisor", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ToList();
 
             ViewBag.AllSupervisors = allCandidateUsers;
             ViewBag.AllSupervisorUsers = allCandidateUsers;
