@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "New Come - Registration Requests";
     Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    var activeWeeklyExams = ViewBag.ActiveWeeklyExams as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
 }
 
 <div class="min-h-screen pb-20">
@@ -118,17 +119,73 @@
             }
         });
 
+        const activeWeeklyExamsList = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(activeWeeklyExams.Select(e => new {
+            id = (int)e.Id,
+            title = (string)(e.Title ?? ""),
+            startTime = e.StartTime != null ? ((DateTime)e.StartTime).ToString("dd/MM HH:mm") : "",
+            endTime = e.EndTime != null ? ((DateTime)e.EndTime).ToString("dd/MM HH:mm") : "",
+            isLiveWindow = ((int)(e.IsLiveWindow ?? 0)) == 1
+        })));
+
         function approveUser(btn, id, name) {
+            let examsHtml = '';
+            if (activeWeeklyExamsList && activeWeeklyExamsList.length > 0) {
+                const items = activeWeeklyExamsList.map((ex, idx) => `
+                    <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${ex.isLiveWindow ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'} cursor-pointer hover:border-emerald-400 transition-all">
+                        <div class="flex items-center gap-2.5 text-right">
+                            <input type="checkbox" class="approve-weekly-exam-cb w-4 h-4 text-emerald-600 rounded border-slate-300" value="${ex.id}" ${ex.isLiveWindow && idx === 0 ? 'checked' : ''} />
+                            <div>
+                                <span class="text-xs font-black text-slate-800 block">${String(ex.title).replace(/</g, '&lt;')}</span>
+                                ${(ex.startTime || ex.endTime) ? `<span class="text-[10px] font-mono text-slate-400">${ex.startTime} - ${ex.endTime}</span>` : ''}
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${ex.isLiveWindow ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                            ${ex.isLiveWindow ? 'Active' : 'Active (Ended)'}
+                        </span>
+                    </label>
+                `).join('');
+
+                examsHtml = `
+                    <div class="mt-4 text-right border-t border-slate-200 pt-3 space-y-2" dir="rtl">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-slate-700"><i class="fas fa-file-signature text-emerald-600 ml-1"></i> إسناد امتحان Weekly للمتدرب (اختياري):</span>
+                            <button type="button" onclick="document.querySelectorAll('.approve-weekly-exam-cb').forEach(c => c.checked = false)" class="text-[10px] font-bold text-slate-400 hover:text-rose-500">بدون امتحان</button>
+                        </div>
+                        <div class="space-y-1.5 max-h-44 overflow-y-auto">${items}</div>
+                    </div>
+                `;
+            } else {
+                examsHtml = `
+                    <div class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-semibold text-center" dir="rtl">
+                        لا توجد امتحانات Weekly مفعّلة (Active) حالياً.
+                    </div>
+                `;
+            }
+
             Swal.fire({
                 title: 'Approve Registration?',
-                text: `You are about to approve ${name}. An account will be created and a welcome email will be sent.`,
+                html: `<p class="text-xs text-slate-600">You are about to approve <b>${String(name).replace(/</g, '&lt;')}</b>. An account will be created and a welcome email will be sent.</p>${examsHtml}`,
                 icon: 'question',
+                width: '540px',
                 showCancelButton: true,
                 confirmButtonColor: '#059669',
-                confirmButtonText: 'Yes, Approve',
+                confirmButtonText: 'Yes, Approve & Assign',
                 showLoaderOnConfirm: true,
                 preConfirm: () => {
-                    return $.post('@Url.Action("ApproveRequest")', { requestId: id })
+                    const selectedExamIds = [];
+                    document.querySelectorAll('.approve-weekly-exam-cb:checked').forEach(cb => {
+                        selectedExamIds.push(parseInt(cb.value));
+                    });
+                    return $.ajax({
+                        url: '@Url.Action("ApproveRequest")',
+                        type: 'POST',
+                        traditional: true,
+                        data: {
+                            requestId: id,
+                            assignWeeklySelection: true,
+                            weeklyExamIds: selectedExamIds
+                        }
+                    })
                         .then(response => {
                             if (!response.success) {
                                 throw new Error(response.message);

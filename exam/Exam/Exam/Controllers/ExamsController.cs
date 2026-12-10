@@ -362,17 +362,15 @@ namespace Exam.Controllers
                 if (latestAttempt.Status != "InProgress")
                 {
                     int assignmentCount = assignment != null ? await _examService.GetAssignmentCountAsync(id, userId) : 0;
-                    // Check if this finished attempt belongs to an old assignment
-                    if (assignment != null && 
-                        ((assignment.ScheduledStartTime.HasValue && latestAttempt.AttemptDate < assignment.ScheduledStartTime.Value) ||
-                         (assignmentCount > latestAttempt.AttemptNumber)))
+                    // Only allow a retake if the Admin explicitly re-assigned the exam (assignmentCount > AttemptNumber)
+                    if (assignment != null && assignmentCount > latestAttempt.AttemptNumber)
                     {
                         attemptId = await _examService.CreateStudentAttemptAsync(id, userId);
                         examStartTime = DateTime.Now;
                     }
                     else
                     {
-                        TempData["InfoMessage"] = "لقد أنهيت هذا امتحان بالفعل.";
+                        TempData["InfoMessage"] = "لقد أنهيت هذا الامتحان بالفعل.";
                         return RedirectToAction("StudentExams", "Home");
                     }
                 }
