@@ -989,11 +989,9 @@
                                         data: null,
                                         orderable: false,
                                         render: (data, type, row) => {
-                                             const absenceCount = row.absenceCount ?? row.AbsenceCount ?? 0;
-                                             const isSuspended = absenceCount >= 2;
                                              const studentId = row.id ?? row.Id;
                                              const isChecked = selectedStudentIds.has(studentId) ? 'checked' : '';
-                                             return `<input type="checkbox" class="exam-user-cb w-4 h-4 accent-brand-500" value="${studentId}" ${isSuspended ? 'disabled' : ''} ${isChecked}>`;
+                                             return `<input type="checkbox" class="exam-user-cb w-4 h-4 accent-brand-500" value="${studentId}" ${isChecked}>`;
                                         }
                                     },
                                     {
@@ -1022,12 +1020,8 @@
                                     },
                                     {
                                         data: null,
-                                        render: (data, type, row) => {
-                                             const absenceCount = row.absenceCount ?? row.AbsenceCount ?? 0;
-                                             const isSuspended = absenceCount >= 2;
-                                             return isSuspended ? 
-                                                 `<span class="text-[8px] font-bold px-2 py-0.5 bg-rose-100 text-rose-600 rounded-full uppercase" title="${absenceCount} Absences">Suspended (${absenceCount} Absences)</span>` : 
-                                                 '<span class="text-[8px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-full uppercase">Ready</span>';
+                                        render: () => {
+                                             return '<span class="text-[8px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-full uppercase">Ready</span>';
                                         }
                                     }
                                 ],
@@ -1037,14 +1031,8 @@
                                 createdRow: (row, data) => {
                                      const status = data.lastExamStatus || data.LastExamStatus || '';
                                      const isFailed = status && (status.startsWith('Fail') || status === 'Cheating');
-                                     const absenceCount = data.absenceCount ?? data.AbsenceCount ?? 0;
-                                     const isSuspended = absenceCount >= 2;
                                      $(row).attr('data-is-failed', isFailed);
-                                     if (isSuspended) {
-                                         $(row).addClass('bg-rose-50/50 opacity-75');
-                                     } else {
-                                         $(row).addClass('cursor-pointer hover:bg-slate-50 transition-colors');
-                                     }
+                                     $(row).addClass('cursor-pointer hover:bg-slate-50 transition-colors');
                                 }
                             });
 
@@ -1076,17 +1064,12 @@
 
                             function updateSelectAllState() {
                                 const filteredRowsData = table.rows({ search: 'applied' }).data().toArray();
-                                const nonSuspendedFiltered = filteredRowsData.filter(row => {
-                                     const absenceCount = row.absenceCount ?? row.AbsenceCount ?? 0;
-                                     return absenceCount < 2;
-                                });
-                                 
-                                if (nonSuspendedFiltered.length === 0) {
+                                if (filteredRowsData.length === 0) {
                                      $('#selectAllSwal').prop('checked', false);
                                      return;
                                 }
                                  
-                                const allChecked = nonSuspendedFiltered.every(row => {
+                                const allChecked = filteredRowsData.every(row => {
                                      const studentId = row.id ?? row.Id;
                                      return selectedStudentIds.has(studentId);
                                 });
@@ -1172,15 +1155,11 @@
                                 const isChecked = this.checked;
                                 const filteredRowsData = table.rows({ search: 'applied' }).data().toArray();
                                 filteredRowsData.forEach(row => {
-                                     const absenceCount = row.absenceCount ?? row.AbsenceCount ?? 0;
-                                     const isSuspended = absenceCount >= 2;
-                                     if (!isSuspended) {
-                                         const studentId = row.id ?? row.Id;
-                                         if (isChecked) {
-                                             selectedStudentIds.add(studentId);
-                                         } else {
-                                             selectedStudentIds.delete(studentId);
-                                         }
+                                     const studentId = row.id ?? row.Id;
+                                     if (isChecked) {
+                                         selectedStudentIds.add(studentId);
+                                     } else {
+                                         selectedStudentIds.delete(studentId);
                                      }
                                 });
                                 table.rows().every(function() {
