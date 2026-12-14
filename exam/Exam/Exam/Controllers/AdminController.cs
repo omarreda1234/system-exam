@@ -514,15 +514,105 @@ namespace Exam.Controllers
                     }
                 }
 
+                string? approvedBranchName = null;
+                if (branchId.HasValue && branchId.Value > 0)
+                {
+                    approvedBranchName = await conn.QueryFirstOrDefaultAsync<string>(
+                        "SELECT TOP 1 BranchName FROM Branches WITH(NOLOCK) WHERE Id = @Bid",
+                        new { Bid = branchId.Value });
+                }
+
+                DispatchWelcomeEmailInBackground(
+                    req.Email,
+                    req.FullName,
+                    req.UserCode,
+                    "كلمة المرور المسجلة عند تقديم الطلب",
+                    approvedBranchName,
+                    targetRole,
+                    "Welcome_NewCome");
+
                 string successMsg = assignedExamsCount > 0 
-                    ? $"تمت الموافقة على الطلب وتعيين المستخدم تلقائياً في {assignedExamsCount} امتحان أسبوعي نشط بنجاح!" 
-                    : "تمت الموافقة على الطلب بنجاح!";
+                    ? $"تمت الموافقة على الطلب، إرسال الإيميل الترحيبي، وتعيين المستخدم في {assignedExamsCount} امتحان أسبوعي نشط بنجاح!" 
+                    : "تمت الموافقة على الطلب وإرسال الإيميل الترحيبي بنجاح!";
 
                 return Json(new { success = true, message = successMsg, assignedExamsCount = assignedExamsCount });
             }
 
             var errors = string.Join(", ", result.Errors.Select(e => e.Description));
             return Json(new { success = false, message = "Error creating user: " + errors });
+        }
+
+        private string ResolvePublicLoginUrl()
+        {
+            try
+            {
+                if (Request?.Host.HasValue == true)
+                {
+                    var host = Request.Host.Host.ToLowerInvariant();
+                    if (!host.StartsWith("localhost") && !host.StartsWith("127.") && !host.StartsWith("192.168."))
+                    {
+                        return $"{Request.Scheme}://{Request.Host}/Auth/Login";
+                    }
+                }
+            }
+            catch { }
+            return "https://academy.eltarshouby.com/Auth/Login";
+        }
+
+        private void DispatchWelcomeEmailInBackground(
+            string? toEmail,
+            string? candidateName,
+            string? userCode,
+            string? passwordDisplay,
+            string? branchName,
+            string? roleName,
+            string eventSource)
+        {
+            if (string.IsNullOrWhiteSpace(toEmail) || !toEmail.Contains("@")) return;
+
+            string cleanEmail = toEmail.Trim();
+            string loginUrl = ResolvePublicLoginUrl();
+            string subject = "مرحباً بك في منصة أكاديمية الطرشوبي للتدريب والتطوير ✨";
+            string htmlBody = Exam.Services.RabbitMQ.EmailTemplateHelper.BuildWelcomeEmail(
+                candidateName ?? cleanEmail,
+                cleanEmail,
+                userCode ?? "--",
+                string.IsNullOrWhiteSpace(passwordDisplay) ? "كلمة المرور المسجلة بحسابك" : passwordDisplay,
+                branchName ?? "--",
+                roleName ?? "Trainee",
+                loginUrl);
+
+            var msg = new Exam.Services.RabbitMQ.EmailNotificationMessage
+            {
+                To = cleanEmail,
+                Subject = subject,
+                BodyHtml = htmlBody,
+                CandidateName = candidateName ?? cleanEmail,
+                UserCode = userCode ?? "--",
+                BranchName = branchName ?? "--",
+                SessionOrWaveName = "Welcome Account Activation",
+                SessionDate = DateTime.Now.ToString("yyyy-MM-dd"),
+                EventType = eventSource
+            };
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (_rabbitMqProducer != null)
+                    {
+                        await _rabbitMqProducer.EnqueueEmailAsync(msg);
+                    }
+                    else if (_emailSender != null)
+                    {
+                        await _emailSender.SendEmailAsync(cleanEmail, subject, htmlBody);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Welcome Email Dispatch Error ({cleanEmail}): {ex.Message}");
+                }
+            });
         }
 
         [HttpPost]
@@ -4644,9 +4734,19 @@ ORDER BY U.UserName ASC";
                 }
 
                 var newUser = await _examService.GetUserWithRoleByIdAsync(user.Id);
+
+                DispatchWelcomeEmailInBackground(
+                    dto.Email,
+                    dto.UserName,
+                    cleanCode,
+                    dto.Password,
+                    newUser?.BranchName,
+                    role,
+                    "Welcome_ManualAdd");
+
                 string addMsg = assignedExamsCount > 0
-                    ? $"تمت إضافة {dto.UserName} وإسناد {assignedExamsCount} امتحان Weekly بنجاح."
-                    : $"User {dto.UserName} added successfully.";
+                    ? $"تمت إضافة {dto.UserName}، إرسال الإيميل الترحيبي، وإسناد {assignedExamsCount} امتحان Weekly بنجاح."
+                    : $"تمت إضافة {dto.UserName} وإرسال الإيميل الترحيبي بنجاح.";
                 return Json(new { success = true, user = newUser, assignedExamsCount = assignedExamsCount, message = addMsg });
             }
             else
@@ -5152,43 +5252,15 @@ ORDER BY U.UserName ASC";
 
                         if (sendWelcomeEmails)
                         {
-                            var userDisplayName = userName ?? email;
-                            var userEmail = email;
-                            var userPassword = password;
-
-                            // Ø¨Ù†Ø±Ù…ÙŠ Ø§Ù„Ù…Ù‡Ù…Ø© Ù„Ù„Ø®Ù„ÙÙŠØ© Ø¨Ø¯ÙˆÙ† await
-                            _ = Task.Run(async () =>
-                            {
-                                try
-                                {
-                                    var loginUrl = "http://41.33.149.186:5208/Auth/Login";
-                                    var subject = "Welcome to El-Tarshoubi Training Academy Exam System";
-                                    var body = $@"
-            <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #eee; padding: 25px; border-radius: 12px; border-top: 4px solid #4f46e5;'>
-                <h2 style='color: #4f46e5; text-align: center;'>Welcome to the Academy</h2>
-                <p>Dear <strong>{userDisplayName}</strong>,</p>
-                <p>Welcome to the **El-Tarshoubi Training Academy Exam System**.</p>
-                <p>Your account has been successfully activated...</p>
-                
-                <div style='background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; margin: 25px 0;'>
-                    <p style='margin: 8px 0;'><strong>Login Email:</strong> {userEmail}</p>
-                    <p style='margin: 8px 0;'><strong>Initial Password:</strong> <code style='background: #fff; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; color: #e11d48;'>{userPassword}</code></p>
-                </div>
-
-                <p style='text-align: center; margin: 35px 0;'>
-                    <a href='{loginUrl}' style='background: #4f46e5; color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;'>Click here to access the Exam System</a>
-                </p>
-                <p style='font-size: 11px; color: #94a3b8; text-align: center;'>Â© {DateTime.Now.Year} El-Tarshoubi Group. All rights reserved.</p>
-            </div>";
-
-                                    await _emailSender.SendEmailAsync(userEmail, subject, body);
-                                }
-                                catch (Exception exEmail)
-                                {
-                                    // Ø¨Ù†Ø³Ø¬Ù„ Ø§Ù„Ø®Ø·Ø£ ÙÙŠ Ø§Ù„Ø¯ÙŠØ¨Ø§Ø¬ Ø¨Ø³ Ù„Ø£Ù† Ø§Ù„ÙŠÙˆØ²Ø± Ø®Ù„Ø§Øµ Ù‡ÙŠÙƒÙˆÙ† Ø¬Ø§Ù„Ù‡ Ø§Ù„Ø±Ø¯ Success
-                                    System.Diagnostics.Debug.WriteLine($"Background Email Fail for {userEmail}: {exEmail.Message}");
-                                }
-                            });
+                            var matchedBranchName = branchList.FirstOrDefault(b => b.Id == bId.Value).Name;
+                            DispatchWelcomeEmailInBackground(
+                                email,
+                                !string.IsNullOrWhiteSpace(rawUserName) ? rawUserName : (userName ?? email),
+                                cleanUserCode,
+                                password,
+                                matchedBranchName,
+                                roleName,
+                                "Welcome_ExcelImport");
                         }
 
                         successAddCount++;
