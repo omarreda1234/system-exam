@@ -5,6 +5,7 @@
     var roles = ViewBag.Roles as IEnumerable<Exam.DTOs.RoleDto> ?? Enumerable.Empty<Exam.DTOs.RoleDto>();
     var shifts = ViewBag.Shifts as IEnumerable<Exam.DTOs.ShiftDto> ?? Enumerable.Empty<Exam.DTOs.ShiftDto>();
     var departments = ViewBag.Departments as IEnumerable<Exam.DTOs.DepartmentDto> ?? Enumerable.Empty<Exam.DTOs.DepartmentDto>();
+    var activeWeeklyExams = ViewBag.ActiveWeeklyExams as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
     bool isAdmin = User.IsInRole("Admin");
 }
 
@@ -136,6 +137,56 @@
                         </div>
                     </label>
                 </div>
+            </div>
+
+            <!-- Active Weekly Exam Auto-Assignment Selector -->
+            <div id="excelWeeklyExamsWrap" class="w-full pt-2 border-t border-slate-200/70 dark:border-slate-700/70" dir="rtl">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <span class="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                        <i class="fas fa-file-signature text-emerald-600"></i>
+                        <span>إسناد امتحان Weekly للموظفين الجدد المضافين (اختياري):</span>
+                    </span>
+                    @if (activeWeeklyExams.Any())
+                    {
+                        <button type="button" onclick="document.querySelectorAll('.excel-weekly-exam-cb').forEach(c => c.checked = false)" class="text-[11px] font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                            بدون امتحان
+                        </button>
+                    }
+                </div>
+                @if (activeWeeklyExams.Any())
+                {
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        @foreach (var ex in activeWeeklyExams)
+                        {
+                            int exId = (int)ex.Id;
+                            string exTitle = (string)(ex.Title ?? "");
+                            string startStr = ex.StartTime != null ? ((DateTime)ex.StartTime).ToString("dd/MM HH:mm") : "";
+                            string endStr = ex.EndTime != null ? ((DateTime)ex.EndTime).ToString("dd/MM HH:mm") : "";
+                            bool isLive = ((int)(ex.IsLiveWindow ?? 0)) == 1;
+                            <label class="flex items-center justify-between gap-3 p-3 rounded-xl border @(isLive ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-800/60 dark:bg-emerald-950/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900/60") cursor-pointer hover:border-emerald-400 transition-all">
+                                <div class="flex items-center gap-2.5 text-right min-w-0">
+                                    <input type="checkbox" name="weeklyExamIds" value="@exId" checked="@(isLive ? "checked" : null)" class="excel-weekly-exam-cb w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0" />
+                                    <div class="min-w-0">
+                                        <span class="text-xs font-black text-slate-800 dark:text-slate-100 block truncate">@exTitle</span>
+                                        @if (!string.IsNullOrEmpty(startStr) || !string.IsNullOrEmpty(endStr))
+                                        {
+                                            <span class="text-[10px] font-mono text-slate-400 block" dir="ltr">@startStr - @endStr</span>
+                                        }
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 @(isLive ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400")">
+                                    @(isLive ? "Active" : "Active (Ended)")
+                                </span>
+                            </label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 font-semibold text-center">
+                        لا توجد امتحانات Weekly مفعّلة (Active) حالياً.
+                    </div>
+                }
             </div>
 
             <!-- Helpful Field Instructions -->
@@ -930,6 +981,23 @@
             });
         });
 
+        const activeWeeklyExamsList = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(activeWeeklyExams.Select(e => new {
+            id = (int)e.Id,
+            title = (string)(e.Title ?? ""),
+            startTime = e.StartTime != null ? ((DateTime)e.StartTime).ToString("dd/MM HH:mm") : "",
+            endTime = e.EndTime != null ? ((DateTime)e.EndTime).ToString("dd/MM HH:mm") : "",
+            isLiveWindow = ((int)(e.IsLiveWindow ?? 0)) == 1
+        })));
+
+        $(document).on('change', 'input[name="importMode"]', function() {
+            const modeVal = $(this).val();
+            if (modeVal === 'edit') {
+                $('#excelWeeklyExamsWrap').addClass('hidden');
+            } else {
+                $('#excelWeeklyExamsWrap').removeClass('hidden');
+            }
+        });
+
         function openManualAddModal() {
             try {
                 const getVal = (obj, prop) => {
@@ -994,6 +1062,40 @@
                     let did = getVal(d, 'Id');
                     return `<option value="${did}">${name} (${code})</option>`;
                 }).join('');
+
+                let weeklyExamsHtml = '';
+                if (activeWeeklyExamsList && activeWeeklyExamsList.length > 0) {
+                    const items = activeWeeklyExamsList.map((ex) => `
+                        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${ex.isLiveWindow ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'} cursor-pointer hover:border-emerald-400 transition-all">
+                            <div class="flex items-center gap-2.5 text-right">
+                                <input type="checkbox" name="weeklyExamIds" class="manual-weekly-exam-cb w-4 h-4 text-emerald-600 rounded border-slate-300" value="${ex.id}" ${ex.isLiveWindow ? 'checked' : ''} />
+                                <div>
+                                    <span class="text-xs font-black text-slate-800 block">${String(ex.title).replace(/</g, '&lt;')}</span>
+                                    ${(ex.startTime || ex.endTime) ? `<span class="text-[10px] font-mono text-slate-400" dir="ltr">${ex.startTime} - ${ex.endTime}</span>` : ''}
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${ex.isLiveWindow ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                                ${ex.isLiveWindow ? 'Active' : 'Active (Ended)'}
+                            </span>
+                        </label>
+                    `).join('');
+
+                    weeklyExamsHtml = `
+                        <div id="manualWeeklyExamsWrap" class="mt-3 text-right border-t border-slate-200 pt-3 space-y-2" dir="rtl">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-black text-slate-700"><i class="fas fa-file-signature text-emerald-600 ml-1"></i> إسناد امتحان Weekly للموظف (اختياري):</span>
+                                <button type="button" onclick="document.querySelectorAll('.manual-weekly-exam-cb').forEach(c => c.checked = false)" class="text-[10px] font-bold text-slate-400 hover:text-rose-500">بدون امتحان</button>
+                            </div>
+                            <div class="space-y-1.5 max-h-40 overflow-y-auto">${items}</div>
+                        </div>
+                    `;
+                } else {
+                    weeklyExamsHtml = `
+                        <div id="manualWeeklyExamsWrap" class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-semibold text-center" dir="rtl">
+                            لا توجد امتحانات Weekly مفعّلة (Active) حالياً.
+                        </div>
+                    `;
+                }
 
                 Swal.fire({
                     title: 'Register New Personnel',
@@ -1064,6 +1166,7 @@
                                     </select>
                                 </div>
                             </div>
+                            ${weeklyExamsHtml}
                         </form>
                     `,
                     showCancelButton: true,
@@ -1122,7 +1225,7 @@
                                 Swal.showValidationMessage(result.message || 'Registration failed');
                                 return false;
                             }
-                            return result.user;
+                            return result;
                         } catch (e) {
                             Swal.showValidationMessage('Network communication error');
                             return false;
@@ -1130,8 +1233,8 @@
                     }
                 }).then(result => {
                     if (result.isConfirmed && result.value) {
-                        appendNewUserToTable(result.value);
-                        Swal.fire({ icon: 'success', title: 'Personnel Registered', text: 'New node added to registry.', timer: 2000, showConfirmButton: false });
+                        appendNewUserToTable(result.value.user);
+                        Swal.fire({ icon: 'success', title: 'Personnel Registered', text: result.value.message || 'New node added to registry.', timer: 2200, showConfirmButton: false });
                     }
                 });
             } catch (err) {

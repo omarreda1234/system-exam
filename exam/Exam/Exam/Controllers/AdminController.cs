@@ -3533,6 +3533,19 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             ViewBag.Branches = await _examService.GetAllBranchesAsync();
             ViewBag.Departments = await _examService.GetAllDepartmentsAsync();
 
+            var activeWeeklyExams = (await conn.QueryAsync<dynamic>(@"
+                SELECT E.Id, E.Title, E.StartTime, E.EndTime, E.DurationInMinutes,
+                       CASE WHEN E.EndTime IS NULL OR E.EndTime >= GETDATE() THEN 1 ELSE 0 END AS IsLiveWindow
+                FROM Exams E WITH(NOLOCK)
+                LEFT JOIN ExamTypes ET WITH(NOLOCK) ON E.ExamTypeId = ET.Id
+                WHERE E.IsActive = 1
+                  AND ISNULL(E.IsQuiz, 0) = 0
+                  AND (E.WaveId IS NULL OR E.WaveId <= 0)
+                  AND (ET.TypeName IS NULL OR LOWER(ET.TypeName) NOT LIKE '%wave%')
+                  AND (E.EndTime IS NULL OR E.EndTime >= DATEADD(day, -7, GETDATE()))
+                ORDER BY CASE WHEN E.EndTime IS NULL OR E.EndTime >= GETDATE() THEN 0 ELSE 1 END, E.StartTime DESC, E.Id DESC")).ToList();
+            ViewBag.ActiveWeeklyExams = activeWeeklyExams;
+
             var currentUser = await _userManager.GetUserAsync(User);
             var userRoles = currentUser != null ? (await _userManager.GetRolesAsync(currentUser)).ToList() : new List<string>();
             bool isAdmin = User.IsInRole("Admin");
@@ -4495,7 +4508,7 @@ ORDER BY U.UserName ASC";
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddUser(RegisterDTO dto, string? adminPassword)
+        public async Task<IActionResult> AddUser(RegisterDTO dto, string? adminPassword, List<int>? weeklyExamIds = null)
         {
             if (!ModelState.IsValid)
             {
@@ -4614,8 +4627,27 @@ ORDER BY U.UserName ASC";
                 }
                 await _userManager.AddToRoleAsync(user, role);
 
+                int assignedExamsCount = 0;
+                var selectedExamIds = (weeklyExamIds ?? new List<int>()).Where(id => id > 0).Distinct().ToList();
+                if (selectedExamIds.Any() && !string.Equals(role.Trim(), "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    string assignSelectedSql = @"
+                        INSERT INTO ExamAssignments (ExamId, StudentId, ScheduledStartTime, ScheduledEndTime, IsEmailSent)
+                        SELECT E.Id, @UserId, ISNULL(E.StartTime, GETDATE()), ISNULL(E.EndTime, DATEADD(day, 7, GETDATE())), 0
+                        FROM Exams E WITH(NOLOCK)
+                        WHERE E.Id IN @ExamIds
+                          AND NOT EXISTS (
+                              SELECT 1 FROM ExamAssignments EA WITH(NOLOCK)
+                              WHERE EA.ExamId = E.Id AND EA.StudentId = @UserId
+                          );";
+                    assignedExamsCount = await conn.ExecuteAsync(assignSelectedSql, new { UserId = user.Id, ExamIds = selectedExamIds });
+                }
+
                 var newUser = await _examService.GetUserWithRoleByIdAsync(user.Id);
-                return Json(new { success = true, user = newUser, message = $"User {dto.UserName} added successfully." });
+                string addMsg = assignedExamsCount > 0
+                    ? $"تمت إضافة {dto.UserName} وإسناد {assignedExamsCount} امتحان Weekly بنجاح."
+                    : $"User {dto.UserName} added successfully.";
+                return Json(new { success = true, user = newUser, assignedExamsCount = assignedExamsCount, message = addMsg });
             }
             else
             {
@@ -4629,7 +4661,7 @@ ORDER BY U.UserName ASC";
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ImportUsersFromExcel(IFormFile excelFile, string connectionId, bool sendWelcomeEmails = false, string importMode = "add")
+        public async Task<IActionResult> ImportUsersFromExcel(IFormFile excelFile, string connectionId, bool sendWelcomeEmails = false, string importMode = "add", List<int>? weeklyExamIds = null)
         {
             if (excelFile == null || excelFile.Length == 0)
             {
@@ -4638,6 +4670,8 @@ ORDER BY U.UserName ASC";
 
             var successAddCount = 0;
             var successEditCount = 0;
+            var assignedExamsUsersCount = 0;
+            var selectedWeeklyExamIds = (weeklyExamIds ?? new List<int>()).Where(id => id > 0).Distinct().ToList();
             var errorLines = new List<string>();
             const string fallbackRoleName = "User";
 
@@ -5101,6 +5135,21 @@ ORDER BY U.UserName ASC";
                         }
                         if (!await _userManager.IsInRoleAsync(user, roleName)) await _userManager.AddToRoleAsync(user, roleName);
 
+                        if (selectedWeeklyExamIds.Any() && !string.Equals(roleName.Trim(), "Admin", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string assignSelectedSql = @"
+                                INSERT INTO ExamAssignments (ExamId, StudentId, ScheduledStartTime, ScheduledEndTime, IsEmailSent)
+                                SELECT E.Id, @UserId, ISNULL(E.StartTime, GETDATE()), ISNULL(E.EndTime, DATEADD(day, 7, GETDATE())), 0
+                                FROM Exams E WITH(NOLOCK)
+                                WHERE E.Id IN @ExamIds
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM ExamAssignments EA WITH(NOLOCK)
+                                      WHERE EA.ExamId = E.Id AND EA.StudentId = @UserId
+                                  );";
+                            var assignedRows = await conn.ExecuteAsync(assignSelectedSql, new { UserId = user.Id, ExamIds = selectedWeeklyExamIds });
+                            if (assignedRows > 0) assignedExamsUsersCount++;
+                        }
+
                         if (sendWelcomeEmails)
                         {
                             var userDisplayName = userName ?? email;
@@ -5188,13 +5237,19 @@ ORDER BY U.UserName ASC";
                         finalMsg = $"تمت إضافة {successAddCount} موظف بنجاح.";
                 }
 
+                if (assignedExamsUsersCount > 0)
+                {
+                    finalMsg += $" (وتم إسناد امتحان الـ Weekly لـ {assignedExamsUsersCount} موظف جديد)";
+                }
+
                 return Json(new { 
                     success = true, 
                     message = finalMsg, 
                     errors = errorLines, 
                     count = totalSuccess,
                     addedCount = successAddCount,
-                    editedCount = successEditCount
+                    editedCount = successEditCount,
+                    assignedExamsUsersCount = assignedExamsUsersCount
                 });
             }
             catch (Exception ex)
@@ -9574,6 +9629,39 @@ ORDER BY U.UserName ASC";
             {
                 return Json(new { success = false, message = "Permission denied." });
             }
+
+            try
+            {
+                using var conn = new SqlConnection(_connectionString);
+                
+                // Check if users exist in this branch
+                var usersCount = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM AspNetUsers WHERE BranchId = @Id", new { Id = id });
+                if (usersCount > 0)
+                    return Json(new { success = false, message = $"Cannot delete: {usersCount} users are assigned to this branch." });
+
+                // Delete branch
+                await conn.ExecuteAsync("DELETE FROM Branches WHERE Id = @Id", new { Id = id });
+                return Json(new { success = true, message = "Branch deleted successfully." });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deleting branch: {ex.Message}");
+                return Json(new { success = false, message = "An error occurred while deleting the branch." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MergeBranch(int sourceId, int targetId)
+        {
+            var userRoles = User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value).ToList();
+            if (!userRoles.Contains("Admin") && !await _examService.HasSpecificPermissionAsync(userRoles, "Admin", "Branches", "edit"))
+            {
+                return Json(new { success = false, message = "Permission denied." });
+            }
+
+            if (sourceId == targetId)
+                return Json(new { success = false, message = "Cannot merge a branch into itself." });
 
             try
             {
