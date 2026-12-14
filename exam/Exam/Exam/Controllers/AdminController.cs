@@ -9667,39 +9667,6 @@ ORDER BY U.UserName ASC";
             {
                 using var conn = new SqlConnection(_connectionString);
                 
-                // Check if users exist in this branch
-                var usersCount = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM AspNetUsers WHERE BranchId = @Id", new { Id = id });
-                if (usersCount > 0)
-                    return Json(new { success = false, message = $"Cannot delete: {usersCount} users are assigned to this branch." });
-
-                // Delete branch
-                await conn.ExecuteAsync("DELETE FROM Branches WHERE Id = @Id", new { Id = id });
-                return Json(new { success = true, message = "Branch deleted successfully." });
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error deleting branch: {ex.Message}");
-                return Json(new { success = false, message = "An error occurred while deleting the branch." });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MergeBranch(int sourceId, int targetId)
-        {
-            var userRoles = User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value).ToList();
-            if (!userRoles.Contains("Admin") && !await _examService.HasSpecificPermissionAsync(userRoles, "Admin", "Branches", "edit"))
-            {
-                return Json(new { success = false, message = "Permission denied." });
-            }
-
-            if (sourceId == targetId)
-                return Json(new { success = false, message = "Cannot merge a branch into itself." });
-
-            try
-            {
-                using var conn = new SqlConnection(_connectionString);
-                
                 // Move users
                 await conn.ExecuteAsync("UPDATE AspNetUsers SET BranchId = @TargetId WHERE BranchId = @SourceId", new { TargetId = targetId, SourceId = sourceId });
                 await conn.ExecuteAsync("UPDATE CompanyTrainees SET BranchName = (SELECT BranchName FROM Branches WHERE Id = @TargetId) WHERE BranchName = (SELECT BranchName FROM Branches WHERE Id = @SourceId)", new { TargetId = targetId, SourceId = sourceId });
