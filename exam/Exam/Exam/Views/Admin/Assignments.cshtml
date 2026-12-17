@@ -79,18 +79,18 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <label class="block text-xs font-black uppercase text-slate-500">Assignment Title</label>
-                        <span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">اختر من موضوعات الويف أو اكتب يدوياً</span>
+                        <span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">Pick from wave topics or type manually</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <select id="assignWaveCatFilter" onchange="renderWaveTopicDropdownOptions()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-brand-500 transition-all">
-                            <option value="">كل التصنيفات (All Categories)</option>
+                            <option value="">All Categories</option>
                         </select>
                         <select id="assignWaveTopicSelect" onchange="onWaveTopicTitleSelected(this)" class="w-full bg-brand-50/50 dark:bg-slate-950 border border-brand-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-brand-800 dark:text-brand-300 outline-none focus:border-brand-500 transition-all">
-                            <option value="">-- اختر التوبيك (Select Topic) --</option>
+                            <option value="">-- Select Wave Topic --</option>
                         </select>
                     </div>
-                    <input type="text" id="assignTitle" required placeholder="e.g. Skincare 1 أو اختر التوبيك من القائمة أعلاه" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
-                    <div id="topicTitleQuickFormats" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5" dir="rtl"></div>
+                    <input type="text" id="assignTitle" required placeholder="e.g. Skincare 1 or select a wave topic above" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
+                    <div id="topicTitleQuickFormats" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>
                 </div>
 
                 <div class="space-y-2">
@@ -134,7 +134,7 @@
                 <!-- Bottom Add Question Helper Button -->
                 <div class="pt-4 flex justify-center">
                     <button type="button" onclick="addQuestionBlock()" class="bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border border-indigo-200/50 dark:border-indigo-800/40 shadow-xs cursor-pointer">
-                        <i class="fas fa-plus-circle text-sm"></i> + Add Another Question (إضافة سؤال جديد)
+                        <i class="fas fa-plus-circle text-sm"></i> + Add Another Question
                     </button>
                 </div>
             </div>
@@ -451,24 +451,18 @@
                     } else if (qType === 'SpecificItems') {
                         if (!q.CustomPrompt) {
                             valid = false;
-                            Swal.fire('تنبيه', 'يرجى كتابة رأس ونص السؤال أولاً لنوع تحديد الأصناف الصحيحة (Type 4).', 'warning');
+                            Swal.fire('Warning', 'Please write the Question Title / Prompt first for Specific Correct Items (Type 4).', 'warning');
                             return false;
                         }
                         const specItems = getSpecificItemsForBlock(blockId);
                         if (!specItems || specItems.length === 0) {
                             valid = false;
-                            Swal.fire('تنبيه', 'يرجى البحث وإضافة صنف صحيح واحد على الأقل كإجابة معتمدة للسؤال.', 'warning');
-                            return false;
-                        }
-                        const reqCnt = parseInt($(this).find('.specific-req-count').val()) || 1;
-                        if (reqCnt <= 0 || reqCnt > specItems.length) {
-                            valid = false;
-                            Swal.fire('تنبيه', `عدد الأصناف المطلوب من الطالب اختيارها (${reqCnt}) يجب أن يكون بين 1 وعدد الأصناف الصحيحة المحددة (${specItems.length}).`, 'warning');
+                            Swal.fire('Warning', 'Please search and select at least one correct product for this question.', 'warning');
                             return false;
                         }
                         q.CorrectItemNo = specItems.map(x => x.code).join(',');
                         q.ItemDefinition = specItems.map(x => `${x.code}::${(x.desc || x.code).replace(/\|\|/g, ' ')}`).join('||');
-                        q.RequiredItemsCount = reqCnt;
+                        q.RequiredItemsCount = specItems.length;
                     } else {
                         q.CorrectItemNo = $(this).find('.correct-item-no').val();
                         q.ItemDefinition = $(this).find('.item-def').val();
@@ -662,8 +656,8 @@
                             <select class="q-type bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-bold w-full outline-none focus:border-brand-500 transition-all" onchange="toggleQuestionTypeFields(${id})">
                                 <option value="CategorySelect">Category Select (Type 1)</option>
                                 <option value="ItemDefinitionMatch">Item Definition Match (Type 2)</option>
-                                <option value="CriteriaMatch">Smart Criteria Rule (Type 3) - البحث بالمواصفات</option>
-                                <option value="SpecificItems">Specific Correct Items (Type 4) - تحديد الأصناف الصحيحة</option>
+                                <option value="CriteriaMatch">Smart Criteria Rule (Type 3)</option>
+                                <option value="SpecificItems">Specific Correct Items (Type 4)</option>
                             </select>
                         </div>
 
@@ -682,15 +676,15 @@
                         </div>
                     </div>
 
-                    <!-- Custom Question Title / Prompt (رأس السؤال المخصص) -->
+                    <!-- Custom Question Title / Prompt -->
                     <div class="space-y-1.5 mb-4 p-3.5 bg-brand-50/40 dark:bg-brand-950/20 border border-brand-200/60 dark:border-brand-900/40 rounded-2xl">
                         <div class="flex items-center justify-between">
                             <label class="block text-[11px] font-black text-brand-800 dark:text-brand-300 uppercase tracking-widest flex items-center gap-1.5">
-                                <i class="fas fa-edit text-brand-600"></i> رأس ونَص السؤال (Question Title / Prompt):
+                                <i class="fas fa-edit text-brand-600"></i> Question Title / Prompt:
                             </label>
-                            <span class="text-[9px] font-bold text-slate-500 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800">اختياري - اكتب صيغة السؤال بنفسك للمتدرب</span>
+                            <span class="text-[9px] font-bold text-slate-500 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800">Write question prompt for trainee</span>
                         </div>
-                        <textarea class="q-custom-prompt bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full h-16 outline-none focus:border-brand-500 transition-all placeholder-slate-400" dir="auto" placeholder="اكتب هنا رأس أو صيغة السؤال بنفسك كما تريد أن تظهر للطالب (مثال: قم باستخراج صنفين مرطبين للبشرة الجافة وبسعر مناسب)..." oninput="updateCriteriaRulePreview(${id})"></textarea>
+                        <textarea class="q-custom-prompt bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full h-16 outline-none focus:border-brand-500 transition-all placeholder-slate-400" dir="auto" placeholder="Write the question prompt as it should appear to the trainee (e.g. Select two moisturizers suitable for dry skin)..." oninput="updateCriteriaRulePreview(${id})"></textarea>
                     </div>
 
                     <!-- Type 1 (CategorySelect) Fields -->
@@ -874,46 +868,36 @@
 
                     <!-- Type 4 (SpecificItems) Fields -->
                     <div class="type4-fields hidden space-y-4 mt-4">
-                        <div class="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 rounded-2xl space-y-4" dir="rtl">
+                        <div class="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 rounded-2xl space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                                <span class="text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
                                     <i class="fas fa-check-double text-emerald-600"></i>
-                                    <span>تحديد الأصناف الصحيحة المعتمدة كإجابة للسؤال (Type 4)</span>
+                                    <span>Specify Exact Correct Items (Type 4)</span>
                                 </span>
-                                <span class="specific-items-count-badge text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">0 صنف محدد</span>
+                                <span class="specific-items-count-badge text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">0 Items Selected</span>
                             </div>
 
                             <input type="hidden" class="specific-items-json" value="[]" />
 
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
-                                <div class="md:col-span-3 space-y-1.5 relative">
-                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400">ابحث عن الأصناف الصحيحة بالاسم أو الكود لإضافتها:</label>
-                                    <div class="relative">
-                                        <input type="text"
-                                               class="specific-prod-search bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full outline-none focus:border-emerald-500 transition-all"
-                                               placeholder="ابحث باسم الصنف أو الكود واضغط عليه لإضافته لقائمة الإجابات الصحيحة..."
-                                               autocomplete="off"
-                                               oninput="handleSpecificItemSearch(${id})" />
-                                        <div class="specific-prod-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto mt-1 text-left" dir="ltr"></div>
-                                    </div>
-                                </div>
-
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between">
-                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400">العدد المطلوب من الطالب</label>
-                                        <button type="button" onclick="syncSpecificReqCountToTotal(${id})" class="text-[9px] font-black text-emerald-700 hover:underline">طلب الكل</button>
-                                    </div>
-                                    <input type="number" min="1" value="1" class="specific-req-count bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black text-emerald-700 dark:text-emerald-300 w-full outline-none focus:border-emerald-500 transition-all text-center" />
+                            <div class="space-y-1.5 relative">
+                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Search & Add Correct Products:</label>
+                                <div class="relative">
+                                    <input type="text"
+                                           class="specific-prod-search bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full outline-none focus:border-emerald-500 transition-all"
+                                           placeholder="Search by product name or code and click to add as a correct answer..."
+                                           autocomplete="off"
+                                           oninput="handleSpecificItemSearch(${id})" />
+                                    <div class="specific-prod-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto mt-1 text-left"></div>
                                 </div>
                             </div>
 
                             <div class="space-y-1.5">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-[10px] font-bold text-slate-500">الأصناف الصحيحة المحددة (لن تظهر للطالب أثناء الحل، ويتم التصحيح بناءً عليها):</span>
-                                    <button type="button" onclick="clearAllSpecificItems(${id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">مسح الكل</button>
+                                    <span class="text-[10px] font-bold text-slate-500">Selected Correct Products (Hidden during attempt, used for auto-grading):</span>
+                                    <button type="button" onclick="clearAllSpecificItems(${id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Clear All</button>
                                 </div>
                                 <div class="specific-selected-chips flex flex-wrap gap-2 min-h-[42px] p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/60 dark:border-emerald-900/40 items-center">
-                                    <span class="text-[11px] text-slate-400 italic">لم يتم إضافة أصناف بعد — ابحث أعلاه لإضافة الأصناف الصحيحة.</span>
+                                    <span class="text-[11px] text-slate-400 italic">No products selected yet — search above to add correct items.</span>
                                 </div>
                             </div>
                         </div>
@@ -925,7 +909,7 @@
                             <i class="fas fa-question-circle text-slate-400"></i> Question #${id}
                         </span>
                         <button type="button" onclick="addQuestionBlock()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs font-bold transition-all shadow-2xs border border-indigo-200/50 cursor-pointer">
-                            <i class="fas fa-plus-circle text-xs"></i> + Add Question (إضافة سؤال)
+                            <i class="fas fa-plus-circle text-xs"></i> + Add Question
                         </button>
                     </div>
                 </div>
@@ -985,8 +969,6 @@
                 } else if (qType === 'SpecificItems') {
                     const parsedItems = parseSpecificItemsFromQuestion(qData);
                     setSpecificItemsForBlock(id, parsedItems);
-                    const reqCnt = qData.requiredItemsCount !== undefined ? qData.requiredItemsCount : (qData.RequiredItemsCount !== undefined ? qData.RequiredItemsCount : (parsedItems.length || 1));
-                    $block.find('.specific-req-count').val(reqCnt > 0 ? reqCnt : 1);
                     $block.find('.type1-fields').hide();
                     $block.find('.type2-fields').hide();
                     $block.find('.type3-fields').hide();
@@ -1771,10 +1753,7 @@
                             const chips = specList.map(it => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold"><span class="font-mono font-black">${escapeHtml(it.code)}</span>${it.desc && it.desc !== it.code ? ` - <span>${escapeHtml(it.desc)}</span>` : ''}</span>`).join('');
                             contentHtml = `
                                 <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
-                                    <div class="flex items-center justify-between">
-                                        <span class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">الأصناف الصحيحة المعتمدة (${specList.length} صنف):</span>
-                                        <span class="text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full">المطلوب من الطالب: ${requiredItemsCount || 1} صنف</span>
-                                    </div>
+                                    <span class="block text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Specified Correct Products (${specList.length}):</span>
                                     <div class="flex flex-wrap gap-1.5">${chips || '-'}</div>
                                 </div>
                             `;
@@ -1858,7 +1837,7 @@
                 waveCategoriesTree = (res && res.categories) ? res.categories : [];
                 const $catFilter = $('#assignWaveCatFilter');
                 const prevCat = $catFilter.val() || '';
-                $catFilter.empty().append('<option value="">كل التصنيفات (All Categories)</option>');
+                $catFilter.empty().append('<option value="">All Categories</option>');
                 waveCategoriesTree.forEach(c => {
                     $catFilter.append($('<option>').val(c.categoryName).text(c.categoryName));
                 });
@@ -1872,7 +1851,7 @@
         function renderWaveTopicDropdownOptions(existingTitleToMatch) {
             const selectedCat = ($('#assignWaveCatFilter').val() || '').trim();
             const $topicSel = $('#assignWaveTopicSelect');
-            $topicSel.empty().append('<option value="">-- اختر التوبيك كعنوان للتكليف --</option>');
+            $topicSel.empty().append('<option value="">-- Select Wave Topic --</option>');
 
             const cats = selectedCat
                 ? waveCategoriesTree.filter(c => c.categoryName === selectedCat)
@@ -1894,7 +1873,7 @@
                         $('<option>')
                             .val(cat.categoryName)
                             .attr('data-category', cat.categoryName)
-                            .text(`${cat.categoryName} (تصنيف عام)`)
+                            .text(`${cat.categoryName} (General)`)
                     );
                 }
                 $topicSel.append($group);
@@ -1926,7 +1905,7 @@
             $('#assignTitle').val(topicName);
 
             $quick.empty();
-            $quick.append('<span class="text-[10px] font-bold text-slate-400 ml-1">صيغ سريعة للعنوان:</span>');
+            $quick.append('<span class="text-[10px] font-bold text-slate-400 mr-1">Quick title formats:</span>');
 
             const formats = [topicName];
             if (catName && catName !== topicName) {
@@ -1995,12 +1974,12 @@
             const clean = Array.isArray(items) ? items : [];
             const $block = $(`.question-block[data-id="${id}"]`);
             $block.find('.specific-items-json').val(JSON.stringify(clean));
-            $block.find('.specific-items-count-badge').text(`${clean.length} صنف محدد`);
+            $block.find('.specific-items-count-badge').text(`${clean.length} Items Selected`);
 
             const $chips = $block.find('.specific-selected-chips');
             $chips.empty();
             if (clean.length === 0) {
-                $chips.append('<span class="text-[11px] text-slate-400 italic">لم يتم إضافة أصناف بعد — ابحث أعلاه لإضافة الأصناف الصحيحة.</span>');
+                $chips.append('<span class="text-[11px] text-slate-400 italic">No products selected yet — search above to add correct items.</span>');
                 return;
             }
 
@@ -2011,7 +1990,7 @@
                         <span class="font-mono font-black text-emerald-700 dark:text-emerald-300 chip-code"></span>
                         <span class="text-slate-400">-</span>
                         <span class="chip-desc"></span>
-                        <button type="button" class="remove-spec-btn text-slate-400 hover:text-rose-600 transition-colors mr-1" title="حذف الصنف">
+                        <button type="button" class="remove-spec-btn text-slate-400 hover:text-rose-600 transition-colors ml-1" title="Remove product">
                             <i class="fas fa-times"></i>
                         </button>
                     </span>
@@ -2073,7 +2052,7 @@
                     const items = (data || []).filter(it => !existingCodes.includes(String(it.itemCode || it.ItemCode || '')));
 
                     if (items.length === 0) {
-                        $results.append('<div class="p-3 text-xs text-slate-400 text-center">لا توجد أصناف مطابقة غير مضافة</div>');
+                        $results.append('<div class="p-3 text-xs text-slate-400 text-center">No matching unadded products found</div>');
                     } else {
                         items.forEach(item => {
                             const code = String(item.itemCode || item.ItemCode || '');
@@ -2086,7 +2065,7 @@
                                         <span class="text-slate-400 mx-1">-</span>
                                         <span class="font-bold text-slate-800 dark:text-slate-200 row-desc"></span>
                                     </div>
-                                    <span class="text-[9px] bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded font-bold shrink-0">+ إضافة</span>
+                                    <span class="text-[9px] bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded font-bold shrink-0">+ Add</span>
                                 </div>
                             `);
                             $row.find('.row-code').text(code);

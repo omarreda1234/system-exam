@@ -309,7 +309,7 @@
 
                     <div class="space-y-4 pt-3 border-t border-slate-100">
                         <div>
-                            <span class="text-[10px] font-black text-emerald-700 uppercase tracking-widest block mb-1.5">الأصناف الصحيحة المعتمدة (المطلوب اختيار @(r.RequiredItemsCount ?? 1)):</span>
+                            <span class="text-[10px] font-black text-emerald-700 uppercase tracking-widest block mb-1.5">Correct / Accepted Products:</span>
                             <div class="flex flex-wrap gap-2">
                                 @foreach (var validCode in allowedSet)
                                 {
@@ -322,11 +322,11 @@
                         </div>
 
                         <div>
-                            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">إجابة المتدرب (Your Selected Products):</span>
+                            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Selected Products:</span>
                             <div class="flex flex-wrap gap-2">
                                 @if (string.IsNullOrWhiteSpace((string)r.SelectedItemNos))
                                 {
-                                    <span class="text-xs text-rose-500 font-semibold italic">لم يتم اختيار أي صنف</span>
+                                    <span class="text-xs text-rose-500 font-semibold italic">Not selected</span>
                                 }
                                 else
                                 {

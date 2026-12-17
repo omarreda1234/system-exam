@@ -22,10 +22,10 @@ namespace Exam.Controllers
             _connectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
-        private static bool _assignmentSchemaV2Ensured = false;
+        private static bool _assignmentSchemaV3Ensured = false;
         private async Task EnsureAssignmentFeedbackColumnsAsync(SqlConnection conn)
         {
-            if (_assignmentSchemaV2Ensured) return;
+            if (_assignmentSchemaV3Ensured) return;
             try
             {
                 await conn.ExecuteAsync(@"
@@ -178,10 +178,16 @@ BEGIN
         ELSE IF @QuestionType = 'SpecificItems'
         BEGIN
             DECLARE @SpecificMatchedCount INT = 0;
-            DECLARE @EffectiveReqCount INT = CASE WHEN ISNULL(@RequiredItemsCount, 0) > 0 THEN @RequiredItemsCount ELSE 1 END;
+            DECLARE @TotalAllowedCount INT = 0;
+
+            SELECT @TotalAllowedCount = COUNT(DISTINCT LTRIM(RTRIM(value)))
+            FROM STRING_SPLIT(ISNULL(@CorrectItemNo, ''), ',')
+            WHERE LTRIM(RTRIM(value)) <> '';
+
+            IF @TotalAllowedCount < 1 SET @TotalAllowedCount = 1;
 
             ;WITH StudentPicks AS (
-                SELECT DISTINCT TOP (@EffectiveReqCount) LTRIM(RTRIM(value)) AS ItemNo
+                SELECT DISTINCT TOP (@TotalAllowedCount) LTRIM(RTRIM(value)) AS ItemNo
                 FROM STRING_SPLIT(ISNULL(@SelectedItemNos, ''), ',')
                 WHERE LTRIM(RTRIM(value)) <> ''
             ),
@@ -194,7 +200,7 @@ BEGIN
             FROM StudentPicks sp
             INNER JOIN AllowedItems ai ON sp.ItemNo = ai.ItemNo;
 
-            IF @SpecificMatchedCount >= @EffectiveReqCount
+            IF @SpecificMatchedCount >= @TotalAllowedCount
             BEGIN
                 SET @IsCorrect = 1;
                 SET @EarnedPoints = @Points;
@@ -202,7 +208,7 @@ BEGIN
             ELSE IF @SpecificMatchedCount > 0
             BEGIN
                 SET @IsCorrect = 0;
-                SET @EarnedPoints = CAST(@SpecificMatchedCount AS DECIMAL(5,2)) / CAST(@EffectiveReqCount AS DECIMAL(5,2)) * @Points;
+                SET @EarnedPoints = CAST(@SpecificMatchedCount AS DECIMAL(5,2)) / CAST(@TotalAllowedCount AS DECIMAL(5,2)) * @Points;
             END
         END
         
@@ -229,7 +235,7 @@ BEGIN
         Status = 'Completed'
     WHERE Id = @AttemptId;
 END;");
-                _assignmentSchemaV2Ensured = true;
+                _assignmentSchemaV3Ensured = true;
             }
             catch { }
         }
