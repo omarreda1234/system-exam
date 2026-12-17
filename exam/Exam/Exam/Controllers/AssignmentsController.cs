@@ -22,10 +22,10 @@ namespace Exam.Controllers
             _connectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
-        private static bool _assignmentFeedbackColumnsEnsured = false;
+        private static bool _assignmentSchemaV2Ensured = false;
         private async Task EnsureAssignmentFeedbackColumnsAsync(SqlConnection conn)
         {
-            if (_assignmentFeedbackColumnsEnsured) return;
+            if (_assignmentSchemaV2Ensured) return;
             try
             {
                 await conn.ExecuteAsync(@"
@@ -40,6 +40,8 @@ namespace Exam.Controllers
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CriteriaActiveIngredient NVARCHAR(MAX) NULL;
+                    ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CorrectItemNo NVARCHAR(MAX) NULL;
+                    ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN ItemDefinition NVARCHAR(MAX) NULL;
                 ");
 
                 await conn.ExecuteAsync(@"
@@ -60,7 +62,7 @@ BEGIN
     DECLARE @SubcategoryName NVARCHAR(200);
     DECLARE @RequiredItemsCount INT;
     
-    DECLARE @CorrectItemNo NVARCHAR(100);
+    DECLARE @CorrectItemNo NVARCHAR(MAX);
 
     DECLARE @CriteriaActiveIngredient NVARCHAR(MAX);
     DECLARE @CriteriaManufacturer NVARCHAR(500);
@@ -173,6 +175,36 @@ BEGIN
                 END
             END
         END
+        ELSE IF @QuestionType = 'SpecificItems'
+        BEGIN
+            DECLARE @SpecificMatchedCount INT = 0;
+            DECLARE @EffectiveReqCount INT = CASE WHEN ISNULL(@RequiredItemsCount, 0) > 0 THEN @RequiredItemsCount ELSE 1 END;
+
+            ;WITH StudentPicks AS (
+                SELECT DISTINCT TOP (@EffectiveReqCount) LTRIM(RTRIM(value)) AS ItemNo
+                FROM STRING_SPLIT(ISNULL(@SelectedItemNos, ''), ',')
+                WHERE LTRIM(RTRIM(value)) <> ''
+            ),
+            AllowedItems AS (
+                SELECT DISTINCT LTRIM(RTRIM(value)) AS ItemNo
+                FROM STRING_SPLIT(ISNULL(@CorrectItemNo, ''), ',')
+                WHERE LTRIM(RTRIM(value)) <> ''
+            )
+            SELECT @SpecificMatchedCount = COUNT(1)
+            FROM StudentPicks sp
+            INNER JOIN AllowedItems ai ON sp.ItemNo = ai.ItemNo;
+
+            IF @SpecificMatchedCount >= @EffectiveReqCount
+            BEGIN
+                SET @IsCorrect = 1;
+                SET @EarnedPoints = @Points;
+            END
+            ELSE IF @SpecificMatchedCount > 0
+            BEGIN
+                SET @IsCorrect = 0;
+                SET @EarnedPoints = CAST(@SpecificMatchedCount AS DECIMAL(5,2)) / CAST(@EffectiveReqCount AS DECIMAL(5,2)) * @Points;
+            END
+        END
         
         UPDATE dbo.StudentAssignmentAnswers
         SET IsCorrect = @IsCorrect, EarnedPoints = @EarnedPoints
@@ -197,7 +229,7 @@ BEGIN
         Status = 'Completed'
     WHERE Id = @AttemptId;
 END;");
-                _assignmentFeedbackColumnsEnsured = true;
+                _assignmentSchemaV2Ensured = true;
             }
             catch { }
         }

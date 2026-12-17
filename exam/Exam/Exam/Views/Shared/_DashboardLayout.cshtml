@@ -1,5 +1,6 @@
 @using Microsoft.AspNetCore.Identity
 @inject Exam.Services.IExamService ExamService
+@inject Exam.Services.ISidebarMenuService SidebarMenu
 @{
     Layout = null;
     bool isIframe = Context.Request.Query.ContainsKey("iframe");
@@ -13,6 +14,15 @@
     {
         if (userRoles.Any(r => string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase))) return true;
         return ExamService.HasPermissionAsync(userRoles, ctrl, act).GetAwaiter().GetResult();
+    }
+
+    Microsoft.AspNetCore.Html.IHtmlContent NavLabel(string key, string fallbackEn = "")
+    {
+        var (en, ar, _) = SidebarMenu.GetResolvedLabels(key, fallbackEn);
+        var encEn = System.Net.WebUtility.HtmlEncode(en);
+        var encAr = System.Net.WebUtility.HtmlEncode(ar);
+        return new Microsoft.AspNetCore.Html.HtmlString(
+            $"<span data-nav-key=\"{key}\" data-label-en=\"{encEn}\" data-label-ar=\"{encAr}\">{encEn}</span>");
     }
 }
 <!DOCTYPE html>
@@ -481,7 +491,7 @@
                             ? "flex items-center gap-2.5 px-3 py-2 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 font-bold text-xs transition-all border-l-2 border-brand-500 shadow-xs"
                             : "flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white font-medium text-xs transition-all";
 
-                        bool isGroup1Active = currentController == "admin" && (currentAction == "index" || currentAction == "managehome" || currentAction == "changerequests" || currentAction == "roles" || currentAction == "permissions");
+                        bool isGroup1Active = currentController == "admin" && (currentAction == "index" || currentAction == "managehome" || currentAction == "changerequests" || currentAction == "roles" || currentAction == "permissions" || currentAction == "sidebarmenusettings");
                         bool isGroup2Active = currentController == "admin" && (currentAction == "companies" || currentAction == "branches" || currentAction == "branchsupervisors" || currentAction == "shifts" || currentAction == "departments");
                         bool isGroup3Active = currentController == "admin" && (currentAction == "allusers" || currentAction == "traineeprofile" || currentAction == "pendingrequests" || currentAction == "deactivatedusers");
                         bool isGroup4Active = (currentController == "admin" && (currentAction == "structure" || currentAction == "items")) || (currentController == "skilltracks" && currentAction == "index");
@@ -491,14 +501,14 @@
                     }
 
                     <!-- 1. Dashboard & Settings -->
-                    @if (HasAccess("Admin", "Index") || User.IsInRole("Admin") || HasAccess("Admin", "ManageHome") || HasAccess("Admin", "ChangeRequests") || HasAccess("Admin", "Roles") || HasAccess("Admin", "Permissions"))
+                    @if (HasAccess("Admin", "Index") || User.IsInRole("Admin") || HasAccess("Admin", "ManageHome") || HasAccess("Admin", "ChangeRequests") || HasAccess("Admin", "Roles") || HasAccess("Admin", "Permissions") || HasAccess("Admin", "SidebarMenuSettings"))
                     {
                         <div class="nav-group">
                             <button type="button" onclick="toggleNavGroup('group-dashboard', this)"
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup1Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-sliders-h w-4 text-center text-brand-500"></i>
-                                    <span>Dashboard & Settings</span>
+                                    @NavLabel("group_dashboard", "Dashboard & Settings")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup1Active ? "rotate-180" : "")"></i>
                             </button>
@@ -508,7 +518,7 @@
                                     <li>
                                         <a href="@Url.Action("Index", "Admin")" id="nav-link-lms-overview" data-is-dashboard="true" class="@linkClass(currentController == "admin" && currentAction == "index")">
                                             <i class="fas fa-chart-line w-4 text-center"></i>
-                                            <span>LMS Overview</span>
+                                            @NavLabel("item_dashboard_home", "Dashboard Home")
                                         </a>
                                     </li>
                                 }
@@ -517,7 +527,7 @@
                                     <li>
                                         <a href="@Url.Action("ManageHome", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "managehome")">
                                             <i class="fas fa-home w-4 text-center"></i>
-                                            <span>Homepage CMS</span>
+                                            @NavLabel("item_home_cms", "Home Page Content")
                                         </a>
                                     </li>
                                 }
@@ -526,7 +536,7 @@
                                     <li>
                                         <a href="@Url.Action("ChangeRequests", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "changerequests")">
                                             <i class="fas fa-headset w-4 text-center text-indigo-500"></i>
-                                            <span>Change Requests (CR)</span>
+                                            @NavLabel("item_change_requests", "Change Requests (CR)")
                                             <span class="ml-auto px-1.5 py-0.2 rounded-full text-[8px] font-black bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400">CR</span>
                                         </a>
                                     </li>
@@ -536,7 +546,7 @@
                                     <li>
                                         <a href="@Url.Action("Roles", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "roles")">
                                             <i class="fas fa-shield-alt w-4 text-center"></i>
-                                            <span>System Roles</span>
+                                            @NavLabel("item_roles", "Roles")
                                         </a>
                                     </li>
                                 }
@@ -545,7 +555,16 @@
                                     <li>
                                         <a href="@Url.Action("Permissions", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "permissions")">
                                             <i class="fas fa-user-shield w-4 text-center"></i>
-                                            <span>Role Permissions</span>
+                                            @NavLabel("item_permissions", "Permissions")
+                                        </a>
+                                    </li>
+                                }
+                                @if (User.IsInRole("Admin") || HasAccess("Admin", "SidebarMenuSettings"))
+                                {
+                                    <li>
+                                        <a href="@Url.Action("SidebarMenuSettings", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "sidebarmenusettings")">
+                                            <i class="fas fa-pen-ruler w-4 text-center text-emerald-500"></i>
+                                            @NavLabel("item_sidebar_settings", "Sidebar Menu Names")
                                         </a>
                                     </li>
                                 }
@@ -561,7 +580,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup2Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-sitemap w-4 text-center text-emerald-500"></i>
-                                    <span>Organizational Structure</span>
+                                    @NavLabel("group_org", "Company Structure")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup2Active ? "rotate-180" : "")"></i>
                             </button>
@@ -571,7 +590,7 @@
                                     <li>
                                         <a href="@Url.Action("Companies", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "companies")">
                                             <i class="fas fa-building w-4 text-center"></i>
-                                            <span>Companies</span>
+                                            @NavLabel("item_companies", "Companies")
                                         </a>
                                     </li>
                                 }
@@ -580,7 +599,7 @@
                                     <li>
                                         <a href="@Url.Action("Branches", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "branches")">
                                             <i class="fas fa-code-branch w-4 text-center"></i>
-                                            <span>Branches</span>
+                                            @NavLabel("item_branches", "Branches")
                                         </a>
                                     </li>
                                 }
@@ -589,7 +608,7 @@
                                     <li>
                                         <a href="@Url.Action("BranchSupervisors", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "branchsupervisors")">
                                             <i class="fas fa-user-shield w-4 text-center"></i>
-                                            <span>Branch Supervisors</span>
+                                            @NavLabel("item_branch_supervisors", "Branch Supervisors")
                                         </a>
                                     </li>
                                 }
@@ -598,7 +617,7 @@
                                     <li>
                                         <a href="@Url.Action("Shifts", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "shifts")">
                                             <i class="fas fa-business-time w-4 text-center"></i>
-                                            <span>Work Shifts</span>
+                                            @NavLabel("item_shifts", "Work Shifts")
                                         </a>
                                     </li>
                                 }
@@ -607,7 +626,7 @@
                                     <li>
                                         <a href="@Url.Action("Departments", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "departments")">
                                             <i class="fas fa-tags w-4 text-center"></i>
-                                            <span>Departments</span>
+                                            @NavLabel("item_departments", "Departments")
                                         </a>
                                     </li>
                                 }
@@ -623,7 +642,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup3Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-user-graduate w-4 text-center text-amber-500"></i>
-                                    <span>Personnel & Trainees</span>
+                                    @NavLabel("group_personnel", "Employees & Trainees")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup3Active ? "rotate-180" : "")"></i>
                             </button>
@@ -633,7 +652,7 @@
                                     <li>
                                         <a href="@Url.Action("AllUsers", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "allusers")">
                                             <i class="fas fa-users w-4 text-center"></i>
-                                            <span>Personnel Registry</span>
+                                            @NavLabel("item_personnel_registry", "Employees")
                                         </a>
                                     </li>
                                 }
@@ -642,7 +661,7 @@
                                     <li>
                                         <a href="@Url.Action("TraineeProfile", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "traineeprofile")">
                                             <i class="fas fa-id-card-clip w-4 text-center"></i>
-                                            <span>Trainee 360° Profile</span>
+                                            @NavLabel("item_trainee_profile", "Trainee 360° Profile")
                                         </a>
                                     </li>
                                 }
@@ -651,7 +670,7 @@
                                     <li>
                                         <a href="@Url.Action("PendingRequests", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "pendingrequests")">
                                             <i class="fas fa-user-clock w-4 text-center"></i>
-                                            <span>New Come</span>
+                                            @NavLabel("item_new_come", "New Come")
                                         </a>
                                     </li>
                                 }
@@ -660,7 +679,7 @@
                                     <li>
                                         <a href="@Url.Action("DeactivatedUsers", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "deactivatedusers")">
                                             <i class="fas fa-user-slash w-4 text-center"></i>
-                                            <span>Deactivated</span>
+                                            @NavLabel("item_deactivated", "Deactivated")
                                         </a>
                                     </li>
                                 }
@@ -676,7 +695,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup4Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-book-open w-4 text-center text-cyan-500"></i>
-                                    <span>Course & Curriculum</span>
+                                    @NavLabel("group_course", "Course & Curriculum")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup4Active ? "rotate-180" : "")"></i>
                             </button>
@@ -686,7 +705,7 @@
                                     <li>
                                         <a href="@Url.Action("Structure", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "structure")">
                                             <i class="fas fa-sitemap w-4 text-center"></i>
-                                            <span>Course Structure</span>
+                                            @NavLabel("item_courses", "Courses")
                                         </a>
                                     </li>
                                 }
@@ -695,7 +714,7 @@
                                     <li>
                                         <a href="@Url.Action("Items", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "items")">
                                             <i class="fas fa-boxes w-4 text-center"></i>
-                                            <span>Items</span>
+                                            @NavLabel("item_items", "Items")
                                         </a>
                                     </li>
                                 }
@@ -704,7 +723,7 @@
                                     <li>
                                         <a href="@Url.Action("Index", "SkillTracks")" class="@linkClass(currentController == "skilltracks" && currentAction == "index")">
                                             <i class="fas fa-users-cog w-4 text-center"></i>
-                                            <span>Skill Tracks</span>
+                                            @NavLabel("item_skill_tracks", "Skill Tracks")
                                         </a>
                                     </li>
                                 }
@@ -720,7 +739,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup5Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-file-signature w-4 text-center text-violet-500"></i>
-                                    <span>Exam & Assessment</span>
+                                    @NavLabel("group_exam", "Exam & Assessment")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup5Active ? "rotate-180" : "")"></i>
                             </button>
@@ -730,7 +749,7 @@
                                     <li>
                                         <a href="@Url.Action("getallcategories", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "getallcategories")">
                                             <i class="fas fa-tags w-4 text-center"></i>
-                                            <span>Question Categories</span>
+                                            @NavLabel("item_question_categories", "Question Categories")
                                         </a>
                                     </li>
                                 }
@@ -739,7 +758,7 @@
                                     <li>
                                         <a href="@Url.Action("getallexamtypes", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "getallexamtypes")">
                                             <i class="fas fa-layer-group w-4 text-center"></i>
-                                            <span>Exam Varieties</span>
+                                            @NavLabel("item_exam_types", "Exam Types")
                                         </a>
                                     </li>
                                 }
@@ -748,7 +767,7 @@
                                     <li>
                                         <a href="@Url.Action("WeeklyExams", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "weeklyexams")">
                                             <i class="fas fa-calendar-week w-4 text-center"></i>
-                                            <span>Weekly Exams</span>
+                                            @NavLabel("item_weekly_exams", "Weekly Exams")
                                         </a>
                                     </li>
                                 }
@@ -757,7 +776,7 @@
                                     <li>
                                         <a href="@Url.Action("WaveExams", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "waveexams")">
                                             <i class="fas fa-water w-4 text-center"></i>
-                                            <span>Wave Exams</span>
+                                            @NavLabel("item_wave_exams", "Wave Exams")
                                         </a>
                                     </li>
                                 }
@@ -766,7 +785,7 @@
                                     <li>
                                         <a href="@Url.Action("Exams", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "exams")">
                                             <i class="fas fa-cubes w-4 text-center"></i>
-                                            <span>All Exams Matrix</span>
+                                            @NavLabel("item_all_exams", "All Exams")
                                         </a>
                                     </li>
                                 }
@@ -775,7 +794,7 @@
                                     <li>
                                         <a href="@Url.Action("ManageInstructions", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "manageinstructions")">
                                             <i class="fas fa-info-circle w-4 text-center"></i>
-                                            <span>Exam Instructions</span>
+                                            @NavLabel("item_exam_instructions", "Exam Instructions")
                                         </a>
                                     </li>
                                 }
@@ -791,7 +810,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup6Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-water w-4 text-center text-rose-500"></i>
-                                    <span>Wave Operations</span>
+                                    @NavLabel("group_waves", "Wave Management")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup6Active ? "rotate-180" : "")"></i>
                             </button>
@@ -801,7 +820,7 @@
                                     <li>
                                         <a href="@Url.Action("Waves", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "waves")">
                                             <i class="fas fa-water w-4 text-center"></i>
-                                            <span>Wave Cycles</span>
+                                            @NavLabel("item_waves", "Waves")
                                         </a>
                                     </li>
                                 }
@@ -810,7 +829,7 @@
                                     <li>
                                         <a href="@Url.Action("SmartWaveProposal", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "smartwaveproposal")">
                                             <i class="fas fa-wand-magic-sparkles w-4 text-center text-amber-500"></i>
-                                            <span>Smart Wave Planner</span>
+                                            @NavLabel("item_smart_wave_planner", "Smart Wave Planner")
                                         </a>
                                     </li>
                                 }
@@ -819,7 +838,7 @@
                                     <li>
                                         <a href="@Url.Action("Assignments", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "assignments")">
                                             <i class="fas fa-tasks w-4 text-center"></i>
-                                            <span>Wave Assignments</span>
+                                            @NavLabel("item_wave_assignments", "Wave Assignments")
                                         </a>
                                     </li>
                                 }
@@ -828,14 +847,14 @@
                                     <li>
                                         <a href="@Url.Action("Quizzes", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "quizzes")">
                                             <i class="fas fa-spell-check w-4 text-center text-purple-500"></i>
-                                            <span>Wave Quizzes</span>
+                                            @NavLabel("item_wave_quizzes", "Wave Quizzes")
                                             <span class="ml-auto px-1.5 py-0.5 rounded-md text-[9px] font-black bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">Quiz</span>
                                         </a>
                                     </li>
                                     <li>
                                         <a href="@Url.Action("WaveCurriculumFlow", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "wavecurriculumflow")">
                                             <i class="fas fa-project-diagram w-4 text-center text-indigo-500"></i>
-                                            <span>Curriculum Flow</span>
+                                            @NavLabel("item_curriculum_flow", "Course Plan")
                                             <span class="ml-auto px-1.5 py-0.5 rounded-md text-[9px] font-black bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">Flow</span>
                                         </a>
                                     </li>
@@ -845,7 +864,7 @@
                                     <li>
                                         <a href="@Url.Action("LiveMonitor", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "livemonitor")">
                                             <i class="fas fa-broadcast-tower w-4 text-center"></i>
-                                            <span>Live Monitor</span>
+                                            @NavLabel("item_live_monitor", "Live Monitor")
                                         </a>
                                     </li>
                                 }
@@ -854,7 +873,7 @@
                                     <li>
                                         <a href="@Url.Action("NominationHistory", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "nominationhistory")">
                                             <i class="fas fa-history w-4 text-center text-indigo-500"></i>
-                                            <span>Nomination History</span>
+                                            @NavLabel("item_nomination_history", "Nomination History")
                                         </a>
                                     </li>
                                 }
@@ -870,7 +889,7 @@
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-bold text-xs tracking-wide transition-all @(isGroup7Active ? "bg-slate-100/80 dark:bg-slate-800/80 text-brand-600 dark:text-brand-400 font-black" : "")">
                                 <div class="flex items-center gap-2.5">
                                     <i class="fas fa-chart-pie w-4 text-center text-blue-500"></i>
-                                    <span>Analytics & Reports</span>
+                                    @NavLabel("group_analytics", "Results & Reports")
                                 </div>
                                 <i class="fas fa-chevron-down text-[10px] chevron-icon transition-transform duration-200 @(isGroup7Active ? "rotate-180" : "")"></i>
                             </button>
@@ -880,7 +899,7 @@
                                     <li>
                                         <a href="@Url.Action("WeeklyResults", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "weeklyresults")">
                                             <i class="fas fa-calendar-week w-4 text-center"></i>
-                                            <span>Weekly Analytics</span>
+                                            @NavLabel("item_weekly_analytics", "Weekly Analytics")
                                         </a>
                                     </li>
                                 }
@@ -889,7 +908,7 @@
                                     <li>
                                         <a href="@Url.Action("WaveyResults", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "waveyresults")">
                                             <i class="fas fa-water w-4 text-center"></i>
-                                            <span>Wave Analytics</span>
+                                            @NavLabel("item_wave_analytics", "Wave Analytics")
                                         </a>
                                     </li>
                                 }
@@ -898,7 +917,7 @@
                                     <li>
                                         <a href="@Url.Action("Students", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "students")">
                                             <i class="fas fa-globe w-4 text-center"></i>
-                                            <span>General Analytics</span>
+                                            @NavLabel("item_general_analytics", "General Analytics")
                                         </a>
                                     </li>
                                 }
@@ -907,7 +926,7 @@
                                     <li>
                                         <a href="@Url.Action("Certificates", "Admin")" class="@linkClass(currentController == "admin" && currentAction == "certificates")">
                                             <i class="fas fa-certificate w-4 text-center"></i>
-                                            <span>Wave Results & Certificates</span>
+                                            @NavLabel("item_wave_certificates", "Wave Results & Certificates")
                                         </a>
                                     </li>
                                 }
@@ -916,7 +935,7 @@
                                     <li>
                                         <a href="@Url.Action("Analytics", "Attendance")" class="@linkClass(currentController == "attendance" && currentAction == "analytics")">
                                             <i class="fas fa-calendar-check w-4 text-center"></i>
-                                            <span>Attendance Trends</span>
+                                            @NavLabel("item_attendance_trends", "Attendance Trends")
                                         </a>
                                     </li>
                                 }
@@ -926,20 +945,22 @@
 
                     <!-- Program Dash & Portals Hub -->
                     <div class="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
-                        <div class="px-3 mb-1 text-[9px] font-black uppercase tracking-widest text-slate-400">Training & Programs</div>
+                        <div class="px-3 mb-1 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                            @NavLabel("group_training_programs", "Training & Programs")
+                        </div>
                         <a href="@Url.Action("Index", "Materials")" class="@linkClass(currentController == "materials" && currentAction == "index")">
                             <i class="fas fa-project-diagram w-4 text-center text-teal-500"></i>
-                            <span>Program Dash</span>
+                            @NavLabel("item_program_dash", "Program Dash")
                         </a>
                         @if (User.IsInRole("pharmacist") || User.IsInRole("assistant") || User.IsInRole("صيدلي") || User.IsInRole("مساعد صيدلي") || User.IsInRole("Pharmacist") || User.IsInRole("Assistant") || User.IsInRole("Doctor"))
                         {
                             <a href="@Url.Action("StudentExams", "Home")" class="@linkClass(currentController == "home" && currentAction == "studentexams")">
                                 <i class="fas fa-file-signature w-4 text-center text-indigo-500"></i>
-                                <span>My Exams</span>
+                                @NavLabel("item_my_exams", "My Exams")
                             </a>
                             <a href="@Url.Action("Index", "Assignments")" class="@linkClass(currentController == "assignments" && currentAction == "index")">
                                 <i class="fas fa-tasks w-4 text-center text-amber-500"></i>
-                                <span>My Assignments</span>
+                                @NavLabel("item_my_assignments", "My Assignments")
                             </a>
                         }
                     </div>
@@ -1365,12 +1386,27 @@
 
             function applyToElementTree(root, lang) {
                 if (!root) return;
+
+                if (root.querySelectorAll) {
+                    root.querySelectorAll('[data-nav-key]').forEach(function (el) {
+                        const targetTxt = lang === 'ar'
+                            ? (el.getAttribute('data-label-ar') || el.getAttribute('data-label-en'))
+                            : (el.getAttribute('data-label-en') || el.getAttribute('data-label-ar'));
+                        if (targetTxt && el.textContent !== targetTxt) {
+                            el.textContent = targetTxt;
+                        }
+                    });
+                }
+
                 const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
                     acceptNode: function (node) {
                         const parent = node.parentElement;
                         if (!parent) return NodeFilter.FILTER_REJECT;
                         const tag = parent.tagName;
                         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') {
+                            return NodeFilter.FILTER_REJECT;
+                        }
+                        if (parent.hasAttribute('data-nav-key') || (parent.closest && parent.closest('[data-nav-key]'))) {
                             return NodeFilter.FILTER_REJECT;
                         }
                         if (parent.closest && parent.closest('#lang-switcher')) {
@@ -1433,6 +1469,21 @@
                     }
                 });
             }
+
+            window.refreshSidebarLabelsFromMap = function (resolvedMap) {
+                if (!resolvedMap) return;
+                const activeLang = getEffectiveLang();
+                document.querySelectorAll('[data-nav-key]').forEach(function (el) {
+                    const key = el.getAttribute('data-nav-key');
+                    const entry = resolvedMap[key];
+                    if (entry) {
+                        if (entry.en) el.setAttribute('data-label-en', entry.en);
+                        if (entry.ar) el.setAttribute('data-label-ar', entry.ar);
+                        const txt = activeLang === 'ar' ? (entry.ar || entry.en) : (entry.en || entry.ar);
+                        if (txt) el.textContent = txt;
+                    }
+                });
+            };
 
             window.applyAppLanguage = function (lang) {
                 const activeLang = (lang === 'ar' || lang === 'en') ? lang : getEffectiveLang();

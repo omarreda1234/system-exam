@@ -66,19 +66,31 @@
             <!-- Metadata Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="space-y-2">
-                    <label class="block text-xs font-black uppercase text-slate-500">Assignment Title</label>
-                    <input type="text" id="assignTitle" required placeholder="e.g. Wave 3 - Skin Care Assessment" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
-                </div>
-
-                <div class="space-y-2">
                     <label class="block text-xs font-black uppercase text-slate-500">Target Training Wave</label>
-                    <select id="assignWaveId" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all">
+                    <select id="assignWaveId" required onchange="onAssignmentWaveChanged()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all">
                         <option value="">Select Wave</option>
                         @foreach (var w in waves)
                         {
                             <option value="@w.Id">@w.WaveName.ToUpper()</option>
                         }
                     </select>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block text-xs font-black uppercase text-slate-500">Assignment Title</label>
+                        <span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">اختر من موضوعات الويف أو اكتب يدوياً</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <select id="assignWaveCatFilter" onchange="renderWaveTopicDropdownOptions()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-brand-500 transition-all">
+                            <option value="">كل التصنيفات (All Categories)</option>
+                        </select>
+                        <select id="assignWaveTopicSelect" onchange="onWaveTopicTitleSelected(this)" class="w-full bg-brand-50/50 dark:bg-slate-950 border border-brand-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-brand-800 dark:text-brand-300 outline-none focus:border-brand-500 transition-all">
+                            <option value="">-- اختر التوبيك (Select Topic) --</option>
+                        </select>
+                    </div>
+                    <input type="text" id="assignTitle" required placeholder="e.g. Skincare 1 أو اختر التوبيك من القائمة أعلاه" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
+                    <div id="topicTitleQuickFormats" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5" dir="rtl"></div>
                 </div>
 
                 <div class="space-y-2">
@@ -277,6 +289,7 @@
 @section Scripts {
     <script>
         let appCategories = [];
+        let waveCategoriesTree = [];
         let questionCounter = 0;
         let editingAssignmentId = 0;
         let activeViewQuestionsId = 0;
@@ -322,6 +335,9 @@
                 appCategories = data;
             });
 
+            // Pre-fetch Wave Categories & Lecture Topics for Assignment Title dropdown
+            loadWaveTopicOptions(0);
+
             // Open/Close Modal for New Assignment
             $('#btnCreateAssignment').on('click', function () {
                 editingAssignmentId = 0;
@@ -330,6 +346,10 @@
 
                 $('#assignTitle').val('');
                 $('#assignWaveId').val('');
+                $('#assignWaveCatFilter').val('');
+                $('#assignWaveTopicSelect').val('');
+                $('#topicTitleQuickFormats').addClass('hidden').empty();
+                loadWaveTopicOptions(0);
                 $('#assignPharmScore').val('10');
                 $('#assignAssistScore').val('10');
 
@@ -428,6 +448,27 @@
                             Swal.fire('Error', 'Please set at least one criteria rule or filter for Smart Criteria Rule (Type 3).', 'warning');
                             return false;
                         }
+                    } else if (qType === 'SpecificItems') {
+                        if (!q.CustomPrompt) {
+                            valid = false;
+                            Swal.fire('تنبيه', 'يرجى كتابة رأس ونص السؤال أولاً لنوع تحديد الأصناف الصحيحة (Type 4).', 'warning');
+                            return false;
+                        }
+                        const specItems = getSpecificItemsForBlock(blockId);
+                        if (!specItems || specItems.length === 0) {
+                            valid = false;
+                            Swal.fire('تنبيه', 'يرجى البحث وإضافة صنف صحيح واحد على الأقل كإجابة معتمدة للسؤال.', 'warning');
+                            return false;
+                        }
+                        const reqCnt = parseInt($(this).find('.specific-req-count').val()) || 1;
+                        if (reqCnt <= 0 || reqCnt > specItems.length) {
+                            valid = false;
+                            Swal.fire('تنبيه', `عدد الأصناف المطلوب من الطالب اختيارها (${reqCnt}) يجب أن يكون بين 1 وعدد الأصناف الصحيحة المحددة (${specItems.length}).`, 'warning');
+                            return false;
+                        }
+                        q.CorrectItemNo = specItems.map(x => x.code).join(',');
+                        q.ItemDefinition = specItems.map(x => `${x.code}::${(x.desc || x.code).replace(/\|\|/g, ' ')}`).join('||');
+                        q.RequiredItemsCount = reqCnt;
                     } else {
                         q.CorrectItemNo = $(this).find('.correct-item-no').val();
                         q.ItemDefinition = $(this).find('.item-def').val();
@@ -524,6 +565,9 @@
                             $('#assignWaveId').append($('<option>').val(a.waveId).text('WAVE #' + a.waveId));
                         }
                         $('#assignWaveId').val(a.waveId);
+                        $('#assignWaveCatFilter').val('');
+                        $('#topicTitleQuickFormats').addClass('hidden').empty();
+                        loadWaveTopicOptions(a.waveId || 0, a.title);
                         $('#assignPharmScore').val(a.pharmacistMaxScore);
                         $('#assignAssistScore').val(a.assistantMaxScore);
                         $('#assignStart').val(a.scheduledStartTime);
@@ -619,6 +663,7 @@
                                 <option value="CategorySelect">Category Select (Type 1)</option>
                                 <option value="ItemDefinitionMatch">Item Definition Match (Type 2)</option>
                                 <option value="CriteriaMatch">Smart Criteria Rule (Type 3) - البحث بالمواصفات</option>
+                                <option value="SpecificItems">Specific Correct Items (Type 4) - تحديد الأصناف الصحيحة</option>
                             </select>
                         </div>
 
@@ -827,6 +872,53 @@
                         </div>
                     </div>
 
+                    <!-- Type 4 (SpecificItems) Fields -->
+                    <div class="type4-fields hidden space-y-4 mt-4">
+                        <div class="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 rounded-2xl space-y-4" dir="rtl">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                                    <i class="fas fa-check-double text-emerald-600"></i>
+                                    <span>تحديد الأصناف الصحيحة المعتمدة كإجابة للسؤال (Type 4)</span>
+                                </span>
+                                <span class="specific-items-count-badge text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">0 صنف محدد</span>
+                            </div>
+
+                            <input type="hidden" class="specific-items-json" value="[]" />
+
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
+                                <div class="md:col-span-3 space-y-1.5 relative">
+                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400">ابحث عن الأصناف الصحيحة بالاسم أو الكود لإضافتها:</label>
+                                    <div class="relative">
+                                        <input type="text"
+                                               class="specific-prod-search bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full outline-none focus:border-emerald-500 transition-all"
+                                               placeholder="ابحث باسم الصنف أو الكود واضغط عليه لإضافته لقائمة الإجابات الصحيحة..."
+                                               autocomplete="off"
+                                               oninput="handleSpecificItemSearch(${id})" />
+                                        <div class="specific-prod-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto mt-1 text-left" dir="ltr"></div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400">العدد المطلوب من الطالب</label>
+                                        <button type="button" onclick="syncSpecificReqCountToTotal(${id})" class="text-[9px] font-black text-emerald-700 hover:underline">طلب الكل</button>
+                                    </div>
+                                    <input type="number" min="1" value="1" class="specific-req-count bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black text-emerald-700 dark:text-emerald-300 w-full outline-none focus:border-emerald-500 transition-all text-center" />
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-bold text-slate-500">الأصناف الصحيحة المحددة (لن تظهر للطالب أثناء الحل، ويتم التصحيح بناءً عليها):</span>
+                                    <button type="button" onclick="clearAllSpecificItems(${id})" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">مسح الكل</button>
+                                </div>
+                                <div class="specific-selected-chips flex flex-wrap gap-2 min-h-[42px] p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/60 dark:border-emerald-900/40 items-center">
+                                    <span class="text-[11px] text-slate-400 italic">لم يتم إضافة أصناف بعد — ابحث أعلاه لإضافة الأصناف الصحيحة.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Action footer under each question -->
                     <div class="mt-5 pt-3.5 border-t border-slate-200/80 dark:border-slate-800 flex justify-between items-center">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
@@ -872,6 +964,7 @@
                     $block.find('.type1-fields').show();
                     $block.find('.type2-fields').hide();
                     $block.find('.type3-fields').hide();
+                    $block.find('.type4-fields').hide();
                 } else if (qType === 'CriteriaMatch') {
                     setActiveIngredientsForBlock(id, qData.criteriaActiveIngredient || qData.CriteriaActiveIngredient || '');
                     $block.find('.criteria-mfr').val(qData.criteriaManufacturer || qData.CriteriaManufacturer || '');
@@ -888,6 +981,16 @@
                     $block.find('.type1-fields').hide();
                     $block.find('.type2-fields').hide();
                     $block.find('.type3-fields').show();
+                    $block.find('.type4-fields').hide();
+                } else if (qType === 'SpecificItems') {
+                    const parsedItems = parseSpecificItemsFromQuestion(qData);
+                    setSpecificItemsForBlock(id, parsedItems);
+                    const reqCnt = qData.requiredItemsCount !== undefined ? qData.requiredItemsCount : (qData.RequiredItemsCount !== undefined ? qData.RequiredItemsCount : (parsedItems.length || 1));
+                    $block.find('.specific-req-count').val(reqCnt > 0 ? reqCnt : 1);
+                    $block.find('.type1-fields').hide();
+                    $block.find('.type2-fields').hide();
+                    $block.find('.type3-fields').hide();
+                    $block.find('.type4-fields').show();
                 } else {
                     const itemDefinition = qData.itemDefinition || qData.ItemDefinition || '';
                     const correctItemNo = qData.correctItemNo || qData.CorrectItemNo || '';
@@ -898,6 +1001,7 @@
                     $block.find('.type1-fields').hide();
                     $block.find('.type2-fields').show();
                     $block.find('.type3-fields').hide();
+                    $block.find('.type4-fields').hide();
                 }
             }
         }
@@ -913,15 +1017,23 @@
                 $block.find('.type1-fields').show();
                 $block.find('.type2-fields').hide();
                 $block.find('.type3-fields').hide();
+                $block.find('.type4-fields').hide();
             } else if (type === 'CriteriaMatch') {
                 $block.find('.type1-fields').hide();
                 $block.find('.type2-fields').hide();
                 $block.find('.type3-fields').show();
+                $block.find('.type4-fields').hide();
                 updateCriteriaRulePreview(id);
+            } else if (type === 'SpecificItems') {
+                $block.find('.type1-fields').hide();
+                $block.find('.type2-fields').hide();
+                $block.find('.type3-fields').hide();
+                $block.find('.type4-fields').show();
             } else {
                 $block.find('.type1-fields').hide();
                 $block.find('.type2-fields').show();
                 $block.find('.type3-fields').hide();
+                $block.find('.type4-fields').hide();
             }
         }
 
@@ -1564,7 +1676,9 @@
                             ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/20 dark:text-indigo-400 uppercase tracking-wider border border-indigo-100 dark:border-indigo-900/30">Category Select (Type 1)</span>'
                             : qType === 'CriteriaMatch'
                                 ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-50 text-purple-600 dark:bg-purple-950/20 dark:text-purple-400 uppercase tracking-wider border border-purple-100 dark:border-purple-900/30">Smart Criteria Rule (Type 3)</span>'
-                                : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400 uppercase tracking-wider border border-emerald-100 dark:border-emerald-900/30">Item Definition Match (Type 2)</span>';
+                                : qType === 'SpecificItems'
+                                    ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-700 dark:bg-teal-950/30 dark:text-teal-300 uppercase tracking-wider border border-teal-200 dark:border-teal-800/40">Specific Correct Items (Type 4)</span>'
+                                    : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400 uppercase tracking-wider border border-emerald-100 dark:border-emerald-900/30">Item Definition Match (Type 2)</span>';
 
                         const roleColor = targetRole === 'Pharmacist' 
                             ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/30'
@@ -1652,6 +1766,18 @@
                                     </div>
                                 </div>
                             `;
+                        } else if (qType === 'SpecificItems') {
+                            const specList = parseSpecificItemsFromQuestion(q);
+                            const chips = specList.map(it => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold"><span class="font-mono font-black">${escapeHtml(it.code)}</span>${it.desc && it.desc !== it.code ? ` - <span>${escapeHtml(it.desc)}</span>` : ''}</span>`).join('');
+                            contentHtml = `
+                                <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">الأصناف الصحيحة المعتمدة (${specList.length} صنف):</span>
+                                        <span class="text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full">المطلوب من الطالب: ${requiredItemsCount || 1} صنف</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1.5">${chips || '-'}</div>
+                                </div>
+                            `;
                         } else {
                             contentHtml = `
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -1718,5 +1844,269 @@
             const localISOTime = (new Date(date - tzoffset)).toISOString().slice(0, 16);
             return localISOTime;
         }
+
+        // ==========================================================
+        // Wave Categories & Lecture Topics -> Assignment Title Picker
+        // ==========================================================
+        function onAssignmentWaveChanged() {
+            const waveId = parseInt($('#assignWaveId').val()) || 0;
+            loadWaveTopicOptions(waveId, $('#assignTitle').val());
+        }
+
+        function loadWaveTopicOptions(waveId, existingTitleToMatch) {
+            $.get('/Admin/GetWaveAssignmentTopicOptions', { waveId: waveId || 0 }, function (res) {
+                waveCategoriesTree = (res && res.categories) ? res.categories : [];
+                const $catFilter = $('#assignWaveCatFilter');
+                const prevCat = $catFilter.val() || '';
+                $catFilter.empty().append('<option value="">كل التصنيفات (All Categories)</option>');
+                waveCategoriesTree.forEach(c => {
+                    $catFilter.append($('<option>').val(c.categoryName).text(c.categoryName));
+                });
+                if (prevCat && waveCategoriesTree.some(c => c.categoryName === prevCat)) {
+                    $catFilter.val(prevCat);
+                }
+                renderWaveTopicDropdownOptions(existingTitleToMatch);
+            });
+        }
+
+        function renderWaveTopicDropdownOptions(existingTitleToMatch) {
+            const selectedCat = ($('#assignWaveCatFilter').val() || '').trim();
+            const $topicSel = $('#assignWaveTopicSelect');
+            $topicSel.empty().append('<option value="">-- اختر التوبيك كعنوان للتكليف --</option>');
+
+            const cats = selectedCat
+                ? waveCategoriesTree.filter(c => c.categoryName === selectedCat)
+                : waveCategoriesTree;
+
+            cats.forEach(cat => {
+                const $group = $('<optgroup>').attr('label', `📂 ${cat.categoryName}`);
+                if (cat.topics && cat.topics.length > 0) {
+                    cat.topics.forEach(t => {
+                        $group.append(
+                            $('<option>')
+                                .val(t.topicName)
+                                .attr('data-category', cat.categoryName)
+                                .text(t.topicName)
+                        );
+                    });
+                } else {
+                    $group.append(
+                        $('<option>')
+                            .val(cat.categoryName)
+                            .attr('data-category', cat.categoryName)
+                            .text(`${cat.categoryName} (تصنيف عام)`)
+                    );
+                }
+                $topicSel.append($group);
+            });
+
+            if (existingTitleToMatch) {
+                const clean = String(existingTitleToMatch).trim();
+                $topicSel.find('option').each(function () {
+                    if ($(this).val() === clean) {
+                        $topicSel.val(clean);
+                        return false;
+                    }
+                });
+            }
+        }
+
+        function onWaveTopicTitleSelected(sel) {
+            const $opt = $(sel).find('option:selected');
+            const topicName = ($opt.val() || '').trim();
+            const catName = ($opt.attr('data-category') || '').trim();
+            const waveText = ($('#assignWaveId option:selected').val() ? $('#assignWaveId option:selected').text().trim() : '');
+            const $quick = $('#topicTitleQuickFormats');
+
+            if (!topicName) {
+                $quick.addClass('hidden').empty();
+                return;
+            }
+
+            $('#assignTitle').val(topicName);
+
+            $quick.empty();
+            $quick.append('<span class="text-[10px] font-bold text-slate-400 ml-1">صيغ سريعة للعنوان:</span>');
+
+            const formats = [topicName];
+            if (catName && catName !== topicName) {
+                formats.push(`${catName} - ${topicName}`);
+            }
+            if (waveText) {
+                formats.push(`${waveText} - ${topicName}`);
+                if (catName && catName !== topicName) {
+                    formats.push(`${waveText} - ${catName} - ${topicName}`);
+                }
+            }
+
+            formats.forEach(fmt => {
+                const $btn = $('<button type="button" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-brand-200/70 dark:border-slate-700 text-[10px] font-bold text-brand-700 dark:text-brand-300 transition-all"></button>');
+                $btn.text(fmt);
+                $btn.on('click', function () {
+                    $('#assignTitle').val(fmt);
+                });
+                $quick.append($btn);
+            });
+            $quick.removeClass('hidden');
+        }
+
+        // ==========================================================
+        // Type 4: Specific Correct Items Helpers
+        // ==========================================================
+        function parseSpecificItemsFromQuestion(qData) {
+            if (!qData) return [];
+            const rawDef = (qData.itemDefinition || qData.ItemDefinition || '').trim();
+            const rawCodes = (qData.correctItemNo || qData.CorrectItemNo || '').trim();
+            const mapByCode = {};
+
+            if (rawDef && rawDef.indexOf('::') !== -1) {
+                rawDef.split('||').forEach(part => {
+                    const idx = part.indexOf('::');
+                    if (idx > 0) {
+                        const code = part.substring(0, idx).trim();
+                        const desc = part.substring(idx + 2).trim();
+                        if (code) mapByCode[code] = desc || code;
+                    }
+                });
+            }
+
+            const result = [];
+            if (rawCodes) {
+                rawCodes.split(',').map(x => x.trim()).filter(Boolean).forEach(code => {
+                    if (!result.some(r => r.code === code)) {
+                        result.push({ code: code, desc: mapByCode[code] || code });
+                    }
+                });
+            }
+            return result;
+        }
+
+        function getSpecificItemsForBlock(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            try {
+                const arr = JSON.parse($block.find('.specific-items-json').val() || '[]');
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function setSpecificItemsForBlock(id, items) {
+            const clean = Array.isArray(items) ? items : [];
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.specific-items-json').val(JSON.stringify(clean));
+            $block.find('.specific-items-count-badge').text(`${clean.length} صنف محدد`);
+
+            const $chips = $block.find('.specific-selected-chips');
+            $chips.empty();
+            if (clean.length === 0) {
+                $chips.append('<span class="text-[11px] text-slate-400 italic">لم يتم إضافة أصناف بعد — ابحث أعلاه لإضافة الأصناف الصحيحة.</span>');
+                return;
+            }
+
+            clean.forEach(it => {
+                const $chip = $(`
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-xs font-bold shadow-2xs">
+                        <i class="fas fa-check-circle text-emerald-600 text-[11px]"></i>
+                        <span class="font-mono font-black text-emerald-700 dark:text-emerald-300 chip-code"></span>
+                        <span class="text-slate-400">-</span>
+                        <span class="chip-desc"></span>
+                        <button type="button" class="remove-spec-btn text-slate-400 hover:text-rose-600 transition-colors mr-1" title="حذف الصنف">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </span>
+                `);
+                $chip.find('.chip-code').text(it.code);
+                $chip.find('.chip-desc').text(it.desc || it.code);
+                $chip.find('.remove-spec-btn').on('click', function () {
+                    removeSpecificItemFromBlock(id, it.code);
+                });
+                $chips.append($chip);
+            });
+        }
+
+        function addSpecificItemToBlock(id, code, desc) {
+            const cleanCode = String(code || '').trim();
+            if (!cleanCode) return;
+            const current = getSpecificItemsForBlock(id);
+            if (!current.some(x => x.code === cleanCode)) {
+                current.push({ code: cleanCode, desc: String(desc || cleanCode).trim() });
+                setSpecificItemsForBlock(id, current);
+            }
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.specific-prod-search').val('').focus();
+            $block.find('.specific-prod-results').empty().addClass('hidden');
+        }
+
+        function removeSpecificItemFromBlock(id, code) {
+            const next = getSpecificItemsForBlock(id).filter(x => x.code !== code);
+            setSpecificItemsForBlock(id, next);
+        }
+
+        function clearAllSpecificItems(id) {
+            setSpecificItemsForBlock(id, []);
+        }
+
+        function syncSpecificReqCountToTotal(id) {
+            const items = getSpecificItemsForBlock(id);
+            if (items.length > 0) {
+                $(`.question-block[data-id="${id}"]`).find('.specific-req-count').val(items.length);
+            }
+        }
+
+        let specificSearchTimers = {};
+        function handleSpecificItemSearch(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.specific-prod-search').val() || '').trim();
+            const $results = $block.find('.specific-prod-results');
+
+            if (val.length < 2) {
+                $results.empty().addClass('hidden');
+                return;
+            }
+
+            clearTimeout(specificSearchTimers[id]);
+            specificSearchTimers[id] = setTimeout(function () {
+                $.get('/Admin/SearchItems', { q: val }, function (data) {
+                    $results.empty();
+                    const existingCodes = getSpecificItemsForBlock(id).map(x => x.code);
+                    const items = (data || []).filter(it => !existingCodes.includes(String(it.itemCode || it.ItemCode || '')));
+
+                    if (items.length === 0) {
+                        $results.append('<div class="p-3 text-xs text-slate-400 text-center">لا توجد أصناف مطابقة غير مضافة</div>');
+                    } else {
+                        items.forEach(item => {
+                            const code = String(item.itemCode || item.ItemCode || '');
+                            const desc = String(item.description || item.Description || '');
+                            const cat = String(item.category || item.Category || '');
+                            const $row = $(`
+                                <div class="p-3 text-xs hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2">
+                                    <div>
+                                        <span class="font-mono font-black text-emerald-700 dark:text-emerald-400 row-code"></span>
+                                        <span class="text-slate-400 mx-1">-</span>
+                                        <span class="font-bold text-slate-800 dark:text-slate-200 row-desc"></span>
+                                    </div>
+                                    <span class="text-[9px] bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded font-bold shrink-0">+ إضافة</span>
+                                </div>
+                            `);
+                            $row.find('.row-code').text(code);
+                            $row.find('.row-desc').text(desc + (cat ? ` (${cat})` : ''));
+                            $row.on('mousedown', function (ev) {
+                                ev.preventDefault();
+                                addSpecificItemToBlock(id, code, desc);
+                            });
+                            $results.append($row);
+                        });
+                    }
+                    $results.removeClass('hidden');
+                });
+            }, 180);
+        }
+
+        $(document).on('mousedown', function (e) {
+            if (!$(e.target).closest('.specific-prod-search, .specific-prod-results').length) {
+                $('.specific-prod-results').addClass('hidden');
+            }
+        });
     </script>
 }

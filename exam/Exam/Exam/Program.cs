@@ -65,6 +65,7 @@ builder.Services.AddHostedService<Exam.Services.RabbitMQ.RabbitMqEmailConsumer>(
 builder.Services.AddScoped<IExamService, ExamService>();
 // home cms service
 builder.Services.AddScoped<IHomeCmsService, HomeCmsService>();
+builder.Services.AddSingleton<ISidebarMenuService, SidebarMenuService>();
 // SignalR
 builder.Services.AddSignalR();
 builder.Services.AddHttpClient();

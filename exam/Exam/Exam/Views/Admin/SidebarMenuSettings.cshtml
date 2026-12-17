@@ -1,0 +1,257 @@
+@model List<Exam.Services.SidebarMenuItemViewModel>
+@{
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Sidebar Menu Customizer";
+    var groups = Model.Where(m => m.IsGroupHeader).ToList();
+}
+
+<div class="space-y-6 pb-16">
+    <!-- Top Hero Card -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        Global Navigation Settings
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">يُطبّق على جميع المستخدمين</span>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+                    تخصيص أسماء القوائم الجانبية (Sidebar Dropdowns & Options)
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    عدّل أسماء القوائم المنسدلة (Dropdowns) والعناصر الداخلية بالإنجليزية و/أو العربية؛ أي تعديل تحفظه يسمّع فوراً لكل مستخدمي المنصة.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <button type="button" onclick="resetAllSidebarLabels()" class="px-5 py-3 rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/60 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 text-xs font-black transition-all flex items-center gap-2">
+                    <i class="fas fa-rotate-left"></i>
+                    <span>استعادة الكل للافتراضي</span>
+                </button>
+                <button type="button" id="btnSaveSidebarLabels" onclick="saveAllSidebarLabels()" class="px-7 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-lg shadow-brand-600/20 transition-all flex items-center gap-2">
+                    <i class="fas fa-save"></i>
+                    <span>حفظ وتعميم التعديلات</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Filter -->
+        <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="relative flex-1 max-w-md">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="sidebarSearchInput" oninput="filterSidebarCards()" placeholder="ابحث عن اسم قائمة أو عنصر..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold outline-none focus:border-brand-500 transition-all" />
+            </div>
+            <div class="text-[11px] font-bold text-slate-500" dir="rtl">
+                <i class="fas fa-circle-info text-brand-500 ml-1"></i>
+                إذا كتبت اسماً واحداً فقط (عربي أو إنجليزي) وتركت الحقل الآخر فارغاً، سيظهر الاسم المخصص في كلتا اللغتين تلقائياً.
+            </div>
+        </div>
+    </div>
+
+    <!-- Groups Grid -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6" id="sidebarGroupsContainer">
+        @foreach (var grp in groups)
+        {
+            var children = Model.Where(m => !m.IsGroupHeader && m.GroupKey == grp.GroupKey).ToList();
+            <div class="sidebar-group-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] overflow-hidden shadow-sm flex flex-col">
+                <!-- Dropdown Group Header Editor -->
+                <div class="p-5 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 space-y-3"
+                     data-nav-row="@grp.Key"
+                     data-default-en="@grp.DefaultLabelEn"
+                     data-default-ar="@grp.DefaultLabelAr">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-2xs">
+                                <i class="@grp.IconClass text-sm"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-black uppercase tracking-widest text-brand-600 dark:text-brand-400 block">Dropdown Group Title</span>
+                                <span class="text-sm font-black text-slate-800 dark:text-white">@grp.DefaultLabelEn <span class="text-slate-400 font-semibold text-xs">/ @grp.DefaultLabelAr</span></span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="resetSingleRow('@grp.Key')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-all" title="استعادة الاسم الافتراضي لهذه القائمة">
+                            <i class="fas fa-undo mr-1"></i> افتراضي
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Custom Name (English)</label>
+                            <input type="text"
+                                   class="nav-input-en w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-brand-500 transition-all"
+                                   placeholder="@grp.DefaultLabelEn"
+                                   value="@(grp.CustomLabelEn ?? "")" />
+                        </div>
+                        <div dir="rtl">
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">الاسم المخصص (عربي)</label>
+                            <input type="text"
+                                   class="nav-input-ar w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-brand-500 transition-all"
+                                   placeholder="@grp.DefaultLabelAr"
+                                   value="@(grp.CustomLabelAr ?? "")" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Child Options -->
+                <div class="p-5 divide-y divide-slate-100 dark:divide-slate-800/70 space-y-3">
+                    @foreach (var item in children)
+                    {
+                        <div class="nav-child-item pt-3 first:pt-0 space-y-2"
+                             data-nav-row="@item.Key"
+                             data-default-en="@item.DefaultLabelEn"
+                             data-default-ar="@item.DefaultLabelAr">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                    <i class="@item.IconClass w-4 text-center text-slate-400"></i>
+                                    <span>@item.DefaultLabelEn</span>
+                                    <span class="text-slate-400 text-[11px]">(@item.DefaultLabelAr)</span>
+                                </div>
+                                <button type="button" onclick="resetSingleRow('@item.Key')" class="text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors">
+                                    افتراضي
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <input type="text"
+                                       class="nav-input-en w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-brand-500 transition-all"
+                                       placeholder="EN: @item.DefaultLabelEn"
+                                       value="@(item.CustomLabelEn ?? "")" />
+                                <input type="text"
+                                       dir="rtl"
+                                       class="nav-input-ar w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-brand-500 transition-all"
+                                       placeholder="عربي: @item.DefaultLabelAr"
+                                       value="@(item.CustomLabelAr ?? "")" />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function filterSidebarCards() {
+            const q = ($('#sidebarSearchInput').val() || '').trim().toLowerCase();
+            $('.sidebar-group-card').each(function () {
+                const $card = $(this);
+                if (!q) {
+                    $card.show();
+                    $card.find('.nav-child-item').show();
+                    return;
+                }
+                const headerText = ($card.find('[data-nav-row]').first().text() || '').toLowerCase();
+                const headerMatch = headerText.indexOf(q) !== -1;
+                let anyChildMatch = false;
+
+                $card.find('.nav-child-item').each(function () {
+                    const rowTxt = ($(this).text() || '').toLowerCase() + ' ' +
+                        ($(this).find('.nav-input-en').val() || '').toLowerCase() + ' ' +
+                        ($(this).find('.nav-input-ar').val() || '').toLowerCase();
+                    const m = headerMatch || rowTxt.indexOf(q) !== -1;
+                    $(this).toggle(m);
+                    if (m) anyChildMatch = true;
+                });
+
+                $card.toggle(headerMatch || anyChildMatch);
+            });
+        }
+
+        function resetSingleRow(key) {
+            const $row = $(`[data-nav-row="${key}"]`);
+            $row.find('.nav-input-en').val('');
+            $row.find('.nav-input-ar').val('');
+        }
+
+        function broadcastLiveSidebarRefresh(resolvedMap) {
+            if (!resolvedMap) return;
+            try {
+                if (typeof window.refreshSidebarLabelsFromMap === 'function') {
+                    window.refreshSidebarLabelsFromMap(resolvedMap);
+                }
+                if (window.parent && window.parent !== window && typeof window.parent.refreshSidebarLabelsFromMap === 'function') {
+                    window.parent.refreshSidebarLabelsFromMap(resolvedMap);
+                }
+            } catch (e) { }
+        }
+
+        function saveAllSidebarLabels() {
+            const items = [];
+            $('[data-nav-row]').each(function () {
+                const key = $(this).attr('data-nav-row');
+                const en = ($(this).find('.nav-input-en').first().val() || '').trim();
+                const ar = ($(this).find('.nav-input-ar').first().val() || '').trim();
+                items.push({
+                    Key: key,
+                    CustomLabelEn: en || null,
+                    CustomLabelAr: ar || null
+                });
+            });
+
+            const $btn = $('#btnSaveSidebarLabels');
+            $btn.prop('disabled', true).addClass('opacity-70');
+
+            $.ajax({
+                url: '/Admin/SaveSidebarMenuSettings',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ Items: items }),
+                success: function (res) {
+                    $btn.prop('disabled', false).removeClass('opacity-70');
+                    if (res && res.success) {
+                        broadcastLiveSidebarRefresh(res.resolvedMap);
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'تم الحفظ والتعميم',
+                            text: res.message,
+                            timer: 2000,
+                            showConfirmButton: false
+                        });
+                    } else {
+                        Swal.fire('خطأ', (res && res.message) ? res.message : 'تعذر حفظ التعديلات', 'error');
+                    }
+                },
+                error: function () {
+                    $btn.prop('disabled', false).removeClass('opacity-70');
+                    Swal.fire('خطأ', 'تعذر الاتصال بالسيرفر أثناء حفظ الأسماء.', 'error');
+                }
+            });
+        }
+
+        function resetAllSidebarLabels() {
+            Swal.fire({
+                title: 'استعادة الأسماء الافتراضية؟',
+                text: 'سيتم إرجاع جميع أسماء القوائم المنسدلة والعناصر إلى الأسماء الأصلية للنظام لكافة المستخدمين.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'نعم، استعادة الافتراضي',
+                cancelButtonText: 'إلغاء'
+            }).then((r) => {
+                if (!r.isConfirmed) return;
+                $.ajax({
+                    url: '/Admin/ResetSidebarMenuSettings',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ Key: null }),
+                    success: function (res) {
+                        if (res && res.success) {
+                            $('[data-nav-row] .nav-input-en, [data-nav-row] .nav-input-ar').val('');
+                            broadcastLiveSidebarRefresh(res.resolvedMap);
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'تمت الاستعادة',
+                                text: res.message,
+                                timer: 1800,
+                                showConfirmButton: false
+                            });
+                        } else {
+                            Swal.fire('خطأ', (res && res.message) ? res.message : 'فشلت الاستعادة', 'error');
+                        }
+                    }
+                });
+            });
+        }
+    </script>
+}

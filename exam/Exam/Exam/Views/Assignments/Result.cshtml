@@ -169,6 +169,10 @@
                         {
                             <span class="text-purple-600 font-bold">Smart Criteria Rule (Type 3)</span>
                         }
+                        else if ((string)r.QuestionType == "SpecificItems")
+                        {
+                            <span class="text-emerald-700 font-bold">Select Correct Products (Type 4)</span>
+                        }
                         else
                         {
                             <span>Match Definition (Type 2)</span>
@@ -276,6 +280,64 @@
                                     foreach (var code in codes)
                                     {
                                         <span class="bg-purple-50 text-purple-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-purple-100">@code</span>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+                else if ((string)r.QuestionType == "SpecificItems")
+                {
+                    var allowedSet = new HashSet<string>(
+                        ((string)(r.CorrectItemNo ?? "")).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()),
+                        StringComparer.OrdinalIgnoreCase);
+                    var labelMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var rawDefMap = (string)(r.ItemDefinition ?? "");
+                    if (!string.IsNullOrWhiteSpace(rawDefMap) && rawDefMap.Contains("::"))
+                    {
+                        foreach (var part in rawDefMap.Split("||", StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            int sep = part.IndexOf("::");
+                            if (sep > 0)
+                            {
+                                string cKey = part.Substring(0, sep).Trim();
+                                string cDesc = part.Substring(sep + 2).Trim();
+                                if (!string.IsNullOrEmpty(cKey)) labelMap[cKey] = cDesc;
+                            }
+                        }
+                    }
+
+                    <div class="space-y-4 pt-3 border-t border-slate-100">
+                        <div>
+                            <span class="text-[10px] font-black text-emerald-700 uppercase tracking-widest block mb-1.5">الأصناف الصحيحة المعتمدة (المطلوب اختيار @(r.RequiredItemsCount ?? 1)):</span>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach (var validCode in allowedSet)
+                                {
+                                    string descTxt = labelMap.ContainsKey(validCode) && labelMap[validCode] != validCode
+                                        ? $"{validCode} - {labelMap[validCode]}"
+                                        : validCode;
+                                    <span class="bg-emerald-50 text-emerald-800 rounded-xl px-3 py-1.5 text-xs font-bold border border-emerald-200">@descTxt</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">إجابة المتدرب (Your Selected Products):</span>
+                            <div class="flex flex-wrap gap-2">
+                                @if (string.IsNullOrWhiteSpace((string)r.SelectedItemNos))
+                                {
+                                    <span class="text-xs text-rose-500 font-semibold italic">لم يتم اختيار أي صنف</span>
+                                }
+                                else
+                                {
+                                    foreach (var rawPick in ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                    {
+                                        string pick = rawPick.Trim();
+                                        bool matched = allowedSet.Contains(pick);
+                                        <span class="@(matched ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200") rounded-xl px-3 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5">
+                                            <i class="fas @(matched ? "fa-check-circle text-emerald-600" : "fa-times-circle text-rose-500")"></i>
+                                            <span>@pick</span>
+                                        </span>
                                     }
                                 }
                             </div>

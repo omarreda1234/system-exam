@@ -51,6 +51,10 @@
                         {
                             <span class="text-purple-600 font-bold">Smart Criteria Rule (Type 3)</span>
                         }
+                        else if ((string)q.QuestionType == "SpecificItems")
+                        {
+                            <span class="text-emerald-700 font-bold">Select Correct Products (Type 4)</span>
+                        }
                         else
                         {
                             <span>Match Definition (Type 2)</span>
@@ -196,6 +200,31 @@
                         </div>
                     </div>
                 }
+                else if ((string)q.QuestionType == "SpecificItems")
+                {
+                    <div class="mb-5">
+                        <p class="text-xs font-bold text-emerald-700 dark:text-emerald-400" dir="rtl">
+                            <i class="fas fa-check-double text-emerald-600 ml-1"></i>
+                            ابحث واختر <span class="underline font-black">@(q.RequiredItemsCount ?? 1)</span> صنف صحيح للإجابة على السؤال أعلاه:
+                        </p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="relative">
+                            <input type="text" 
+                                   class="search-input w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all text-left shadow-xs placeholder-slate-400" 
+                                   placeholder="Search products by code or name..." 
+                                   oninput="searchProductsForQuestion(@q.Id)" />
+                            
+                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
+                        </div>
+
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 mb-2 text-left">Selected Products:</p>
+                            <div class="selected-pills flex flex-wrap gap-2 justify-start" data-saved="@savedVal"></div>
+                        </div>
+                    </div>
+                }
                 else
                 {
                     <div class="mb-6 space-y-3">
@@ -266,7 +295,7 @@
                 const qId = $(this).data('id');
                 const qType = $(this).data('type');
 
-                if (qType === 'CategorySelect' || qType === 'CriteriaMatch') {
+                if (qType === 'CategorySelect' || qType === 'CriteriaMatch' || qType === 'SpecificItems') {
                     const $pills = $(this).find('.selected-pills');
                     const savedVal = $pills.data('saved');
                     answersState[qId] = [];
@@ -407,7 +436,7 @@
                 const qId = $(this).data('id');
                 const qType = $(this).data('type');
 
-                if (qType === 'CategorySelect' || qType === 'CriteriaMatch') {
+                if (qType === 'CategorySelect' || qType === 'CriteriaMatch' || qType === 'SpecificItems') {
                     const reqCount = parseInt($(this).data('req-count')) || 1;
                     if (!answersState[qId] || answersState[qId].length < reqCount) {
                         incompleteCount++;
