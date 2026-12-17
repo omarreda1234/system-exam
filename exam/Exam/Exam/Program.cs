@@ -115,7 +115,25 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
-app.UseStaticFiles();
+var staticContentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+staticContentTypeProvider.Mappings[".webp"] = "image/webp";
+staticContentTypeProvider.Mappings[".avif"] = "image/avif";
+staticContentTypeProvider.Mappings[".jfif"] = "image/jpeg";
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = staticContentTypeProvider
+});
+
+app.MapGet("/uploads/home/{fileName}", async (string fileName, IHomeCmsService cms) =>
+{
+    var safeName = Path.GetFileName(fileName);
+    var found = await cms.TryGetDbStoredImageByUrlAsync($"/uploads/home/{safeName}");
+    if (found.HasValue && found.Value.Bytes != null)
+    {
+        return Results.File(found.Value.Bytes, found.Value.ContentType);
+    }
+    return Results.NotFound();
+});
 // Https redirection disabled to allow both HTTP (8090) and HTTPS (7085) simultaneously
 app.UseRouting();
 app.UseSentryTracing();
