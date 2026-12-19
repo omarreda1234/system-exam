@@ -460,9 +460,15 @@
                             Swal.fire('Warning', 'Please search and select at least one correct product for this question.', 'warning');
                             return false;
                         }
+                        const reqCnt = parseInt($(this).find('.specific-req-count').val()) || 1;
+                        if (reqCnt <= 0 || reqCnt > specItems.length) {
+                            valid = false;
+                            Swal.fire('Warning', `Required Items Count (${reqCnt}) must be between 1 and the number of selected correct products (${specItems.length}).`, 'warning');
+                            return false;
+                        }
                         q.CorrectItemNo = specItems.map(x => x.code).join(',');
                         q.ItemDefinition = specItems.map(x => `${x.code}::${(x.desc || x.code).replace(/\|\|/g, ' ')}`).join('||');
-                        q.RequiredItemsCount = specItems.length;
+                        q.RequiredItemsCount = reqCnt;
                     } else {
                         q.CorrectItemNo = $(this).find('.correct-item-no').val();
                         q.ItemDefinition = $(this).find('.item-def').val();
@@ -879,15 +885,25 @@
 
                             <input type="hidden" class="specific-items-json" value="[]" />
 
-                            <div class="space-y-1.5 relative">
-                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Search & Add Correct Products:</label>
-                                <div class="relative">
-                                    <input type="text"
-                                           class="specific-prod-search bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full outline-none focus:border-emerald-500 transition-all"
-                                           placeholder="Search by product name or code and click to add as a correct answer..."
-                                           autocomplete="off"
-                                           oninput="handleSpecificItemSearch(${id})" />
-                                    <div class="specific-prod-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto mt-1 text-left"></div>
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
+                                <div class="md:col-span-3 space-y-1.5 relative">
+                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Search & Add Correct Products:</label>
+                                    <div class="relative">
+                                        <input type="text"
+                                               class="specific-prod-search bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs font-bold w-full outline-none focus:border-emerald-500 transition-all"
+                                               placeholder="Search by product name or code and click to add as a correct answer..."
+                                               autocomplete="off"
+                                               oninput="handleSpecificItemSearch(${id})" />
+                                        <div class="specific-prod-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto mt-1 text-left"></div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Required Count</label>
+                                        <button type="button" onclick="syncSpecificReqCountToTotal(${id})" class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 hover:underline">Select All</button>
+                                    </div>
+                                    <input type="number" min="1" value="1" class="specific-req-count bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black text-emerald-700 dark:text-emerald-300 w-full outline-none focus:border-emerald-500 transition-all text-center" />
                                 </div>
                             </div>
 
@@ -969,6 +985,8 @@
                 } else if (qType === 'SpecificItems') {
                     const parsedItems = parseSpecificItemsFromQuestion(qData);
                     setSpecificItemsForBlock(id, parsedItems);
+                    const reqCnt = qData.requiredItemsCount !== undefined ? qData.requiredItemsCount : (qData.RequiredItemsCount !== undefined ? qData.RequiredItemsCount : (parsedItems.length || 1));
+                    $block.find('.specific-req-count').val(reqCnt > 0 ? reqCnt : 1);
                     $block.find('.type1-fields').hide();
                     $block.find('.type2-fields').hide();
                     $block.find('.type3-fields').hide();
@@ -1753,7 +1771,10 @@
                             const chips = specList.map(it => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold"><span class="font-mono font-black">${escapeHtml(it.code)}</span>${it.desc && it.desc !== it.code ? ` - <span>${escapeHtml(it.desc)}</span>` : ''}</span>`).join('');
                             contentHtml = `
                                 <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
-                                    <span class="block text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Specified Correct Products (${specList.length}):</span>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Specified Correct Products (${specList.length}):</span>
+                                        <span class="text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full">Required: ${requiredItemsCount || 1}</span>
+                                    </div>
                                     <div class="flex flex-wrap gap-1.5">${chips || '-'}</div>
                                 </div>
                             `;
