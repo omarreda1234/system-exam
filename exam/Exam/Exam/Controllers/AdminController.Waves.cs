@@ -133,6 +133,145 @@ namespace Exam.Controllers
             return Json(users);
         }
 
+        [HttpGet]
+        public async Task<IActionResult> ExportWavePersonnelExcel(int waveId, string statusFilter = "all", string? userIds = null)
+        {
+            if (waveId <= 0)
+                return BadRequest("Invalid wave ID.");
+
+            using var conn = new SqlConnection(_connectionString);
+            var waveName = await conn.QueryFirstOrDefaultAsync<string>(
+                "SELECT WaveName FROM TrainingWaves WHERE Id = @WaveId",
+                new { WaveId = waveId }) ?? $"Wave_{waveId}";
+
+            var selectedIdList = string.IsNullOrWhiteSpace(userIds)
+                ? new List<string>()
+                : userIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+
+            var normalizedStatus = (statusFilter ?? "all").Trim().ToLowerInvariant();
+
+            var sql = @"
+                SELECT
+                    u.Id,
+                    u.FullName,
+                    u.UserName,
+                    u.UserCode,
+                    u.Email,
+                    u.PhoneNumber,
+                    ISNULL(r.Name, 'N/A') AS RoleName,
+                    ISNULL(b.BranchName, 'N/A') AS BranchName,
+                    ISNULL(s.ShiftName, 'N/A') AS ShiftName,
+                    ISNULL(uw.ApprovalStatus, 'Pending') AS ApprovalStatus,
+                    uw.RejectionReason,
+                    uw.JoinDate
+                FROM UserWaves uw
+                INNER JOIN AspNetUsers u ON uw.UserId = u.Id
+                LEFT JOIN AspNetUserRoles ur ON u.Id = ur.UserId
+                LEFT JOIN AspNetRoles r ON ur.RoleId = r.Id
+                LEFT JOIN Branches b ON u.BranchId = b.Id
+                LEFT JOIN Shifts s ON u.ShiftId = s.Id
+                WHERE uw.WaveId = @WaveId AND uw.IsActive = 1";
+
+            if (selectedIdList.Count > 0)
+            {
+                sql += " AND u.Id IN @UserIds";
+            }
+            else if (normalizedStatus != "all" && !string.IsNullOrWhiteSpace(normalizedStatus))
+            {
+                sql += " AND LOWER(ISNULL(uw.ApprovalStatus, 'Pending')) = @StatusFilter";
+            }
+
+            sql += " ORDER BY u.FullName, u.UserName";
+
+            var rows = (await conn.QueryAsync(sql, new
+            {
+                WaveId = waveId,
+                UserIds = selectedIdList,
+                StatusFilter = normalizedStatus
+            })).ToList();
+
+            using var workbook = new XLWorkbook();
+            var ws = workbook.Worksheets.Add("Enrolled Personnel");
+
+            var headers = new[]
+            {
+                "#", "Full Name", "Username", "Code", "Email", "Phone",
+                "Role", "Branch", "Shift", "Approval Status", "Rejection Reason", "Join Date"
+            };
+
+            for (int col = 1; col <= headers.Length; col++)
+            {
+                var cell = ws.Cell(1, col);
+                cell.Value = headers[col - 1];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontColor = XLColor.White;
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#065F46");
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+            ws.Row(1).Height = 24;
+
+            int rowIdx = 2;
+            int seq = 1;
+            foreach (var r in rows)
+            {
+                ws.Cell(rowIdx, 1).Value = seq++;
+                ws.Cell(rowIdx, 2).Value = (string?)(r.FullName ?? r.UserName ?? "");
+                ws.Cell(rowIdx, 3).Value = (string?)(r.UserName ?? "");
+                ws.Cell(rowIdx, 4).Value = (string?)(r.UserCode ?? "");
+                ws.Cell(rowIdx, 5).Value = (string?)(r.Email ?? "");
+                ws.Cell(rowIdx, 6).Value = (string?)(r.PhoneNumber ?? "");
+                ws.Cell(rowIdx, 7).Value = (string?)(r.RoleName ?? "N/A");
+                ws.Cell(rowIdx, 8).Value = (string?)(r.BranchName ?? "N/A");
+                ws.Cell(rowIdx, 9).Value = (string?)(r.ShiftName ?? "N/A");
+
+                string statusVal = (string?)(r.ApprovalStatus ?? "Pending");
+                var statusCell = ws.Cell(rowIdx, 10);
+                statusCell.Value = statusVal;
+                statusCell.Style.Font.Bold = true;
+                statusCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                if (string.Equals(statusVal, "Approved", StringComparison.OrdinalIgnoreCase))
+                {
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#065F46");
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#D1FAE5");
+                }
+                else if (string.Equals(statusVal, "Rejected", StringComparison.OrdinalIgnoreCase))
+                {
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#991B1B");
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                }
+                else if (string.Equals(statusVal, "Pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#92400E");
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEF3C7");
+                }
+
+                ws.Cell(rowIdx, 11).Value = (string?)(r.RejectionReason ?? "");
+                ws.Cell(rowIdx, 12).Value = r.JoinDate != null
+                    ? ((DateTime)r.JoinDate).ToString("yyyy-MM-dd HH:mm")
+                    : "";
+
+                rowIdx++;
+            }
+
+            ws.SheetView.FreezeRows(1);
+            ws.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            stream.Position = 0;
+
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var safeWaveName = new string(waveName.Select(c => invalidChars.Contains(c) ? '_' : c).ToArray()).Replace(' ', '_');
+            var filterSuffix = selectedIdList.Count > 0 ? "Selected" : normalizedStatus;
+            var fileName = $"Wave_{safeWaveName}_Personnel_{filterSuffix}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+
+            return File(
+                stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileName);
+        }
+
         [HttpPost]
         public async Task<IActionResult> RemoveUserFromWave(int waveId, string userId)
         {

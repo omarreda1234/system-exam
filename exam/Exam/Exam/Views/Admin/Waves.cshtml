@@ -199,15 +199,27 @@
                 <!-- TAB 1: ENROLLED PERSONNEL LIST -->
                 <div id="enrolledTabList">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700">
-                        <div class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
                             <span class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-brand-600 shadow-xs">
                                 Selected: <strong id="selectedEnrolledCounter">0</strong> of <span id="totalEnrolledCounter">0</span>
                             </span>
-                            <span class="text-[11px] text-slate-400 font-normal">Select candidates to email specifically, or leave unselected to email all.</span>
+                            <select id="enrolledStatusFilter" onchange="window.filterEnrolledByStatus()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-emerald-500">
+                                <option value="all">All Statuses</option>
+                                <option value="approved">Approved Only</option>
+                                <option value="pending">Pending Only</option>
+                                <option value="rejected">Rejected Only</option>
+                                <option value="replaced">Replaced Only</option>
+                            </select>
+                            <span class="text-[11px] text-slate-400 font-normal">Select candidates to email or export specifically, or filter by status.</span>
                         </div>
-                        <button type="button" onclick="window.switchEnrolledModalTab('email')" class="text-xs font-bold text-emerald-700 hover:text-white bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 hover:border-emerald-600 px-3.5 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5">
-                            <i class="fas fa-paper-plane text-xs"></i> Customize & Send Email
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="window.exportWavePersonnelExcel()" class="text-xs font-bold text-sky-700 hover:text-white bg-sky-50 hover:bg-sky-600 border border-sky-200 hover:border-sky-600 px-3.5 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5">
+                                <i class="fas fa-file-excel text-xs"></i> Export Excel
+                            </button>
+                            <button type="button" onclick="window.switchEnrolledModalTab('email')" class="text-xs font-bold text-emerald-700 hover:text-white bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 hover:border-emerald-600 px-3.5 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5">
+                                <i class="fas fa-paper-plane text-xs"></i> Customize & Send Email
+                            </button>
+                        </div>
                     </div>
 
                     <div class="table-responsive">
@@ -2713,6 +2725,7 @@ Eltarshoubi Training Academy Team`
                     $('#badgeTargetCount').text(`All (${users.length})`);
                     $('#enrolledEmailTargetDesc').text(`All (${users.length}) Enrolled Personnel`);
                     $('#selectAllEnrolledList').prop('checked', false);
+                    $('#enrolledStatusFilter').val('all');
 
                     if (window._enrolledTable) {
                         window._enrolledTable.destroy();
@@ -2804,6 +2817,34 @@ Eltarshoubi Training Academy Team`
                         columnDefs: [{ orderable: false, targets: 0 }]
                     });
                     $('.dataTables_filter input').addClass('bg-slate-50 border-slate-200 rounded-xl px-4 py-2 text-xs focus:ring-0 outline-none mb-4');
+
+                    window.filterEnrolledByStatus = function () {
+                        if (!window._enrolledTable) return;
+                        const statusVal = ($('#enrolledStatusFilter').val() || 'all').toLowerCase();
+                        if (statusVal === 'all') {
+                            window._enrolledTable.column(5).search('').draw();
+                        } else {
+                            window._enrolledTable.column(5).search(statusVal, false, false).draw();
+                        }
+                    };
+
+                    window.exportWavePersonnelExcel = function () {
+                        if (!currentWaveId) return;
+                        const statusVal = ($('#enrolledStatusFilter').val() || 'all').toLowerCase();
+                        const selectedIds = [];
+                        if (window._enrolledTable) {
+                            const nodes = window._enrolledTable.rows().nodes();
+                            $('input.enrolled-user-cb:checked', nodes).each(function () {
+                                const uid = $(this).val();
+                                if (uid) selectedIds.push(uid);
+                            });
+                        }
+                        let url = `/Admin/ExportWavePersonnelExcel?waveId=${encodeURIComponent(currentWaveId)}&statusFilter=${encodeURIComponent(statusVal)}`;
+                        if (selectedIds.length > 0) {
+                            url += `&userIds=${encodeURIComponent(selectedIds.join(','))}`;
+                        }
+                        window.location.href = url;
+                    };
 
                     $('#selectAllEnrolledList').off('change').on('change', function() {
                         if (!window._enrolledTable) return;
