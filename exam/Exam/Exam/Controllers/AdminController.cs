@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6096,7 +6096,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -10927,27 +10927,148 @@ ORDER BY U.UserName ASC";
             return Json(categories);
         }
 
+        private static async Task EnsureActiveIngredientOptionsTableAsync(SqlConnection conn)
+        {
+            await conn.ExecuteAsync(@"
+                IF OBJECT_ID('dbo.ActiveIngredientOptions', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.ActiveIngredientOptions (
+                        Id INT IDENTITY(1,1) PRIMARY KEY,
+                        Name NVARCHAR(200) NOT NULL,
+                        CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE()
+                    );
+                    CREATE UNIQUE INDEX UX_ActiveIngredientOptions_Name ON dbo.ActiveIngredientOptions(Name);
+                END");
+        }
+
         [HttpGet("Admin/SearchActiveIngredients")]
         public async Task<IActionResult> SearchActiveIngredients(string? q)
         {
             using var conn = new SqlConnection(_connectionString);
-            string term = (q ?? "").Trim();
-            var sql = string.IsNullOrEmpty(term)
-                ? @"SELECT TOP 30 LTRIM(RTRIM([Active Ingredient])) AS Name, COUNT(1) AS ItemCount
-                    FROM dbo.Items WITH (NOLOCK)
-                    WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''
-                    GROUP BY LTRIM(RTRIM([Active Ingredient]))
-                    ORDER BY COUNT(1) DESC, LTRIM(RTRIM([Active Ingredient])) ASC"
-                : @"SELECT TOP 30 LTRIM(RTRIM([Active Ingredient])) AS Name, COUNT(1) AS ItemCount
-                    FROM dbo.Items WITH (NOLOCK)
-                    WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''
-                      AND [Active Ingredient] LIKE @Search
-                    GROUP BY LTRIM(RTRIM([Active Ingredient]))
-                    ORDER BY CASE WHEN LTRIM(RTRIM([Active Ingredient])) LIKE @StartsWith THEN 0 ELSE 1 END,
-                             COUNT(1) DESC, LTRIM(RTRIM([Active Ingredient])) ASC";
+            await EnsureActiveIngredientOptionsTableAsync(conn);
 
-            var list = await conn.QueryAsync<dynamic>(sql, new { Search = $"%{term}%", StartsWith = $"{term}%" });
-            return Json(list.Select(x => new { name = (string)x.Name, count = (int)x.ItemCount }));
+            string term = (q ?? "").Trim();
+            var savedNames = (await conn.QueryAsync<string>(
+                "SELECT Name FROM dbo.ActiveIngredientOptions WITH (NOLOCK) ORDER BY Name ASC")).ToList();
+
+            var rawItemIngredients = (await conn.QueryAsync<string>(
+                @"SELECT [Active Ingredient]
+                  FROM dbo.Items WITH (NOLOCK)
+                  WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''")).ToList();
+
+            var ingredientMap = new Dictionary<string, (string DisplayName, bool IsSaved)>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var s in savedNames)
+            {
+                var clean = (s ?? "").Trim().TrimEnd('.');
+                if (clean.Length >= 2 && !ingredientMap.ContainsKey(clean))
+                    ingredientMap[clean] = (clean, true);
+            }
+
+            char[] splitChars = new[] { ',', ';', '+', '/', '\r', '\n' };
+            foreach (var raw in rawItemIngredients)
+            {
+                foreach (var part in raw.Split(splitChars, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var clean = part.Trim().TrimEnd('.');
+                    if (clean.Length >= 2 && !ingredientMap.ContainsKey(clean))
+                        ingredientMap[clean] = (clean, false);
+                }
+            }
+
+            IEnumerable<(string DisplayName, bool IsSaved)> candidates = ingredientMap.Values;
+            if (!string.IsNullOrEmpty(term))
+            {
+                candidates = candidates.Where(x => x.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var results = candidates
+                .Select(x => new
+                {
+                    name = x.DisplayName,
+                    isSaved = x.IsSaved,
+                    count = rawItemIngredients.Count(raw => raw.Contains(x.DisplayName, StringComparison.OrdinalIgnoreCase))
+                })
+                .OrderByDescending(x => x.isSaved)
+                .ThenBy(x => string.IsNullOrEmpty(term) ? 0 : (x.name.StartsWith(term, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+                .ThenByDescending(x => x.count)
+                .ThenBy(x => x.name)
+                .Take(35)
+                .ToList();
+
+            return Json(results);
+        }
+
+        [HttpGet("Admin/GetActiveIngredientList")]
+        public async Task<IActionResult> GetActiveIngredientList()
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureActiveIngredientOptionsTableAsync(conn);
+
+            var saved = (await conn.QueryAsync<dynamic>(
+                "SELECT Id, Name FROM dbo.ActiveIngredientOptions WITH (NOLOCK) ORDER BY Name ASC")).ToList();
+
+            var rawItemIngredients = (await conn.QueryAsync<string>(
+                @"SELECT [Active Ingredient]
+                  FROM dbo.Items WITH (NOLOCK)
+                  WHERE [Active Ingredient] IS NOT NULL AND LTRIM(RTRIM([Active Ingredient])) <> ''")).ToList();
+
+            var list = saved.Select(x =>
+            {
+                string name = (string)x.Name;
+                int count = rawItemIngredients.Count(raw => raw.Contains(name, StringComparison.OrdinalIgnoreCase));
+                return new { id = (int)x.Id, name, count };
+            }).ToList();
+
+            return Json(list);
+        }
+
+        public class SaveActiveIngredientListRequest
+        {
+            public string? NamesText { get; set; }
+        }
+
+        [HttpPost("Admin/SaveActiveIngredientList")]
+        public async Task<IActionResult> SaveActiveIngredientList([FromBody] SaveActiveIngredientListRequest req)
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.NamesText))
+                return Json(new { success = false, message = "يرجى إدخال مادة فعالة واحدة على الأقل." });
+
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureActiveIngredientOptionsTableAsync(conn);
+
+            var existing = new HashSet<string>(
+                await conn.QueryAsync<string>("SELECT Name FROM dbo.ActiveIngredientOptions WITH (NOLOCK)"),
+                StringComparer.OrdinalIgnoreCase);
+
+            var tokens = req.NamesText
+                .Split(new[] { '\r', '\n', ',', ';', '،' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim().TrimEnd('.'))
+                .Where(t => t.Length >= 2)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            int added = 0;
+            foreach (var name in tokens)
+            {
+                if (existing.Contains(name)) continue;
+                await conn.ExecuteAsync(
+                    "INSERT INTO dbo.ActiveIngredientOptions (Name) VALUES (@Name)",
+                    new { Name = name });
+                existing.Add(name);
+                added++;
+            }
+
+            return Json(new { success = true, added, message = added > 0 ? $"تمت إضافة {added} مادة فعالة للقائمة بنجاح." : "كل المواد المدخلة موجودة بالفعل." });
+        }
+
+        [HttpPost("Admin/DeleteActiveIngredientOption")]
+        public async Task<IActionResult> DeleteActiveIngredientOption(int id)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureActiveIngredientOptionsTableAsync(conn);
+            await conn.ExecuteAsync("DELETE FROM dbo.ActiveIngredientOptions WHERE Id = @Id", new { Id = id });
+            return Json(new { success = true });
         }
 
         [HttpGet("Admin/SearchItems")]

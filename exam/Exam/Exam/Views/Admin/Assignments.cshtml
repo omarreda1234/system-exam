@@ -776,7 +776,12 @@
                                 <div class="space-y-1.5 relative">
                                     <div class="flex items-center justify-between gap-1">
                                         <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Active Ingredient (المادة الفعالة)</label>
-                                        <span class="text-[9px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200/70 dark:border-purple-800/60">يدعم أكثر من مادة فعالة</span>
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" onclick="openActiveIngredientListModal(${id})" class="text-[9px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-900/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 transition-all" title="إدارة قائمة المواد الفعالة">
+                                                <i class="fas fa-list-ul mr-0.5"></i> إدارة القائمة
+                                            </button>
+                                            <span class="text-[9px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200/70 dark:border-purple-800/60">يدعم أكثر من مادة فعالة</span>
+                                        </div>
                                     </div>
                                     <input type="hidden" class="criteria-active-ing" value="" />
                                     <div class="criteria-active-ing-chips flex flex-wrap items-center gap-1.5 empty:hidden"></div>
@@ -1357,10 +1362,16 @@
                     }
 
                     filtered.forEach(it => {
+                        const savedBadge = it.isSaved
+                            ? `<span class="text-[9px] bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-bold shrink-0">قائمة</span>`
+                            : '';
                         const $row = $(`
                             <div class="p-2.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
-                                <span class="font-bold text-slate-700 dark:text-slate-200 ing-opt-name"></span>
-                                <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                <span class="font-bold text-slate-700 dark:text-slate-200 ing-opt-name truncate"></span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${savedBadge}
+                                    <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded">${it.count} صنف</span>
+                                </div>
                             </div>
                         `);
                         $row.find('.ing-opt-name').text(it.name);
@@ -1373,6 +1384,92 @@
                     $sug.removeClass('hidden');
                 });
             }, 180);
+        }
+
+        function openActiveIngredientListModal(targetBlockId) {
+            const loadListHtml = () => {
+                $.get('/Admin/GetActiveIngredientList', function (items) {
+                    const $container = $('#savedActiveIngListContainer');
+                    if (!$container.length) return;
+                    if (!items || items.length === 0) {
+                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد مواد فعالة مضافة في القائمة بعد.</div>');
+                        return;
+                    }
+                    $container.empty();
+                    items.forEach(it => {
+                        const $item = $(`
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-purple-400 transition-all">
+                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-ing-btn">
+                                    <span class="saved-ing-name truncate"></span>
+                                    <span class="text-[10px] bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                </button>
+                                <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs delete-saved-ing-btn" title="حذف من القائمة">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        `);
+                        $item.find('.saved-ing-name').text(it.name);
+                        $item.find('.select-saved-ing-btn').on('click', function () {
+                            if (targetBlockId) {
+                                addActiveIngredientChip(targetBlockId, it.name);
+                            }
+                            Swal.close();
+                        });
+                        $item.find('.delete-saved-ing-btn').on('click', function () {
+                            $.post('/Admin/DeleteActiveIngredientOption', { id: it.id }, function () {
+                                loadListHtml();
+                            });
+                        });
+                        $container.append($item);
+                    });
+                });
+            };
+
+            Swal.fire({
+                title: '<span class="text-sm font-black">إدارة قائمة المواد الفعالة (Active Ingredients)</span>',
+                html: `
+                    <div class="text-right space-y-3" dir="rtl">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">أضف مادة فعالة أو قائمة كاملة (كل مادة في سطر أو مفصولة بفاصلة):</label>
+                            <textarea id="bulkActiveIngInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Retinol&#10;Hyaluronic acid&#10;Niacinamide"></textarea>
+                            <button type="button" id="saveBulkActiveIngBtn" class="mt-2 w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all">
+                                <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
+                            </button>
+                        </div>
+                        <div class="border-t border-slate-200 pt-2">
+                            <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي مادة لاختيارها للسؤال):</div>
+                            <div id="savedActiveIngListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                showConfirmButton: false,
+                showCloseButton: true,
+                width: 520,
+                didOpen: () => {
+                    loadListHtml();
+                    $('#saveBulkActiveIngBtn').on('click', function () {
+                        const txt = ($('#bulkActiveIngInput').val() || '').trim();
+                        if (!txt) return;
+                        $.ajax({
+                            url: '/Admin/SaveActiveIngredientList',
+                            method: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ namesText: txt }),
+                            success: function (res) {
+                                if (res.success) {
+                                    $('#bulkActiveIngInput').val('');
+                                    loadListHtml();
+                                    if (typeof showToast === 'function') showToast(res.message, 'success');
+                                } else {
+                                    if (typeof showToast === 'function') showToast(res.message || 'حدث خطأ', 'error');
+                                }
+                            }
+                        });
+                    });
+                }
+            });
         }
 
         $(document).on('mousedown', function (e) {
