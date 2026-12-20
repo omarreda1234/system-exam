@@ -428,6 +428,7 @@
                         }
                     } else if (qType === 'CriteriaMatch') {
                         q.CriteriaActiveIngredient = ($(this).find('.criteria-active-ing').val() || '').trim();
+                        q.CriteriaDescription = ($(this).find('.criteria-desc').val() || '').trim();
                         q.CriteriaManufacturer = ($(this).find('.criteria-mfr').val() || '').trim();
                         q.CriteriaProductForm = ($(this).find('.criteria-form').val() || '').trim();
                         q.CriteriaKeyFeature = ($(this).find('.criteria-key-feature').val() || '').trim();
@@ -441,7 +442,7 @@
                         
                         q.RequiredItemsCount = parseInt($(this).find('.criteria-req-count').val()) || 1;
 
-                        const hasFilter = q.CriteriaActiveIngredient || q.CriteriaManufacturer || q.CriteriaProductForm || 
+                        const hasFilter = q.CriteriaActiveIngredient || q.CriteriaDescription || q.CriteriaManufacturer || q.CriteriaProductForm || 
                                           q.CriteriaKeyFeature || q.CriteriaHowToUse || (q.CriteriaPriceOp && q.CriteriaPriceMin !== null);
                         if (!hasFilter) {
                             valid = false;
@@ -807,6 +808,35 @@
                                     <p class="text-[9px] text-slate-400 font-medium leading-tight">أضيفي مادة فعالة واحدة أو أكثر؛ يُحتسب الصنف صحيحاً إذا طابق أي مادة فعالة مضافة.</p>
                                 </div>
 
+                                <div class="space-y-1.5 relative">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Description (كلمات اسم الصنف)</label>
+                                        <span class="text-[9px] font-bold text-sky-700 dark:text-sky-300 bg-sky-100/80 dark:bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-200/70 dark:border-sky-800/60">كلمات مقطعية</span>
+                                    </div>
+                                    <input type="hidden" class="criteria-desc" value="" />
+                                    <div class="criteria-desc-chips flex flex-wrap items-center gap-1.5 empty:hidden"></div>
+                                    <div class="flex items-center gap-1.5 relative">
+                                        <div class="relative flex-1">
+                                            <input type="text"
+                                                   class="criteria-desc-input bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-sky-500 transition-all"
+                                                   placeholder="e.g. eye, serum, cream... ثم اضغط + أو Enter"
+                                                   autocomplete="off"
+                                                   oninput="handleDescKeywordSearch(${id})"
+                                                   onfocus="handleDescKeywordSearch(${id})"
+                                                   onkeydown="handleDescKeywordKeydown(event, ${id})" />
+                                            <div class="desc-kw-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                        </div>
+                                        <button type="button"
+                                                onclick="addDescKeywordFromInput(${id})"
+                                                class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black shrink-0 transition-all shadow-xs flex items-center gap-1"
+                                                title="إضافة كلمة مقطعية من اسم الصنف">
+                                            <i class="fas fa-plus text-[10px]"></i>
+                                            <span>إضافة</span>
+                                        </button>
+                                    </div>
+                                    <p class="text-[9px] text-slate-400 font-medium leading-tight">أضف كلمة أو أكثر (مثل eye أو cream)؛ يطابق أي صنف يحتوي اسمه على أي منها.</p>
+                                </div>
+
                                 <div class="space-y-1">
                                     <div class="flex items-center justify-between">
                                         <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Manufacturer (اسم الشركة)</label>
@@ -972,6 +1002,7 @@
                     $block.find('.type4-fields').hide();
                 } else if (qType === 'CriteriaMatch') {
                     setActiveIngredientsForBlock(id, qData.criteriaActiveIngredient || qData.CriteriaActiveIngredient || '');
+                    setDescriptionKeywordsForBlock(id, qData.criteriaDescription || qData.CriteriaDescription || '');
                     $block.find('.criteria-mfr').val(qData.criteriaManufacturer || qData.CriteriaManufacturer || '');
                     $block.find('.criteria-form').val(qData.criteriaProductForm || qData.CriteriaProductForm || '');
                     $block.find('.criteria-key-feature').val(qData.criteriaKeyFeature || qData.CriteriaKeyFeature || '');
@@ -1058,6 +1089,7 @@
             const customPrompt = ($block.find('.q-custom-prompt').val() || '').trim();
             const count = parseInt($block.find('.criteria-req-count').val()) || 1;
             const activeIng = ($block.find('.criteria-active-ing').val() || '').trim();
+            const descKw = ($block.find('.criteria-desc').val() || '').trim();
             const mfr = ($block.find('.criteria-mfr').val() || '').trim();
             const form = ($block.find('.criteria-form').val() || '').trim();
             const keyFeature = ($block.find('.criteria-key-feature').val() || '').trim();
@@ -1070,6 +1102,10 @@
             if (activeIng) {
                 const ingDisplay = activeIng.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
                 filters.push(`المادة الفعالة: "${escapeHtml(ingDisplay)}"`);
+            }
+            if (descKw) {
+                const descDisplay = descKw.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
+                filters.push(`الاسم يحتوي: "${escapeHtml(descDisplay)}"`);
             }
             if (mfr) filters.push(`الشركة: "${mfr}"`);
             if (form) filters.push(`الشكل: "${form}"`);
@@ -1476,7 +1512,126 @@
             if (!$(e.target).closest('.criteria-active-ing-input, .active-ing-suggestions').length) {
                 $('.active-ing-suggestions').addClass('hidden');
             }
+            if (!$(e.target).closest('.criteria-desc-input, .desc-kw-suggestions').length) {
+                $('.desc-kw-suggestions').addClass('hidden');
+            }
         });
+
+        function getBlockDescriptionKeywords(id) {
+            const raw = ($(`.question-block[data-id="${id}"]`).find('.criteria-desc').val() || '').trim();
+            if (!raw) return [];
+            return raw.split('||').map(s => s.trim()).filter(Boolean);
+        }
+
+        function setDescriptionKeywordsForBlock(id, rawVal) {
+            const list = (rawVal || '').split('||').map(s => s.trim()).filter(Boolean);
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-desc').val(list.join('||'));
+            $block.find('.criteria-desc-input').val('');
+            renderDescKeywordChips(id, list);
+        }
+
+        function renderDescKeywordChips(id, list) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $chips = $block.find('.criteria-desc-chips');
+            $chips.empty();
+            list.forEach((kw, idx) => {
+                if (idx > 0) {
+                    $chips.append('<span class="text-[9px] font-black text-sky-500 px-0.5">أو</span>');
+                }
+                const $chip = $(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-700/60 text-[11px] font-bold shadow-2xs">
+                        <i class="fas fa-box text-[9px] text-sky-500"></i>
+                        <span class="desc-kw-label"></span>
+                        <button type="button" class="remove-desc-kw-btn text-sky-500 hover:text-rose-600 transition-colors ml-0.5" title="حذف الكلمة">
+                            <i class="fas fa-times text-[10px]"></i>
+                        </button>
+                    </span>
+                `);
+                $chip.find('.desc-kw-label').text(kw);
+                $chip.find('.remove-desc-kw-btn').on('click', function () {
+                    removeDescKeywordChip(id, kw);
+                });
+                $chips.append($chip);
+            });
+        }
+
+        function addDescKeywordChip(id, kwText) {
+            const val = (kwText || '').trim();
+            if (!val) return;
+            const current = getBlockDescriptionKeywords(id);
+            if (!current.some(x => x.toLowerCase() === val.toLowerCase())) {
+                current.push(val);
+            }
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-desc').val(current.join('||'));
+            $block.find('.criteria-desc-input').val('');
+            $block.find('.desc-kw-suggestions').empty().addClass('hidden');
+            renderDescKeywordChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function addDescKeywordFromInput(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-desc-input').val() || '').trim();
+            if (val) addDescKeywordChip(id, val);
+        }
+
+        function removeDescKeywordChip(id, kwText) {
+            const current = getBlockDescriptionKeywords(id).filter(x => x.toLowerCase() !== (kwText || '').toLowerCase());
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-desc').val(current.join('||'));
+            renderDescKeywordChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function handleDescKeywordKeydown(e, id) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addDescKeywordFromInput(id);
+            }
+        }
+
+        let descKwSearchTimers = {};
+        function handleDescKeywordSearch(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-desc-input').val() || '').trim();
+            const $sug = $block.find('.desc-kw-suggestions');
+            if (!val) {
+                $sug.empty().addClass('hidden');
+                return;
+            }
+            clearTimeout(descKwSearchTimers[id]);
+            descKwSearchTimers[id] = setTimeout(function () {
+                $.get('/Admin/SearchDescriptionKeywords', { q: val }, function (items) {
+                    $sug.empty();
+                    const existing = getBlockDescriptionKeywords(id).map(x => x.toLowerCase());
+                    const filtered = (items || []).filter(it => it.name && !existing.includes(it.name.toLowerCase()));
+                    if (filtered.length === 0) {
+                        $sug.addClass('hidden');
+                        return;
+                    }
+                    filtered.forEach(it => {
+                        const badge = it.isKeyword
+                            ? `<span class="text-[10px] bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded font-bold shrink-0">كلمة مقطعية (${it.count} صنف)</span>`
+                            : `<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded shrink-0">صنف</span>`;
+                        const $row = $(`
+                            <div class="p-2.5 text-xs hover:bg-sky-50 dark:hover:bg-sky-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 desc-opt-name truncate"></span>
+                                ${badge}
+                            </div>
+                        `);
+                        $row.find('.desc-opt-name').text(it.name);
+                        $row.on('mousedown', function (ev) {
+                            ev.preventDefault();
+                            addDescKeywordChip(id, it.name);
+                        });
+                        $sug.append($row);
+                    });
+                    $sug.removeClass('hidden');
+                });
+            }, 180);
+        }
 
         let activeAssignmentId = 0;
 
@@ -1813,6 +1968,10 @@
                             const actIng = rawActIng
                                 ? rawActIng.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
                                 : '';
+                            const rawDesc = q.criteriaDescription || q.CriteriaDescription || '';
+                            const descDisplay = rawDesc
+                                ? rawDesc.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-sky-400 font-black px-1">أو</span> ')
+                                : '';
                             const mfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
                             const pForm = q.criteriaProductForm || q.CriteriaProductForm || '';
                             const keyFeat = q.criteriaKeyFeature || q.CriteriaKeyFeature || '';
@@ -1836,6 +1995,10 @@
                                     <div class="bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30">
                                         <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Active Ingredient</span>
                                         <span class="font-bold text-purple-700 dark:text-purple-300">${actIng || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                                    </div>
+                                    <div class="bg-sky-50/40 dark:bg-sky-950/20 p-3 rounded-xl border border-sky-100 dark:border-sky-900/30">
+                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Description Keywords</span>
+                                        <span class="font-bold text-sky-700 dark:text-sky-300">${descDisplay || '<span class="text-slate-300 font-normal">Any</span>'}</span>
                                     </div>
                                     <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
                                         <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Manufacturer</span>

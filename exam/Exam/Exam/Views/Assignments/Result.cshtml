@@ -240,6 +240,11 @@
                                 var formattedIngResult = ((string)r.CriteriaActiveIngredient).Replace("||", " أو ");
                                 <span class="bg-purple-50 text-purple-700 rounded-lg px-2.5 py-1 text-xs font-semibold border border-purple-100">Active Ingredient: @formattedIngResult</span>
                             }
+                            @if (!string.IsNullOrEmpty((string)r.CriteriaDescription))
+                            {
+                                var formattedDescResult = ((string)r.CriteriaDescription).Replace("||", " أو ");
+                                <span class="bg-sky-50 text-sky-700 rounded-lg px-2.5 py-1 text-xs font-semibold border border-sky-100">Description: @formattedDescResult</span>
+                            }
                             @if (!string.IsNullOrEmpty((string)r.CriteriaManufacturer))
                             {
                                 <span class="bg-slate-50 text-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold">Manufacturer: @r.CriteriaManufacturer</span>

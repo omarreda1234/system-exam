@@ -39,6 +39,8 @@ namespace Exam.Controllers
                         ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CriteriaDescription')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CriteriaDescription NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CriteriaActiveIngredient NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CorrectItemNo NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN ItemDefinition NVARCHAR(MAX) NULL;
@@ -65,6 +67,7 @@ BEGIN
     DECLARE @CorrectItemNo NVARCHAR(MAX);
 
     DECLARE @CriteriaActiveIngredient NVARCHAR(MAX);
+    DECLARE @CriteriaDescription NVARCHAR(MAX);
     DECLARE @CriteriaManufacturer NVARCHAR(500);
     DECLARE @CriteriaProductForm NVARCHAR(200);
     DECLARE @CriteriaPriceMin DECIMAL(18,2);
@@ -80,7 +83,7 @@ BEGIN
     SELECT 
         a.Id, a.QuestionId, q.QuestionType, q.Points, a.SelectedItemNos,
         q.CategoryName, q.GroupName, q.SubcategoryName, q.RequiredItemsCount, q.CorrectItemNo,
-        q.CriteriaActiveIngredient, q.CriteriaManufacturer, q.CriteriaProductForm,
+        q.CriteriaActiveIngredient, q.CriteriaDescription, q.CriteriaManufacturer, q.CriteriaProductForm,
         q.CriteriaPriceMin, q.CriteriaPriceMax, q.CriteriaPriceOp, q.CriteriaKeyFeature, q.CriteriaHowToUse
     FROM dbo.StudentAssignmentAnswers a
     INNER JOIN dbo.AssignmentQuestions q ON a.QuestionId = q.Id
@@ -90,7 +93,7 @@ BEGIN
     FETCH NEXT FROM AnswerCursor INTO 
         @AnswerId, @QuestionId, @QuestionType, @Points, @SelectedItemNos,
         @CategoryName, @GroupName, @SubcategoryName, @RequiredItemsCount, @CorrectItemNo,
-        @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm,
+        @CriteriaActiveIngredient, @CriteriaDescription, @CriteriaManufacturer, @CriteriaProductForm,
         @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse;
         
     WHILE @@FETCH_STATUS = 0
@@ -145,6 +148,19 @@ BEGIN
                         FROM STRING_SPLIT(REPLACE(@CriteriaActiveIngredient, '||', NCHAR(31)), NCHAR(31)) ing
                         WHERE LTRIM(RTRIM(ing.value)) <> ''
                           AND i.[Active Ingredient] LIKE '%' + LTRIM(RTRIM(ing.value)) + '%'
+                    )
+                )
+                AND (
+                    @CriteriaDescription IS NULL
+                    OR LTRIM(RTRIM(@CriteriaDescription)) = ''
+                    OR EXISTS (
+                        SELECT 1
+                        FROM STRING_SPLIT(REPLACE(@CriteriaDescription, '||', NCHAR(31)), NCHAR(31)) kw
+                        WHERE LTRIM(RTRIM(kw.value)) <> ''
+                          AND (
+                              i.[Description] LIKE '%' + LTRIM(RTRIM(kw.value)) + '%'
+                              OR i.[Description 2] LIKE '%' + LTRIM(RTRIM(kw.value)) + '%'
+                          )
                     )
                 )
                 AND (@CriteriaManufacturer IS NULL OR @CriteriaManufacturer = '' OR i.[Manufacturer Name] LIKE '%' + @CriteriaManufacturer + '%')
@@ -213,7 +229,7 @@ BEGIN
         FETCH NEXT FROM AnswerCursor INTO 
             @AnswerId, @QuestionId, @QuestionType, @Points, @SelectedItemNos,
             @CategoryName, @GroupName, @SubcategoryName, @RequiredItemsCount, @CorrectItemNo,
-            @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm,
+            @CriteriaActiveIngredient, @CriteriaDescription, @CriteriaManufacturer, @CriteriaProductForm,
             @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse;
     END;
     
@@ -357,7 +373,7 @@ END;");
             // Get questions for assignment matching student's role or 'All'
             var questions = (await conn.QueryAsync<dynamic>(@"
                 SELECT Id, QuestionType, Points, CategoryName, GroupName, SubcategoryName, RequiredItemsCount, ItemDefinition,
-                       CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
+                       CriteriaActiveIngredient, CriteriaDescription, CriteriaManufacturer, CriteriaProductForm, 
                        CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
                        ISNULL(CustomPrompt, N'') AS CustomPrompt
                 FROM dbo.AssignmentQuestions
@@ -503,7 +519,7 @@ END;");
             // Fetch questions and student answers
             var details = await conn.QueryAsync<dynamic>(@"
                 SELECT q.Id AS QuestionId, q.QuestionType, q.Points, q.CategoryName, q.GroupName, q.SubcategoryName, q.RequiredItemsCount, q.ItemDefinition, q.CorrectItemNo,
-                       q.CriteriaActiveIngredient, q.CriteriaManufacturer, q.CriteriaProductForm, 
+                       q.CriteriaActiveIngredient, q.CriteriaDescription, q.CriteriaManufacturer, q.CriteriaProductForm, 
                        q.CriteriaPriceMin, q.CriteriaPriceMax, q.CriteriaPriceOp, q.CriteriaKeyFeature, q.CriteriaHowToUse,
                        ISNULL(q.CustomPrompt, N'') AS CustomPrompt,
                        ans.SelectedItemNos, ans.IsCorrect, ans.EarnedPoints

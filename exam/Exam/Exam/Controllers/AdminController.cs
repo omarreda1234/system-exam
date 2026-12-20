@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchDescriptionKeywords", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6096,7 +6096,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchDescriptionKeywords", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -11071,6 +11071,41 @@ ORDER BY U.UserName ASC";
             return Json(new { success = true });
         }
 
+        [HttpGet("Admin/SearchDescriptionKeywords")]
+        public async Task<IActionResult> SearchDescriptionKeywords(string? q)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            string term = (q ?? "").Trim();
+            if (string.IsNullOrEmpty(term))
+                return Json(new List<object>());
+
+            int exactMatchCount = await conn.QuerySingleAsync<int>(
+                @"SELECT COUNT(1) FROM dbo.Items WITH (NOLOCK)
+                  WHERE ([Description] LIKE @Search OR [Description 2] LIKE @Search)",
+                new { Search = $"%{term}%" });
+
+            var sampleItems = (await conn.QueryAsync<dynamic>(
+                @"SELECT TOP 15 [Description] AS Name
+                  FROM dbo.Items WITH (NOLOCK)
+                  WHERE [Description] LIKE @Search OR [Description 2] LIKE @Search
+                  ORDER BY CASE WHEN [Description] LIKE @StartsWith THEN 0 ELSE 1 END, [Description] ASC",
+                new { Search = $"%{term}%", StartsWith = $"{term}%" })).ToList();
+
+            var list = new List<object>
+            {
+                new { name = term, count = exactMatchCount, isKeyword = true }
+            };
+            foreach (var it in sampleItems)
+            {
+                string dName = ((string)(it.Name ?? "")).Trim();
+                if (!string.IsNullOrEmpty(dName) && !string.Equals(dName, term, StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(new { name = dName, count = 1, isKeyword = false });
+                }
+            }
+            return Json(list);
+        }
+
         [HttpGet("Admin/SearchItems")]
         [Authorize]
         public async Task<IActionResult> SearchItems(string q)
@@ -11134,6 +11169,11 @@ ORDER BY U.UserName ASC";
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN ItemDefinition NVARCHAR(MAX) NULL;
                 ", transaction: transaction);
 
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CriteriaDescription')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CriteriaDescription NVARCHAR(MAX) NULL;
+                ", transaction: transaction);
+
                 // Insert Questions
                 if (model.Questions != null && model.Questions.Any())
                 {
@@ -11141,13 +11181,13 @@ ORDER BY U.UserName ASC";
                         INSERT INTO dbo.AssignmentQuestions (
                             AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
                             RequiredItemsCount, ItemDefinition, CorrectItemNo,
-                            CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
+                            CriteriaActiveIngredient, CriteriaDescription, CriteriaManufacturer, CriteriaProductForm, 
                             CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
                             CustomPrompt
                         ) VALUES (
                             @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
                             @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
-                            @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
+                            @CriteriaActiveIngredient, @CriteriaDescription, @CriteriaManufacturer, @CriteriaProductForm, 
                             @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
                             @CustomPrompt
                         );";
@@ -11167,6 +11207,7 @@ ORDER BY U.UserName ASC";
                             q.ItemDefinition,
                             CorrectItemNo = string.IsNullOrWhiteSpace(q.CorrectItemNo) ? null : q.CorrectItemNo.Trim(),
                             CriteriaActiveIngredient = string.IsNullOrWhiteSpace(q.CriteriaActiveIngredient) ? null : q.CriteriaActiveIngredient.Trim(),
+                            CriteriaDescription = string.IsNullOrWhiteSpace(q.CriteriaDescription) ? null : q.CriteriaDescription.Trim(),
                             CriteriaManufacturer = string.IsNullOrWhiteSpace(q.CriteriaManufacturer) ? null : q.CriteriaManufacturer.Trim(),
                             CriteriaProductForm = string.IsNullOrWhiteSpace(q.CriteriaProductForm) ? null : q.CriteriaProductForm.Trim(),
                             q.CriteriaPriceMin,
@@ -11280,6 +11321,8 @@ ORDER BY U.UserName ASC";
                 await conn.ExecuteAsync(@"
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CriteriaDescription')
+                        ALTER TABLE dbo.AssignmentQuestions ADD CriteriaDescription NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CorrectItemNo NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN ItemDefinition NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CriteriaActiveIngredient NVARCHAR(MAX) NULL;
@@ -11343,6 +11386,7 @@ ORDER BY U.UserName ASC";
                         ItemDefinition = @ItemDefinition,
                         CorrectItemNo = @CorrectItemNo,
                         CriteriaActiveIngredient = @CriteriaActiveIngredient,
+                        CriteriaDescription = @CriteriaDescription,
                         CriteriaManufacturer = @CriteriaManufacturer,
                         CriteriaProductForm = @CriteriaProductForm,
                         CriteriaPriceMin = @CriteriaPriceMin,
@@ -11357,13 +11401,13 @@ ORDER BY U.UserName ASC";
                     INSERT INTO dbo.AssignmentQuestions (
                         AssignmentId, QuestionType, TargetRole, Points, CategoryName, GroupName, SubcategoryName, 
                         RequiredItemsCount, ItemDefinition, CorrectItemNo,
-                        CriteriaActiveIngredient, CriteriaManufacturer, CriteriaProductForm, 
+                        CriteriaActiveIngredient, CriteriaDescription, CriteriaManufacturer, CriteriaProductForm, 
                         CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
                         CustomPrompt
                     ) VALUES (
                         @AssignmentId, @QuestionType, @TargetRole, @Points, @CategoryName, @GroupName, @SubcategoryName, 
                         @RequiredItemsCount, @ItemDefinition, @CorrectItemNo,
-                        @CriteriaActiveIngredient, @CriteriaManufacturer, @CriteriaProductForm, 
+                        @CriteriaActiveIngredient, @CriteriaDescription, @CriteriaManufacturer, @CriteriaProductForm, 
                         @CriteriaPriceMin, @CriteriaPriceMax, @CriteriaPriceOp, @CriteriaKeyFeature, @CriteriaHowToUse,
                         @CustomPrompt
                     );";
@@ -11384,6 +11428,7 @@ ORDER BY U.UserName ASC";
                         q.ItemDefinition,
                         CorrectItemNo = string.IsNullOrWhiteSpace(q.CorrectItemNo) ? null : q.CorrectItemNo.Trim(),
                         CriteriaActiveIngredient = string.IsNullOrWhiteSpace(q.CriteriaActiveIngredient) ? null : q.CriteriaActiveIngredient.Trim(),
+                        CriteriaDescription = string.IsNullOrWhiteSpace(q.CriteriaDescription) ? null : q.CriteriaDescription.Trim(),
                         CriteriaManufacturer = string.IsNullOrWhiteSpace(q.CriteriaManufacturer) ? null : q.CriteriaManufacturer.Trim(),
                         CriteriaProductForm = string.IsNullOrWhiteSpace(q.CriteriaProductForm) ? null : q.CriteriaProductForm.Trim(),
                         q.CriteriaPriceMin,
@@ -12407,6 +12452,7 @@ ORDER BY U.UserName ASC";
 
         // Smart Criteria Match (Type 3) filters
         public string? CriteriaActiveIngredient { get; set; }
+        public string? CriteriaDescription { get; set; }
         public string? CriteriaManufacturer { get; set; }
         public string? CriteriaProductForm { get; set; }
         public decimal? CriteriaPriceMin { get; set; }

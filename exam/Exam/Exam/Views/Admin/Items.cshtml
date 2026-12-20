@@ -59,16 +59,16 @@
                 <i class="fas fa-columns text-brand-600 dark:text-brand-400 text-xs"></i>
                 <label for="quickFilterCol" class="text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">العمود / Column:</label>
                 <select id="quickFilterCol" class="bg-transparent text-xs font-bold text-brand-600 dark:text-brand-400 focus:outline-none cursor-pointer">
-                    <option value="activeIngredient" selected>🧪 Active Ingredient (المادة الفعالة)</option>
-                    <option value="description">📦 Description (اسم الصنف)</option>
-                    <option value="manufacturerName">🏭 Manufacturer (الشركة المصنعة)</option>
-                    <option value="productForm">💊 Product Form (شكل المستحضر)</option>
-                    <option value="howToUse">📖 How to Use (طريقة الاستخدام)</option>
-                    <option value="keyFeature">⭐ Key Feature (المميزات)</option>
-                    <option value="no_">🔢 Item No (كود الصنف)</option>
-                    <option value="unitPrice">💰 Unit Price (السعر)</option>
-                    <option value="itemDefinition">📝 Item Definition (تعريف الصنف)</option>
-                    <option value="all">🌐 All Columns (بحث شامل في كل الأعمدة)</option>
+                    <option value="activeIngredient" selected>Active Ingredient (المادة الفعالة)</option>
+                    <option value="description">Description (اسم الصنف)</option>
+                    <option value="manufacturerName">Manufacturer (الشركة المصنعة)</option>
+                    <option value="productForm">Product Form (شكل المستحضر)</option>
+                    <option value="howToUse">How to Use (طريقة الاستخدام)</option>
+                    <option value="keyFeature">Key Feature (المميزات)</option>
+                    <option value="no_">Item No (كود الصنف)</option>
+                    <option value="unitPrice">Unit Price (السعر)</option>
+                    <option value="itemDefinition">Item Definition (تعريف الصنف)</option>
+                    <option value="all">All Columns (بحث شامل في كل الأعمدة)</option>
                 </select>
             </div>
 
@@ -105,25 +105,25 @@
                 <i class="fas fa-bolt text-amber-500"></i> Quick Select:
             </span>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="activeIngredient">
-                🧪 Active Ingredient
+                Active Ingredient
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="manufacturerName">
-                🏭 Manufacturer
+                Manufacturer
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="productForm">
-                💊 Product Form
+                Product Form
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="howToUse">
-                📖 How to Use
+                How to Use
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="keyFeature">
-                ⭐ Key Feature
+                Key Feature
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="unitPrice">
-                💰 Unit Price
+                Unit Price
             </button>
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="description">
-                📦 Description
+                Description
             </button>
         </div>
 
@@ -369,14 +369,14 @@
                     <div class="filter-rule-row flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs">
                         <span class="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-[10px] font-mono uppercase font-bold">AND</span>
                         <select class="rule-col bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-brand-600 dark:text-brand-400 focus:outline-none cursor-pointer">
-                            <option value="activeIngredient" ${col === 'activeIngredient' ? 'selected' : ''}>🧪 Active Ingredient (المادة الفعالة)</option>
-                            <option value="description" ${col === 'description' ? 'selected' : ''}>📦 Description (اسم الصنف)</option>
-                            <option value="manufacturerName" ${col === 'manufacturerName' ? 'selected' : ''}>🏭 Manufacturer (الشركة المصنعة)</option>
-                            <option value="productForm" ${col === 'productForm' ? 'selected' : ''}>💊 Product Form (شكل المستحضر)</option>
-                            <option value="howToUse" ${col === 'howToUse' ? 'selected' : ''}>📖 How to Use (طريقة الاستخدام)</option>
-                            <option value="keyFeature" ${col === 'keyFeature' ? 'selected' : ''}>⭐ Key Feature (المميزات)</option>
-                            <option value="no_" ${col === 'no_' ? 'selected' : ''}>🔢 Item No (كود الصنف)</option>
-                            <option value="unitPrice" ${col === 'unitPrice' ? 'selected' : ''}>💰 Unit Price (السعر)</option>
+                            <option value="activeIngredient" ${col === 'activeIngredient' ? 'selected' : ''}>Active Ingredient (المادة الفعالة)</option>
+                            <option value="description" ${col === 'description' ? 'selected' : ''}>Description (اسم الصنف)</option>
+                            <option value="manufacturerName" ${col === 'manufacturerName' ? 'selected' : ''}>Manufacturer (الشركة المصنعة)</option>
+                            <option value="productForm" ${col === 'productForm' ? 'selected' : ''}>Product Form (شكل المستحضر)</option>
+                            <option value="howToUse" ${col === 'howToUse' ? 'selected' : ''}>How to Use (طريقة الاستخدام)</option>
+                            <option value="keyFeature" ${col === 'keyFeature' ? 'selected' : ''}>Key Feature (المميزات)</option>
+                            <option value="no_" ${col === 'no_' ? 'selected' : ''}>Item No (كود الصنف)</option>
+                            <option value="unitPrice" ${col === 'unitPrice' ? 'selected' : ''}>Unit Price (السعر)</option>
                         </select>
                         <select class="rule-op bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer">
                             <option value="contains">Contains (يحتوي على)</option>
