@@ -1,0 +1,25 @@
+{
+  "name": "Eltarshoubi Training Academy",
+  "short_name": "Eltarshoubi Academy",
+  "description": "Eltarshoubi Training Academy - Exams, Waves, Certificates & Learning Platform",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#011f1c",
+  "theme_color": "#01443c",
+  "icons": [
+    {
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
