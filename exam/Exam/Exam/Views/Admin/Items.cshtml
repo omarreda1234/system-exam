@@ -87,10 +87,11 @@
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
                     <i class="fas fa-search"></i>
                 </div>
-                <input type="text" id="quickFilterVal" placeholder="ادخل المادة الفعالة للفلترة (مثال: Polysiloxane)..." class="w-full bg-transparent pl-8 pr-9 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none">
+                <input type="text" id="quickFilterVal" autocomplete="off" placeholder="ادخل المادة الفعالة للفلترة (مثال: Polysiloxane)..." class="w-full bg-transparent pl-8 pr-9 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none">
                 <button type="button" id="btnClearQuickFilter" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hidden cursor-pointer">
                     <i class="fas fa-times-circle text-sm"></i>
                 </button>
+                <div id="quickFilterSuggestions" class="hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-40 max-h-60 overflow-y-auto mt-1.5"></div>
             </div>
 
             <!-- 4. Action Filter Button -->
@@ -384,7 +385,10 @@
                             <option value="startsWith">Starts With (يبدأ بـ)</option>
                             <option value="endsWith">Ends With (ينتهي بـ)</option>
                         </select>
-                        <input type="text" class="rule-val flex-1 min-w-[150px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none" placeholder="ادخل القيمة لهذا العمود...">
+                        <div class="relative flex-1 min-w-[180px]">
+                            <input type="text" autocomplete="off" class="rule-val w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none" placeholder="ادخل أو اختر القيمة لهذا العمود...">
+                            <div class="rule-val-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-40 max-h-56 overflow-y-auto mt-1"></div>
+                        </div>
                         <button type="button" class="btn-remove-rule px-2.5 py-1.5 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer" title="حذف هذا الفلتر">
                             <i class="fas fa-trash-alt text-xs"></i>
                         </button>
@@ -412,6 +416,72 @@
 
             $(document).on('change', '.rule-col, .rule-op', function() {
                 triggerTableFilter();
+            });
+
+            // Autocomplete Suggestions for Quick Filter & Additional Rule Inputs (like Assignments)
+            const suggestableCols = new Set(['activeIngredient', 'manufacturerName', 'productForm', 'howToUse', 'keyFeature', 'description', 'itemDefinition']);
+            let itemColSuggestTimer = null;
+
+            function loadColumnSuggestions($input, $sugBox, col, query) {
+                if (!suggestableCols.has(col)) {
+                    $sugBox.empty().addClass('hidden');
+                    return;
+                }
+                clearTimeout(itemColSuggestTimer);
+                itemColSuggestTimer = setTimeout(function() {
+                    $.get('/Admin/SearchItemColumnValues', { col: col, q: query || '' }, function(items) {
+                        $sugBox.empty();
+                        if (!items || items.length === 0) {
+                            $sugBox.addClass('hidden');
+                            return;
+                        }
+                        items.forEach(function(it) {
+                            const savedBadge = it.isSaved
+                                ? `<span class="text-[9px] bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-bold shrink-0">قائمة</span>`
+                                : '';
+                            const $row = $(`
+                                <div class="p-2.5 text-xs hover:bg-brand-50 dark:hover:bg-brand-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
+                                    <span class="font-bold text-slate-700 dark:text-slate-200 sug-val-text truncate"></span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        ${savedBadge}
+                                        <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded">${it.count} صنف</span>
+                                    </div>
+                                </div>
+                            `);
+                            $row.find('.sug-val-text').text(it.name);
+                            $row.on('mousedown', function(ev) {
+                                ev.preventDefault();
+                                $input.val(it.name);
+                                if ($input.attr('id') === 'quickFilterVal') {
+                                    $('#btnClearQuickFilter').removeClass('hidden');
+                                }
+                                $sugBox.addClass('hidden');
+                                triggerTableFilter();
+                            });
+                            $sugBox.append($row);
+                        });
+                        $sugBox.removeClass('hidden');
+                    });
+                }, 150);
+            }
+
+            $('#quickFilterVal').on('focus input', function() {
+                loadColumnSuggestions($(this), $('#quickFilterSuggestions'), $('#quickFilterCol').val(), $(this).val());
+            });
+
+            $(document).on('focus input', '.rule-val', function() {
+                const $row = $(this).closest('.filter-rule-row');
+                const col = $row.find('.rule-col').val();
+                loadColumnSuggestions($(this), $row.find('.rule-val-suggestions'), col, $(this).val());
+            });
+
+            $(document).on('mousedown', function(e) {
+                if (!$(e.target).closest('#quickFilterVal, #quickFilterSuggestions').length) {
+                    $('#quickFilterSuggestions').addClass('hidden');
+                }
+                if (!$(e.target).closest('.rule-val, .rule-val-suggestions').length) {
+                    $('.rule-val-suggestions').addClass('hidden');
+                }
             });
 
             // Clear all filters
