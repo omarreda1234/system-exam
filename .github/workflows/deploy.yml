@@ -8,18 +8,22 @@ on:
 jobs:
   deploy:
     runs-on: self-hosted
+    timeout-minutes: 15
 
     steps:
     - name: Checkout Code
       uses: actions/checkout@v4
       with:
         clean: false
+        fetch-depth: 1
+        fetch-tags: false
+        show-progress: false
 
     - name: Restore Dependencies
       run: dotnet restore exam/Exam/Exam/Exam.csproj
 
     - name: Publish Application
-      run: dotnet publish exam/Exam/Exam/Exam.csproj -c Release -o ./publish
+      run: dotnet publish exam/Exam/Exam/Exam.csproj -c Release -o "${{ runner.temp }}/exam-publish" --no-restore
 
     - name: Stop App and Show Maintenance Page
       shell: powershell
@@ -49,7 +53,7 @@ jobs:
         if (!(Test-Path -Path $deployDir)) {
             New-Item -ItemType Directory -Path $deployDir -Force
         }
-        Copy-Item -Path "./publish/*" -Destination $deployDir -Recurse -Force
+        Copy-Item -Path "${{ runner.temp }}/exam-publish/*" -Destination $deployDir -Recurse -Force
 
     - name: Start Application as Windows Service
       shell: powershell
