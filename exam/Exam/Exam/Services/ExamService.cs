@@ -2923,7 +2923,8 @@ WHERE U.Id = @UserId;";
             bool sendEmail = true, 
             string? customSubject = null, 
             string? customBody = null, 
-            bool saveAsDefault = false)
+            bool saveAsDefault = false,
+            bool autoApprove = false)
         {
             if (userIds == null || !userIds.Any()) return 0;
 
@@ -2950,31 +2951,33 @@ WHERE U.Id = @UserId;";
                     catch { }
                 }
 
-                // 2. Perform DB assignment in ONE BATCH with Pending approval status (or Approved if branch is exempt)
+                // 2. Perform DB assignment in ONE BATCH with Pending approval status (or Approved if branch is exempt or autoApprove)
                 string sqlBatch = @"
                     INSERT INTO UserWaves (UserId, WaveId, JoinDate, IsActive, ApprovalStatus)
                     SELECT u.Id, @WaveId, @JoinDate, 1,
-                           CASE WHEN ISNULL(b.BypassApproval, 0) = 1 THEN 'Approved' ELSE 'Pending' END
+                           CASE WHEN @AutoApprove = 1 OR ISNULL(b.BypassApproval, 0) = 1 THEN 'Approved' ELSE 'Pending' END
                     FROM AspNetUsers u
                     LEFT JOIN Branches b ON u.BranchId = b.Id
                     WHERE u.Id IN @UserIds
                     AND u.Id NOT IN (SELECT UserId FROM UserWaves WHERE WaveId = @WaveId)";
 
                 int count = await conn.ExecuteAsync(sqlBatch, 
-                    new { WaveId = waveId, JoinDate = DateTime.Now, UserIds = userIds }, 
+                    new { WaveId = waveId, JoinDate = DateTime.Now, UserIds = userIds, AutoApprove = autoApprove }, 
                     commandTimeout: 120);
 
-                // 2a. Insert notifications for Branch Managers / Supervisors (only for non-exempt branches) & trigger n8n
+                // 2a. Insert notifications for Branch Managers / Supervisors (only for non-exempt branches and non-autoApproved) & trigger n8n
                 try
                 {
+                    string waveNameStr = (string)(waveInfo?.WaveName ?? "New Wave");
+
+                    if (!autoApprove)
+                    {
                     var branchCandidates = (await conn.QueryAsync<dynamic>(@"
                         SELECT u.BranchId, ISNULL(b.BranchName, N'بدون فرع') AS BranchName, COUNT(1) AS CandidateCount
                         FROM AspNetUsers u
                         LEFT JOIN dbo.Branches b ON u.BranchId = b.Id
                         WHERE u.Id IN @UserIds AND ISNULL(b.BypassApproval, 0) = 0
                         GROUP BY u.BranchId, b.BranchName", new { UserIds = userIds })).ToList();
-
-                    string waveNameStr = (string)(waveInfo?.WaveName ?? "New Wave");
 
                     foreach (var bc in branchCandidates)
                     {
@@ -3005,6 +3008,7 @@ WHERE U.Id = @UserId;";
                     {
                         await _hubContext.Clients.All.SendAsync("ReceiveNotification", $"تم إرسال ترشيحات جديدة للموظفين لدورة {waveNameStr} وبانتظار موافقة مديري الفروع.");
                     }
+                    }
 
                     // Dispatch n8n webhook for wave nominations
                     if (_n8nService != null)
@@ -3028,8 +3032,10 @@ WHERE U.Id = @UserId;";
                                     new
                                     {
                                         UserId = cId,
-                                        Title = $"Wave Nomination: {waveNameStr} 🔔",
-                                        Message = $"You have been nominated for wave \"{waveNameStr}\". Status: Pending branch manager review.",
+                                        Title = autoApprove ? $"Wave Enrollment Confirmed: {waveNameStr} 🔔" : $"Wave Nomination: {waveNameStr} 🔔",
+                                        Message = autoApprove
+                                            ? $"You have been enrolled in wave \"{waveNameStr}\". Status: Approved."
+                                            : $"You have been nominated for wave \"{waveNameStr}\". Status: Pending branch manager review.",
                                         ReferenceId = waveId.ToString()
                                     });
                             }

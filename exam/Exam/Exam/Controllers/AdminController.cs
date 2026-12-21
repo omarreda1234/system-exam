@@ -5785,8 +5785,9 @@ ORDER BY U.UserName ASC";
             try
             {
                 var siteLink = "http://41.33.149.186:5208";
+                bool isAdmin = User.IsInRole("Admin");
                 var assignedCount = await _examService.AssignUsersToWaveAsync(
-                    waveId, userIds, siteLink, sendEmail, customSubject, customBody, saveAsDefault);
+                    waveId, userIds, siteLink, sendEmail, customSubject, customBody, saveAsDefault, autoApprove: isAdmin);
                 return Ok(new { AssignedCount = assignedCount });
             }
             catch (Exception ex)
