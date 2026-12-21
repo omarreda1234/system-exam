@@ -93,12 +93,12 @@
                     <div id="topicTitleQuickFormats" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>
                 </div>
 
-                <div class="space-y-2">
+                <div id="pharmScoreWrap" class="space-y-2">
                     <label class="block text-xs font-black uppercase text-slate-500">Pharmacist Max Score</label>
                     <input type="number" step="0.01" id="assignPharmScore" required value="10" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
                 </div>
 
-                <div class="space-y-2">
+                <div id="assistScoreWrap" class="space-y-2">
                     <label class="block text-xs font-black uppercase text-slate-500">Assistant Max Score</label>
                     <input type="number" step="0.01" id="assignAssistScore" required value="10" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
                 </div>
@@ -352,6 +352,7 @@
                 loadWaveTopicOptions(0);
                 $('#assignPharmScore').val('10');
                 $('#assignAssistScore').val('10');
+                $('#pharmScoreWrap, #assistScoreWrap').show();
 
                 // Initialize start/end defaults
                 const now = new Date();
@@ -571,6 +572,15 @@
                         loadWaveTopicOptions(a.waveId || 0, a.title);
                         $('#assignPharmScore').val(a.pharmacistMaxScore);
                         $('#assignAssistScore').val(a.assistantMaxScore);
+                        if ((parseFloat(a.pharmacistMaxScore) || 0) <= 0 && (parseFloat(a.assistantMaxScore) || 0) > 0) {
+                            $('#pharmScoreWrap').hide();
+                            $('#assistScoreWrap').show();
+                        } else if ((parseFloat(a.assistantMaxScore) || 0) <= 0 && (parseFloat(a.pharmacistMaxScore) || 0) > 0) {
+                            $('#assistScoreWrap').hide();
+                            $('#pharmScoreWrap').show();
+                        } else {
+                            $('#pharmScoreWrap, #assistScoreWrap').show();
+                        }
                         $('#assignStart').val(a.scheduledStartTime);
                         $('#assignEnd').val(a.scheduledEndTime);
 
@@ -1039,6 +1049,9 @@
                     $block.find('.type3-fields').hide();
                     $block.find('.type4-fields').hide();
                 }
+            } else {
+                const defaultRole = getDefaultRoleForSelectedCategory();
+                $block.find('.q-role').val(defaultRole);
             }
         }
 
@@ -2129,8 +2142,43 @@
             });
         }
 
+        function getDefaultRoleForSelectedCategory() {
+            const cat = ($('#assignWaveCatFilter').val() || '').trim().toLowerCase();
+            if (cat.includes('cosmo')) return 'Assistant';
+            if (cat.includes('medical')) return 'Pharmacist';
+            const pharm = parseFloat($('#assignPharmScore').val()) || 0;
+            const assist = parseFloat($('#assignAssistScore').val()) || 0;
+            if (pharm <= 0 && assist > 0) return 'Assistant';
+            if (assist <= 0 && pharm > 0) return 'Pharmacist';
+            return 'All';
+        }
+
+        function applyCategoryRoleVisibility(catName, updateExistingQuestions) {
+            const cat = (catName || '').trim().toLowerCase();
+            if (cat.includes('cosmo')) {
+                $('#pharmScoreWrap').hide();
+                $('#assignPharmScore').val('0');
+                $('#assistScoreWrap').show();
+                if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
+                if (updateExistingQuestions) $('.question-block .q-role').val('Assistant');
+            } else if (cat.includes('medical')) {
+                $('#assistScoreWrap').hide();
+                $('#assignAssistScore').val('0');
+                $('#pharmScoreWrap').show();
+                if ((parseFloat($('#assignPharmScore').val()) || 0) <= 0) $('#assignPharmScore').val('10');
+                if (updateExistingQuestions) $('.question-block .q-role').val('Pharmacist');
+            } else {
+                $('#pharmScoreWrap, #assistScoreWrap').show();
+                if ((parseFloat($('#assignPharmScore').val()) || 0) <= 0) $('#assignPharmScore').val('10');
+                if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
+            }
+        }
+
         function renderWaveTopicDropdownOptions(existingTitleToMatch) {
             const selectedCat = ($('#assignWaveCatFilter').val() || '').trim();
+            if (!existingTitleToMatch) {
+                applyCategoryRoleVisibility(selectedCat, true);
+            }
             const $topicSel = $('#assignWaveTopicSelect');
             $topicSel.empty().append('<option value="">-- Select Wave Topic --</option>');
 
@@ -2181,6 +2229,11 @@
             if (!topicName) {
                 $quick.addClass('hidden').empty();
                 return;
+            }
+
+            if (catName) {
+                $('#assignWaveCatFilter').val(catName);
+                applyCategoryRoleVisibility(catName, true);
             }
 
             $('#assignTitle').val(topicName);

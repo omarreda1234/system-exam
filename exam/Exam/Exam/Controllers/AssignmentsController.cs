@@ -316,8 +316,14 @@ END;");
                 LEFT JOIN dbo.TrainingWaves w ON a.WaveId = w.Id
                 LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                 WHERE (a.WaveId IN @WaveIds OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WHERE UserId = @UserId))
+                  AND (
+                      @StudentRole = 'All'
+                      OR (@StudentRole = 'Pharmacist' AND ISNULL(a.PharmacistMaxScore, 0) > 0)
+                      OR (@StudentRole = 'Assistant' AND ISNULL(a.AssistantMaxScore, 0) > 0)
+                      OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WHERE UserId = @UserId)
+                  )
                 ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
-                new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId });
+                new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId, StudentRole = studentRole });
 
             return View(list);
         }
