@@ -993,7 +993,7 @@
                 Swal.fire({ title: 'Loading...', didOpen: () => Swal.showLoading() });
                 
                 try {
-                    const waves = await $.getJSON(wavesUrl);
+                    const waves = await $.getJSON('@Url.Action("GetWaves", "Admin")');
                     let wavesHtml = '<option value="">-- SELECT TARGET BATCH --</option>';
                     waves.forEach(w => wavesHtml += `<option value="${w.id ?? w.Id}">${escapeHtml((w.waveName ?? w.WaveName).toUpperCase())}</option>`);
 
