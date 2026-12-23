@@ -126,6 +126,9 @@
             <button type="button" class="btn-quick-col-chip px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition-all cursor-pointer shadow-2xs" data-col="description">
                 Description
             </button>
+            <button type="button" id="btnManageItemsList" onclick="openItemsFixedListModal()" class="ml-auto px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[11px] font-bold text-purple-700 dark:text-purple-300 transition-all cursor-pointer flex items-center gap-1" title="إدارة القوائم الثابتة للمواد الفعالة وأشكال المستحضر">
+                <i class="fas fa-list-ul text-[10px]"></i> إدارة القوائم الثابتة
+            </button>
         </div>
 
         <!-- Dynamic Multi-Filter Rules List -->
@@ -483,6 +486,96 @@
                     $('.rule-val-suggestions').addClass('hidden');
                 }
             });
+
+            window.openItemsFixedListModal = function() {
+                const col = $('#quickFilterCol').val();
+                const isForm = col === 'productForm';
+                const title = isForm ? 'إدارة قائمة أشكال المستحضر (Product Forms)' : 'إدارة قائمة المواد الفعالة (Active Ingredients)';
+                const getUrl = isForm ? '/Admin/GetProductFormList' : '/Admin/GetActiveIngredientList';
+                const saveUrl = isForm ? '/Admin/SaveProductFormList' : '/Admin/SaveActiveIngredientList';
+                const delUrl = isForm ? '/Admin/DeleteProductFormOption' : '/Admin/DeleteActiveIngredientOption';
+                const targetCol = isForm ? 'productForm' : 'activeIngredient';
+
+                const loadListHtml = () => {
+                    $.get(getUrl, function(items) {
+                        const $c = $('#itemsFixedListContainer');
+                        if (!$c.length) return;
+                        if (!items || items.length === 0) {
+                            $c.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد عناصر محفوظة في القائمة بعد.</div>');
+                            return;
+                        }
+                        $c.empty();
+                        items.forEach(it => {
+                            const $row = $(`
+                                <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-brand-500 transition-all">
+                                    <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 select-fixed-opt-btn">
+                                        <span class="opt-name truncate"></span>
+                                        <span class="text-[10px] bg-brand-50 text-brand-700 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                    </button>
+                                    <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs del-fixed-opt-btn" title="حذف">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                            `);
+                            $row.find('.opt-name').text(it.name);
+                            $row.find('.select-fixed-opt-btn').on('click', function() {
+                                $('#quickFilterCol').val(targetCol).trigger('change');
+                                $('#quickFilterVal').val(it.name);
+                                $('#btnClearQuickFilter').removeClass('hidden');
+                                Swal.close();
+                                triggerTableFilter();
+                            });
+                            $row.find('.del-fixed-opt-btn').on('click', function() {
+                                $.post(delUrl, { id: it.id }, function() { loadListHtml(); });
+                            });
+                            $c.append($row);
+                        });
+                    });
+                };
+
+                Swal.fire({
+                    title: `<span class="text-sm font-black">${title}</span>`,
+                    html: `
+                        <div class="text-right space-y-3" dir="rtl">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">أضف عنصر أو قائمة كاملة (كل عنصر في سطر أو مفصول بفاصلة):</label>
+                                <textarea id="itemsFixedBulkInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-brand-500" dir="ltr"></textarea>
+                                <button type="button" id="saveItemsFixedBulkBtn" class="mt-2 w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all">
+                                    <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
+                                </button>
+                            </div>
+                            <div class="border-t border-slate-200 pt-2">
+                                <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي عنصر للفلترة به فوراً):</div>
+                                <div id="itemsFixedListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                    <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
+                                </div>
+                            </div>
+                        </div>
+                    `,
+                    showConfirmButton: false,
+                    showCloseButton: true,
+                    width: 520,
+                    didOpen: () => {
+                        loadListHtml();
+                        $('#saveItemsFixedBulkBtn').on('click', function() {
+                            const txt = ($('#itemsFixedBulkInput').val() || '').trim();
+                            if (!txt) return;
+                            $.ajax({
+                                url: saveUrl,
+                                method: 'POST',
+                                contentType: 'application/json',
+                                data: JSON.stringify({ namesText: txt }),
+                                success: function(res) {
+                                    if (res.success) {
+                                        $('#itemsFixedBulkInput').val('');
+                                        loadListHtml();
+                                    }
+                                }
+                            });
+                        });
+                    }
+                });
+            };
 
             // Clear all filters
             $('#btnClearAllFilters').on('click', function() {

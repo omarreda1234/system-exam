@@ -855,9 +855,22 @@
                                     <input type="text" class="criteria-mfr bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all" placeholder="e.g. Mash, Eva, Biomed... (اختياري / Optional)" oninput="updateCriteriaRulePreview(${id})" />
                                 </div>
 
-                                <div class="space-y-1">
-                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Product Form (شكل المستحضر)</label>
-                                    <input type="text" class="criteria-form bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all" placeholder="e.g. Tablet, Gel, Cream, Ampoule..." oninput="updateCriteriaRulePreview(${id})" />
+                                <div class="space-y-1 relative">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Product Form (شكل المستحضر)</label>
+                                        <button type="button" onclick="openProductFormListModal(${id})" class="text-[9px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-900/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 transition-all" title="إدارة قائمة أشكال المستحضر">
+                                            <i class="fas fa-list-ul mr-0.5"></i> إدارة القائمة
+                                        </button>
+                                    </div>
+                                    <div class="relative">
+                                        <input type="text"
+                                               autocomplete="off"
+                                               class="criteria-form bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all"
+                                               placeholder="ابحث أو اختر: Tablet, Gel, Cream, Ampoule..."
+                                               oninput="handleProductFormSearch(${id}); updateCriteriaRulePreview(${id});"
+                                               onfocus="handleProductFormSearch(${id})" />
+                                        <div class="product-form-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1528,7 +1541,140 @@
             if (!$(e.target).closest('.criteria-desc-input, .desc-kw-suggestions').length) {
                 $('.desc-kw-suggestions').addClass('hidden');
             }
+            if (!$(e.target).closest('.criteria-form, .product-form-suggestions').length) {
+                $('.product-form-suggestions').addClass('hidden');
+            }
         });
+
+        let productFormSearchTimers = {};
+        function handleProductFormSearch(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $input = $block.find('.criteria-form');
+            const val = ($input.val() || '').trim();
+            const $sug = $block.find('.product-form-suggestions');
+
+            clearTimeout(productFormSearchTimers[id]);
+            productFormSearchTimers[id] = setTimeout(function () {
+                $.get('/Admin/SearchProductForms', { q: val }, function (items) {
+                    $sug.empty();
+                    if (!items || items.length === 0) {
+                        $sug.addClass('hidden');
+                        return;
+                    }
+                    items.forEach(it => {
+                        const savedBadge = it.isSaved
+                            ? `<span class="text-[9px] bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-bold shrink-0">قائمة</span>`
+                            : '';
+                        const $row = $(`
+                            <div class="p-2.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 form-opt-name truncate"></span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${savedBadge}
+                                    <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded">${it.count} صنف</span>
+                                </div>
+                            </div>
+                        `);
+                        $row.find('.form-opt-name').text(it.name);
+                        $row.on('mousedown', function (ev) {
+                            ev.preventDefault();
+                            $input.val(it.name);
+                            $sug.empty().addClass('hidden');
+                            updateCriteriaRulePreview(id);
+                        });
+                        $sug.append($row);
+                    });
+                    $sug.removeClass('hidden');
+                });
+            }, 150);
+        }
+
+        function openProductFormListModal(targetBlockId) {
+            const loadListHtml = () => {
+                $.get('/Admin/GetProductFormList', function (items) {
+                    const $container = $('#savedProductFormListContainer');
+                    if (!$container.length) return;
+                    if (!items || items.length === 0) {
+                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد أشكال مستحضر مضافة في القائمة بعد.</div>');
+                        return;
+                    }
+                    $container.empty();
+                    items.forEach(it => {
+                        const $item = $(`
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-purple-400 transition-all">
+                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-form-btn">
+                                    <span class="saved-form-name truncate"></span>
+                                    <span class="text-[10px] bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                </button>
+                                <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs delete-saved-form-btn" title="حذف من القائمة">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        `);
+                        $item.find('.saved-form-name').text(it.name);
+                        $item.find('.select-saved-form-btn').on('click', function () {
+                            if (targetBlockId) {
+                                const $block = $(`.question-block[data-id="${targetBlockId}"]`);
+                                $block.find('.criteria-form').val(it.name);
+                                updateCriteriaRulePreview(targetBlockId);
+                            }
+                            Swal.close();
+                        });
+                        $item.find('.delete-saved-form-btn').on('click', function () {
+                            $.post('/Admin/DeleteProductFormOption', { id: it.id }, function () {
+                                loadListHtml();
+                            });
+                        });
+                        $container.append($item);
+                    });
+                });
+            };
+
+            Swal.fire({
+                title: '<span class="text-sm font-black">إدارة قائمة أشكال المستحضر (Product Forms)</span>',
+                html: `
+                    <div class="text-right space-y-3" dir="rtl">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">أضف شكل مستحضر أو قائمة كاملة (كل عنصر في سطر أو مفصول بفاصلة):</label>
+                            <textarea id="bulkProductFormInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Tablet&#10;Gel&#10;Cream&#10;Ampoule"></textarea>
+                            <button type="button" id="saveBulkProductFormBtn" class="mt-2 w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all">
+                                <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
+                            </button>
+                        </div>
+                        <div class="border-t border-slate-200 pt-2">
+                            <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي شكل لاختياره للسؤال):</div>
+                            <div id="savedProductFormListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                showConfirmButton: false,
+                showCloseButton: true,
+                width: 520,
+                didOpen: () => {
+                    loadListHtml();
+                    $('#saveBulkProductFormBtn').on('click', function () {
+                        const txt = ($('#bulkProductFormInput').val() || '').trim();
+                        if (!txt) return;
+                        $.ajax({
+                            url: '/Admin/SaveProductFormList',
+                            method: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ namesText: txt }),
+                            success: function (res) {
+                                if (res.success) {
+                                    $('#bulkProductFormInput').val('');
+                                    loadListHtml();
+                                    if (typeof showToast === 'function') showToast(res.message, 'success');
+                                } else {
+                                    if (typeof showToast === 'function') showToast(res.message || 'حدث خطأ', 'error');
+                                }
+                            }
+                        });
+                    });
+                }
+            });
+        }
 
         function getBlockDescriptionKeywords(id) {
             const raw = ($(`.question-block[data-id="${id}"]`).find('.criteria-desc').val() || '').trim();

@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "DeleteProductFormOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6076,7 +6076,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchDescriptionKeywords", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "DeleteProductFormOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -11118,6 +11118,146 @@ ORDER BY U.UserName ASC";
             return Json(list);
         }
 
+        private static async Task EnsureProductFormOptionsTableAsync(SqlConnection conn)
+        {
+            await conn.ExecuteAsync(@"
+                IF OBJECT_ID('dbo.ProductFormOptions', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.ProductFormOptions (
+                        Id INT IDENTITY(1,1) PRIMARY KEY,
+                        Name NVARCHAR(200) NOT NULL,
+                        CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE()
+                    );
+                    CREATE UNIQUE INDEX UX_ProductFormOptions_Name ON dbo.ProductFormOptions(Name);
+                END");
+        }
+
+        [HttpGet("Admin/SearchProductForms")]
+        public async Task<IActionResult> SearchProductForms(string? q)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureProductFormOptionsTableAsync(conn);
+
+            string term = (q ?? "").Trim();
+            var savedNames = (await conn.QueryAsync<string>(
+                "SELECT Name FROM dbo.ProductFormOptions WITH (NOLOCK) ORDER BY Name ASC")).ToList();
+
+            var rawItemForms = (await conn.QueryAsync<string>(
+                @"SELECT [Form Type]
+                  FROM dbo.Items WITH (NOLOCK)
+                  WHERE [Form Type] IS NOT NULL AND LTRIM(RTRIM([Form Type])) <> ''")).ToList();
+
+            var formMap = new Dictionary<string, (string DisplayName, bool IsSaved)>(StringComparer.OrdinalIgnoreCase);
+            foreach (var s in savedNames)
+            {
+                var clean = (s ?? "").Trim();
+                if (clean.Length >= 2 && !formMap.ContainsKey(clean))
+                    formMap[clean] = (clean, true);
+            }
+
+            char[] splitChars = new[] { ',', ';', '/', '\r', '\n' };
+            foreach (var raw in rawItemForms)
+            {
+                var whole = raw.Trim();
+                if (whole.Length >= 2 && !formMap.ContainsKey(whole))
+                    formMap[whole] = (whole, false);
+
+                foreach (var part in raw.Split(splitChars, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var clean = part.Trim();
+                    if (clean.Length >= 2 && !formMap.ContainsKey(clean))
+                        formMap[clean] = (clean, false);
+                }
+            }
+
+            IEnumerable<(string DisplayName, bool IsSaved)> candidates = formMap.Values;
+            if (!string.IsNullOrEmpty(term))
+            {
+                candidates = candidates.Where(x => x.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var results = candidates
+                .Select(x => new
+                {
+                    name = x.DisplayName,
+                    isSaved = x.IsSaved,
+                    count = rawItemForms.Count(raw => raw.Contains(x.DisplayName, StringComparison.OrdinalIgnoreCase))
+                })
+                .OrderByDescending(x => x.isSaved)
+                .ThenBy(x => string.IsNullOrEmpty(term) ? 0 : (x.name.StartsWith(term, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+                .ThenByDescending(x => x.count)
+                .ThenBy(x => x.name)
+                .Take(35)
+                .ToList();
+
+            return Json(results);
+        }
+
+        [HttpGet("Admin/GetProductFormList")]
+        public async Task<IActionResult> GetProductFormList()
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureProductFormOptionsTableAsync(conn);
+
+            var saved = (await conn.QueryAsync<dynamic>(
+                "SELECT Id, Name FROM dbo.ProductFormOptions WITH (NOLOCK) ORDER BY Name ASC")).ToList();
+
+            var rawItemForms = (await conn.QueryAsync<string>(
+                @"SELECT [Form Type]
+                  FROM dbo.Items WITH (NOLOCK)
+                  WHERE [Form Type] IS NOT NULL AND LTRIM(RTRIM([Form Type])) <> ''")).ToList();
+
+            var list = saved.Select(x =>
+            {
+                string name = (string)x.Name;
+                int count = rawItemForms.Count(raw => raw.Contains(name, StringComparison.OrdinalIgnoreCase));
+                return new { id = (int)x.Id, name, count };
+            }).ToList();
+
+            return Json(list);
+        }
+
+        [HttpPost("Admin/SaveProductFormList")]
+        public async Task<IActionResult> SaveProductFormList([FromBody] SaveActiveIngredientListRequest req)
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.NamesText))
+                return Json(new { success = false, message = "يرجى إدخال شكل مستحضر واحد على الأقل." });
+
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureProductFormOptionsTableAsync(conn);
+
+            var existing = new HashSet<string>(
+                await conn.QueryAsync<string>("SELECT Name FROM dbo.ProductFormOptions WITH (NOLOCK)"),
+                StringComparer.OrdinalIgnoreCase);
+
+            var tokens = req.NamesText
+                .Split(new[] { '\r', '\n', ',', ';', '،' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => t.Length >= 2)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            int added = 0;
+            foreach (var name in tokens)
+            {
+                if (existing.Contains(name)) continue;
+                await conn.ExecuteAsync("INSERT INTO dbo.ProductFormOptions (Name) VALUES (@Name)", new { Name = name });
+                existing.Add(name);
+                added++;
+            }
+
+            return Json(new { success = true, added, message = added > 0 ? $"تمت إضافة {added} شكل مستحضر للقائمة بنجاح." : "كل الأشكال المدخلة موجودة بالفعل." });
+        }
+
+        [HttpPost("Admin/DeleteProductFormOption")]
+        public async Task<IActionResult> DeleteProductFormOption(int id)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureProductFormOptionsTableAsync(conn);
+            await conn.ExecuteAsync("DELETE FROM dbo.ProductFormOptions WHERE Id = @Id", new { Id = id });
+            return Json(new { success = true });
+        }
+
         [HttpGet("Admin/SearchItemColumnValues")]
         public async Task<IActionResult> SearchItemColumnValues(string col, string? q)
         {
@@ -11125,6 +11265,10 @@ ORDER BY U.UserName ASC";
             if (string.Equals(normalizedCol, "activeIngredient", StringComparison.OrdinalIgnoreCase))
             {
                 return await SearchActiveIngredients(q);
+            }
+            if (string.Equals(normalizedCol, "productForm", StringComparison.OrdinalIgnoreCase))
+            {
+                return await SearchProductForms(q);
             }
 
             string? sqlColumn = normalizedCol switch
