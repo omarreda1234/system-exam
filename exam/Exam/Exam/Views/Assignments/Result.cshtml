@@ -137,8 +137,6 @@
     </div>
 
     <!-- Question Breakdown -->
-    @if (isAdminViewer)
-    {
     <h3 class="text-sm font-black text-slate-800 dark:text-slate-400 uppercase tracking-wider mb-6 text-left">Questions & Answers Details</h3>
     
     <div class="space-y-6">
@@ -232,6 +230,8 @@
                 }
                 else if ((string)r.QuestionType == "CriteriaMatch")
                 {
+                    @if (isAdminViewer)
+                    {
                     <div class="mb-4">
                         <p class="text-sm font-bold text-slate-700">
                             Required to find and select <span class="text-purple-600 font-bold">@r.RequiredItemsCount</span> product(s) matching criteria:
@@ -271,6 +271,7 @@
                             }
                         </div>
                     </div>
+                    }
 
                     <!-- Answers comparison -->
                     <div class="space-y-3 pt-3 border-t border-slate-50">
@@ -315,6 +316,8 @@
                     }
 
                     <div class="space-y-4 pt-3 border-t border-slate-100">
+                        @if (isAdminViewer)
+                        {
                         <div>
                             <span class="text-[10px] font-black text-emerald-700 uppercase tracking-widest block mb-1.5">Correct / Accepted Products (Required: @(r.RequiredItemsCount ?? 1)):</span>
                             <div class="flex flex-wrap gap-2">
@@ -327,6 +330,7 @@
                                 }
                             </div>
                         </div>
+                        }
 
                         <div>
                             <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Selected Products:</span>
@@ -363,10 +367,13 @@
                     <!-- Answers comparison -->
                     <div class="space-y-4 pt-3 border-t border-slate-50">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            @if (isAdminViewer)
+                            {
                             <div>
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Correct Answer:</span>
                                 <span class="bg-emerald-50 text-emerald-700 rounded-xl px-4 py-2 text-xs font-mono font-bold border border-emerald-100 inline-block">@r.CorrectItemNo</span>
                             </div>
+                            }
                             <div>
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Your Answer:</span>
                                 @if (string.IsNullOrEmpty((string)r.SelectedItemNos))
@@ -402,17 +409,6 @@
             </div>
         }
     </div>
-    }
-    else
-    {
-        <div class="bg-white border border-slate-200 rounded-[28px] p-8 text-center shadow-sm">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-lg">
-                <i class="fas fa-check-circle"></i>
-            </div>
-            <h4 class="text-sm font-black text-slate-800 mb-1">تم تسليم التكليف بنجاح</h4>
-            <p class="text-xs text-slate-500">تم تسجيل إجاباتك واحتساب الدرجة النهائية بنجاح.</p>
-        </div>
-    }
 </div>
 
 @if (isAdminViewer)
