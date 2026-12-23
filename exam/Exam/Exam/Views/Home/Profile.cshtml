@@ -16,71 +16,100 @@
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 
-    <!-- 1. USER PROFILE CARD (SIMPLE & CLEAN) -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <!-- 1. EXECUTIVE USER PROFILE HEADER -->
+    <div class="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 shadow-sm">
+        <div class="h-1.5 w-full bg-gradient-to-r from-[#01443c] via-emerald-500 to-teal-400"></div>
+        <div class="p-6 sm:p-7 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
             
             <!-- User Basic Info -->
-            <div class="flex items-center gap-4">
-                <div class="w-16 h-16 rounded-2xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 font-black text-2xl flex-shrink-0">
+            <div class="flex items-start sm:items-center gap-4 sm:gap-5">
+                <div class="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-br from-[#01443c] to-emerald-600 flex items-center justify-center text-white font-black text-2xl flex-shrink-0 shadow-lg shadow-emerald-900/15 ring-4 ring-emerald-50">
                     @(string.IsNullOrWhiteSpace(Model.FullName) ? "U" : Model.FullName.Trim()[0].ToString().ToUpper())
                 </div>
 
-                <div class="space-y-1">
+                <div class="space-y-1.5 min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h1 class="text-xl font-bold text-slate-900">@Model.FullName</h1>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate">@Model.FullName</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-[#01443c] border border-emerald-200/70">
                             @Model.RoleName
                         </span>
                         @if (Model.IsInActiveWave && !string.IsNullOrWhiteSpace(Model.ActiveWaveName))
                         {
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center gap-1">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200/80 flex items-center gap-1.5">
                                 <i class="fas fa-water text-[10px] text-amber-500"></i>
                                 <span>@Model.ActiveWaveName</span>
                             </span>
                         }
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span><i class="far fa-user text-slate-400 mr-1"></i> @Model.UserName</span>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                        <span class="inline-flex items-center gap-1.5"><i class="far fa-user text-slate-400"></i> @Model.UserName</span>
                         @if (!string.IsNullOrWhiteSpace(Model.Email))
                         {
-                            <span>•</span>
-                            <span><i class="far fa-envelope text-slate-400 mr-1"></i> @Model.Email</span>
+                            <span class="text-slate-300">•</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="far fa-envelope text-slate-400"></i> @Model.Email</span>
                         }
-                    </div>
-
-                    <!-- Code Badge -->
-                    <div class="pt-1 flex items-center gap-2 text-xs">
-                        <span class="text-slate-400">الكود الأكاديمي:</span>
-                        <button onclick="copyToClipboard('@Model.UserCode', this)" 
-                                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-md font-mono font-bold transition-all text-xs" 
-                                title="نسخ الكود">
-                            <span>@(string.IsNullOrWhiteSpace(Model.UserCode) ? "N/A" : Model.UserCode)</span>
-                            <i class="far fa-copy text-slate-400 text-[10px]"></i>
-                        </button>
+                        <span class="text-slate-300">•</span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="text-slate-400">الكود الأكاديمي:</span>
+                            <button onclick="copyToClipboard('@Model.UserCode', this)" 
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-slate-100 hover:bg-emerald-50 hover:text-[#01443c] text-slate-800 rounded-lg font-mono font-bold transition-all text-xs border border-slate-200/70" 
+                                    title="نسخ الكود">
+                                <span>@(string.IsNullOrWhiteSpace(Model.UserCode) ? "N/A" : Model.UserCode)</span>
+                                <i class="far fa-copy text-slate-400 text-[10px]"></i>
+                            </button>
+                        </span>
                     </div>
                 </div>
             </div>
 
-            <!-- Branch & Shift details -->
-            <div class="flex flex-wrap items-center gap-3 sm:border-l sm:border-slate-100 sm:pl-6">
+            <!-- Quick Stats + Branch & Shift -->
+            <div class="flex flex-wrap items-stretch gap-3 xl:border-l xl:border-slate-100 xl:pl-6">
+                <!-- Quick Jump Counters -->
+                <button type="button" onclick="switchProfileTab('certificates')" class="bg-slate-50/90 hover:bg-emerald-50/70 rounded-2xl px-4 py-2.5 border border-slate-200/70 hover:border-emerald-200 text-left transition-all flex items-center gap-3 group">
+                    <span class="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-600 flex items-center justify-center text-sm group-hover:scale-105 transition-transform">
+                        <i class="fas fa-award"></i>
+                    </span>
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Certificates</span>
+                        <span class="text-sm font-black text-slate-900 font-mono">@Model.Certificates.Count()</span>
+                    </div>
+                </button>
+
+                <button type="button" onclick="switchProfileTab('exams')" class="bg-slate-50/90 hover:bg-emerald-50/70 rounded-2xl px-4 py-2.5 border border-slate-200/70 hover:border-emerald-200 text-left transition-all flex items-center gap-3 group">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-100/80 text-[#01443c] flex items-center justify-center text-sm group-hover:scale-105 transition-transform">
+                        <i class="fas fa-file-signature"></i>
+                    </span>
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Exams</span>
+                        <span class="text-sm font-black text-slate-900 font-mono">@(Model.Exams?.Count() ?? 0)</span>
+                    </div>
+                </button>
+
                 <!-- Branch -->
-                <div class="bg-slate-50 rounded-xl px-4 py-2.5 border border-slate-100 text-left min-w-[130px]">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Branch</span>
-                    <span class="text-xs font-bold text-slate-800 block truncate" title="@Model.BranchName">@Model.BranchName</span>
+                <div class="bg-slate-50/90 rounded-2xl px-4 py-2.5 border border-slate-200/70 text-left min-w-[130px] flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-slate-200/70 text-slate-600 flex items-center justify-center text-sm">
+                        <i class="fas fa-building"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Branch</span>
+                        <span class="text-xs font-bold text-slate-800 block truncate max-w-[120px]" title="@Model.BranchName">@Model.BranchName</span>
+                    </div>
                 </div>
 
                 <!-- Shift (Time range from - to) -->
-                <div class="bg-slate-50 rounded-xl px-4 py-2.5 border border-slate-100 text-left min-w-[140px]">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Shift</span>
-                    <span class="text-xs font-bold text-brand-600 block truncate" title="@Model.ShiftName">@Model.ShiftName</span>
-                    @if (!string.IsNullOrEmpty(shiftTimeRange))
-                    {
-                        <span class="text-[11px] font-bold text-slate-500 font-mono block mt-0.5" dir="ltr">
-                            <i class="far fa-clock text-[10px] text-brand-500 mr-0.5"></i>(@shiftTimeRange)
-                        </span>
-                    }
+                <div class="bg-slate-50/90 rounded-2xl px-4 py-2.5 border border-slate-200/70 text-left min-w-[140px] flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-teal-100/80 text-teal-700 flex items-center justify-center text-sm">
+                        <i class="far fa-clock"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Shift</span>
+                        <span class="text-xs font-bold text-[#01443c] block truncate max-w-[130px]" title="@Model.ShiftName">@Model.ShiftName</span>
+                        @if (!string.IsNullOrEmpty(shiftTimeRange))
+                        {
+                            <span class="text-[10px] font-bold text-slate-500 font-mono block" dir="ltr">(@shiftTimeRange)</span>
+                        }
+                    </div>
                 </div>
             </div>
 
@@ -90,8 +119,8 @@
     <!-- 2. SMART-STYLE WORKSPACE: LEFT SIDEBAR NAVIGATION + RIGHT CONTENT AREA -->
     <div class="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-6 items-start">
 
-        <!-- LEFT SIDEBAR (SMART-INSPIRED DEEP NAVY PANEL) -->
-        <aside class="lg:sticky lg:top-24 rounded-2xl overflow-hidden shadow-xl shadow-blue-950/15 border border-[#1a4f95]/60 bg-gradient-to-b from-[#0b4086] via-[#093572] to-[#07295a] text-white select-none">
+        <!-- LEFT SIDEBAR (MODERN EMERALD-TEAL PANEL MATCHING ACADEMY BRAND) -->
+        <aside class="lg:sticky lg:top-24 rounded-3xl overflow-hidden shadow-xl shadow-emerald-950/15 border border-emerald-900/50 bg-gradient-to-b from-[#01443c] via-[#013831] to-[#01241f] text-white select-none">
 
             <!-- Mobile Drawer Toggle Button -->
             <button type="button"
@@ -99,27 +128,27 @@
                     class="lg:hidden w-full px-4 py-3.5 flex items-center justify-between border-b border-white/10 text-right"
                     dir="rtl">
                 <div class="flex items-center gap-2.5">
-                    <span class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-amber-400">
+                    <span class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300">
                         <i class="fas fa-bars"></i>
                     </span>
                     <div>
                         <span class="text-sm font-black block leading-tight">أقسام الملف الشخصي</span>
-                        <span id="mobileActiveTabLabel" class="text-[11px] text-blue-200/80 font-medium">شهاداتي</span>
+                        <span id="mobileActiveTabLabel" class="text-[11px] text-emerald-200/80 font-medium">شهاداتي</span>
                     </div>
                 </div>
-                <i id="smartMobileChevron" class="fas fa-chevron-down text-xs text-blue-200 transition-transform duration-200"></i>
+                <i id="smartMobileChevron" class="fas fa-chevron-down text-xs text-emerald-200 transition-transform duration-200"></i>
             </button>
 
             <div id="smartSidebarBody" class="hidden lg:block p-4 space-y-4" dir="rtl">
 
                 <!-- Top Quick Search (بحث عام...) -->
                 <div class="relative">
-                    <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-blue-200/80 text-xs pointer-events-none"></i>
+                    <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-200/80 text-xs pointer-events-none"></i>
                     <input type="text"
                            id="smartTabSearchInput"
                            oninput="filterSmartSidebarTabs(this.value)"
-                           placeholder="بحث عام..."
-                           class="w-full bg-[#194c8f]/70 hover:bg-[#1d549c]/75 focus:bg-[#1d549c] border border-white/20 focus:border-amber-400/70 rounded-xl pr-9 pl-3 py-2.5 text-xs font-semibold text-white placeholder-blue-200/75 focus:outline-none transition-all" />
+                           placeholder="بحث في الأقسام..."
+                           class="w-full bg-white/10 hover:bg-white/15 focus:bg-white/15 border border-white/15 focus:border-emerald-300/70 rounded-xl pr-9 pl-3 py-2.5 text-xs font-semibold text-white placeholder-emerald-200/70 focus:outline-none transition-all" />
                 </div>
 
                 <!-- CORE SECTION: Always visible for everyone (Certificates & Weekly Exams) -->
@@ -1205,43 +1234,54 @@
 
 <style>
     .smart-nav-item {
-        color: rgba(226, 238, 255, 0.92);
+        color: rgba(236, 253, 245, 0.90);
         background: transparent;
         border: 1px solid transparent;
     }
+    .smart-nav-item .text-blue-200\/70 {
+        color: rgba(167, 243, 208, 0.68);
+    }
     .smart-nav-item:hover {
-        background: rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.09);
         color: #ffffff;
+        transform: translateX(-2px);
     }
     .smart-nav-item .smart-icon-box {
         background: rgba(255, 255, 255, 0.10);
-        color: #93c5fd;
+        color: #a7f3d0;
         border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .smart-nav-item .smart-count-badge {
-        background: rgba(255, 255, 255, 0.12);
-        color: #dbeafe;
+        background: rgba(255, 255, 255, 0.14);
+        color: #ecfdf5;
     }
     .smart-nav-item .smart-chevron {
-        color: #93c5fd;
+        color: #6ee7b7;
     }
     .smart-nav-item.is-active {
-        background: rgba(251, 191, 36, 0.14);
-        border-color: rgba(251, 191, 36, 0.38);
-        color: #fbbf24;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(110, 231, 183, 0.45);
+        color: #ffffff;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
     }
     .smart-nav-item.is-active .smart-icon-box {
-        background: rgba(251, 191, 36, 0.18);
-        color: #fbbf24;
-        border-color: rgba(251, 191, 36, 0.45);
+        background: #34d399;
+        color: #012c27;
+        border-color: #6ee7b7;
     }
     .smart-nav-item.is-active .smart-count-badge {
         background: #fbbf24;
-        color: #07295a;
+        color: #012c27;
     }
     .smart-nav-item.is-active .smart-chevron {
-        color: #fbbf24;
+        color: #34d399;
+    }
+    .profile-tab-panel {
+        animation: profileTabFadeIn 0.22s ease-out;
+    }
+    @@keyframes profileTabFadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
     }
 </style>
 

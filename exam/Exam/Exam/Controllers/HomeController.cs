@@ -428,8 +428,23 @@ namespace Exam.Controllers
                     ORDER BY ISNULL(w.IsActive, 0) DESC, w.StartDate DESC, uw.Id DESC", 
                     new { UserId = userId })).ToList();
 
+                var enrolledWaveIds = myWaves.Select(w => w.WaveId).Distinct().ToList();
+                var wavesWithOpenAssignments = enrolledWaveIds.Any()
+                    ? (await conn.QueryAsync<int>(@"
+                        SELECT DISTINCT a.WaveId
+                        FROM dbo.Assignments a WITH (NOLOCK)
+                        WHERE a.WaveId IN @WaveIds
+                          AND (
+                              a.ScheduledEndTime >= GETDATE()
+                              OR EXISTS (
+                                  SELECT 1 FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                                  WHERE sa.AssignmentId = a.Id AND sa.UserId = @UserId
+                              )
+                          )", new { WaveIds = enrolledWaveIds, UserId = userId })).ToHashSet()
+                    : new HashSet<int>();
+
                 var activeApprovedWaves = myWaves
-                    .Where(w => w.IsWaveActive
+                    .Where(w => (w.IsWaveActive || wavesWithOpenAssignments.Contains(w.WaveId))
                         && !string.Equals(w.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(w.ApprovalStatus, "Replaced", StringComparison.OrdinalIgnoreCase))
                     .ToList();
