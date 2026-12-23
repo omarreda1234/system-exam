@@ -523,7 +523,7 @@ END;");
             }
 
             // Fetch questions and student answers
-            var details = await conn.QueryAsync<dynamic>(@"
+            var details = (await conn.QueryAsync<dynamic>(@"
                 SELECT q.Id AS QuestionId, q.QuestionType, q.Points, q.CategoryName, q.GroupName, q.SubcategoryName, q.RequiredItemsCount, q.ItemDefinition, q.CorrectItemNo,
                        q.CriteriaActiveIngredient, q.CriteriaDescription, q.CriteriaManufacturer, q.CriteriaProductForm, 
                        q.CriteriaPriceMin, q.CriteriaPriceMax, q.CriteriaPriceOp, q.CriteriaKeyFeature, q.CriteriaHowToUse,
@@ -532,12 +532,49 @@ END;");
                 FROM dbo.AssignmentQuestions q
                 LEFT JOIN dbo.StudentAssignmentAnswers ans ON q.Id = ans.QuestionId AND ans.AttemptId = @AttemptId
                 WHERE q.AssignmentId = @AssignmentId AND (q.TargetRole = @Role OR q.TargetRole = 'All')",
-                new { AttemptId = id, AssignmentId = (int)attempt.AssignmentId, Role = studentRole });
+                new { AttemptId = id, AssignmentId = (int)attempt.AssignmentId, Role = studentRole })).ToList();
+
+            var itemMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (isAdmin)
+            {
+                var allCodes = details
+                    .SelectMany(d => ((string?)d.SelectedItemNos ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Concat(((string?)d.CorrectItemNo ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)))
+                    .Select(c => c.Trim())
+                    .Where(c => !string.IsNullOrEmpty(c))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (allCodes.Any())
+                {
+                    var itemsInfo = await conn.QueryAsync<dynamic>(@"
+                        SELECT No_, ISNULL([Description], N'') AS Description, ISNULL([Manufacturer Name], N'') AS Manufacturer, [Unit Price] AS UnitPrice
+                        FROM dbo.Items WITH (NOLOCK)
+                        WHERE No_ IN @Codes", new { Codes = allCodes });
+
+                    foreach (var it in itemsInfo)
+                    {
+                        string code = ((string)(it.No_ ?? "")).Trim();
+                        string desc = ((string)(it.Description ?? "")).Trim();
+                        string mfr = ((string)(it.Manufacturer ?? "")).Trim();
+                        decimal? price = it.UnitPrice as decimal?;
+                        if (!string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(desc))
+                        {
+                            string extra = "";
+                            if (!string.IsNullOrEmpty(mfr)) extra += $" ({mfr}";
+                            if (price.HasValue && price.Value > 0) extra += string.IsNullOrEmpty(extra) ? $" ({price.Value:0.##} EGP)" : $" | {price.Value:0.##} EGP)";
+                            else if (!string.IsNullOrEmpty(extra)) extra += ")";
+                            itemMap[code] = desc + extra;
+                        }
+                    }
+                }
+            }
 
             ViewBag.Attempt = attempt;
             ViewBag.StudentRole = studentRole;
             ViewBag.IsAdmin = isAdmin;
             ViewBag.CurrentUserId = userId;
+            ViewBag.ItemMap = itemMap;
 
             return View(details);
         }

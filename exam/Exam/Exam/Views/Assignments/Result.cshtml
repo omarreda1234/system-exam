@@ -10,6 +10,14 @@
     int totalCount = Model.Count();
     
     double percent = maxScore > 0 ? (double)((decimal)attempt.Score / maxScore) * 100 : 0;
+    var itemMap = ViewBag.ItemMap as Dictionary<string, string> ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    string FormatItem(string rawCode, bool adminView)
+    {
+        var c = (rawCode ?? "").Trim();
+        if (adminView && !string.IsNullOrEmpty(c) && itemMap.TryGetValue(c, out var info) && !string.IsNullOrWhiteSpace(info))
+            return $"{c} - {info}";
+        return c;
+    }
 }
 
 <div class="max-w-4xl mx-auto px-6 py-12">
@@ -221,7 +229,7 @@
                                     string[] codes = ((string)r.SelectedItemNos).Split(',');
                                     foreach (var code in codes)
                                     {
-                                        <span class="bg-indigo-50 text-indigo-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-indigo-100">@code</span>
+                                        <span class="bg-indigo-50 text-indigo-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-indigo-100">@FormatItem(code, isAdminViewer)</span>
                                     }
                                 }
                             </div>
@@ -287,7 +295,7 @@
                                     string[] codes = ((string)r.SelectedItemNos).Split(',');
                                     foreach (var code in codes)
                                     {
-                                        <span class="bg-purple-50 text-purple-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-purple-100">@code</span>
+                                        <span class="bg-purple-50 text-purple-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-purple-100">@FormatItem(code, isAdminViewer)</span>
                                     }
                                 }
                             </div>
@@ -347,7 +355,7 @@
                                         bool matched = allowedSet.Contains(pick);
                                         <span class="@(matched ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200") rounded-xl px-3 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5">
                                             <i class="fas @(matched ? "fa-check-circle text-emerald-600" : "fa-times-circle text-rose-500")"></i>
-                                            <span>@pick</span>
+                                            <span>@FormatItem(pick, isAdminViewer)</span>
                                         </span>
                                     }
                                 }
@@ -371,7 +379,7 @@
                             {
                             <div>
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Correct Answer:</span>
-                                <span class="bg-emerald-50 text-emerald-700 rounded-xl px-4 py-2 text-xs font-mono font-bold border border-emerald-100 inline-block">@r.CorrectItemNo</span>
+                                <span class="bg-emerald-50 text-emerald-700 rounded-xl px-4 py-2 text-xs font-mono font-bold border border-emerald-100 inline-block">@FormatItem((string)(r.CorrectItemNo ?? ""), isAdminViewer)</span>
                             </div>
                             }
                             <div>
@@ -382,7 +390,7 @@
                                 }
                                 else
                                 {
-                                    <span class="bg-indigo-50 text-indigo-700 rounded-xl px-4 py-2 text-xs font-mono font-bold border border-indigo-100 inline-block">@r.SelectedItemNos</span>
+                                    <span class="bg-indigo-50 text-indigo-700 rounded-xl px-4 py-2 text-xs font-mono font-bold border border-indigo-100 inline-block">@FormatItem((string)r.SelectedItemNos, isAdminViewer)</span>
                                 }
                             </div>
                         </div>
