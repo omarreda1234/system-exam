@@ -137,6 +137,8 @@
     </div>
 
     <!-- Question Breakdown -->
+    @if (isAdminViewer)
+    {
     <h3 class="text-sm font-black text-slate-800 dark:text-slate-400 uppercase tracking-wider mb-6 text-left">Questions & Answers Details</h3>
     
     <div class="space-y-6">
@@ -400,6 +402,17 @@
             </div>
         }
     </div>
+    }
+    else
+    {
+        <div class="bg-white border border-slate-200 rounded-[28px] p-8 text-center shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-lg">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <h4 class="text-sm font-black text-slate-800 mb-1">تم تسليم التكليف بنجاح</h4>
+            <p class="text-xs text-slate-500">تم تسجيل إجاباتك واحتساب الدرجة النهائية بنجاح.</p>
+        </div>
+    }
 </div>
 
 @if (isAdminViewer)
