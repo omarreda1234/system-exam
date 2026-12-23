@@ -3360,7 +3360,9 @@ WHERE U.Id = @UserId;";
                 LEFT JOIN dbo.AspNetUserRoles ur WITH(NOLOCK) ON u.Id = UR.UserId
                 LEFT JOIN dbo.AspNetRoles r WITH(NOLOCK) ON ur.RoleId = R.Id
                 LEFT JOIN dbo.Branches b WITH(NOLOCK) ON u.BranchId = b.Id
-                WHERE uw.WaveId = @WaveId AND uw.IsActive = 1";
+                WHERE uw.WaveId = @WaveId
+                  AND ISNULL(uw.IsDeactivated, 0) = 0
+                  AND (uw.IsActive = 1 OR uw.ApprovalStatus IN ('Rejected', 'Replaced'))";
 
             var users = await conn.QueryAsync<UserDto>(sql, new { WaveId = waveId });
             return users;

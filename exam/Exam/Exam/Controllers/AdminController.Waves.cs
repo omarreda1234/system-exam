@@ -123,7 +123,10 @@ namespace Exam.Controllers
         public async Task<IActionResult> GetWaveUserIds(int waveId)
         {
             var users = await _examService.GetUsersByWaveIdAsync(waveId);
-            return Json(users.Select(u => u.Id));
+            return Json(users
+                .Where(u => !string.Equals(u.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(u.ApprovalStatus, "Replaced", StringComparison.OrdinalIgnoreCase))
+                .Select(u => u.Id));
         }
 
         [HttpGet]
@@ -170,7 +173,9 @@ namespace Exam.Controllers
                 LEFT JOIN AspNetRoles r ON ur.RoleId = r.Id
                 LEFT JOIN Branches b ON u.BranchId = b.Id
                 LEFT JOIN Shifts s ON u.ShiftId = s.Id
-                WHERE uw.WaveId = @WaveId AND uw.IsActive = 1";
+                WHERE uw.WaveId = @WaveId
+                  AND ISNULL(uw.IsDeactivated, 0) = 0
+                  AND (uw.IsActive = 1 OR uw.ApprovalStatus IN ('Rejected', 'Replaced'))";
 
             if (selectedIdList.Count > 0)
             {

@@ -2144,8 +2144,8 @@
 
         function getDefaultRoleForSelectedCategory() {
             const cat = ($('#assignWaveCatFilter').val() || '').trim().toLowerCase();
-            if (cat.includes('cosmo')) return 'Assistant';
             if (cat.includes('medical')) return 'Pharmacist';
+            if (cat.includes('cosmo')) return 'All';
             const pharm = parseFloat($('#assignPharmScore').val()) || 0;
             const assist = parseFloat($('#assignAssistScore').val()) || 0;
             if (pharm <= 0 && assist > 0) return 'Assistant';
@@ -2155,13 +2155,7 @@
 
         function applyCategoryRoleVisibility(catName, updateExistingQuestions) {
             const cat = (catName || '').trim().toLowerCase();
-            if (cat.includes('cosmo')) {
-                $('#pharmScoreWrap').hide();
-                $('#assignPharmScore').val('0');
-                $('#assistScoreWrap').show();
-                if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
-                if (updateExistingQuestions) $('.question-block .q-role').val('Assistant');
-            } else if (cat.includes('medical')) {
+            if (cat.includes('medical')) {
                 $('#assistScoreWrap').hide();
                 $('#assignAssistScore').val('0');
                 $('#pharmScoreWrap').show();
@@ -2171,6 +2165,9 @@
                 $('#pharmScoreWrap, #assistScoreWrap').show();
                 if ((parseFloat($('#assignPharmScore').val()) || 0) <= 0) $('#assignPharmScore').val('10');
                 if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
+                if (updateExistingQuestions && cat.includes('cosmo')) {
+                    $('.question-block .q-role').val('All');
+                }
             }
         }
 

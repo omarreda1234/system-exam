@@ -10632,9 +10632,12 @@ ORDER BY U.UserName ASC";
             await EnsureAssignmentFeedbackColumnsAsync(conn);
 
             var assignment = await conn.QueryFirstOrDefaultAsync<dynamic>(
-                "SELECT WaveId FROM dbo.Assignments WHERE Id = @AssignmentId", new { AssignmentId = id });
+                "SELECT WaveId, ISNULL(PharmacistMaxScore, 0) AS PharmacistMaxScore, ISNULL(AssistantMaxScore, 0) AS AssistantMaxScore FROM dbo.Assignments WHERE Id = @AssignmentId",
+                new { AssignmentId = id });
             if (assignment == null) return NotFound();
             int waveId = (int)assignment.WaveId;
+            decimal pharmMax = (decimal)assignment.PharmacistMaxScore;
+            decimal assistMax = (decimal)assignment.AssistantMaxScore;
 
             var attempts = await conn.QueryAsync<dynamic>(@"
                 WITH LatestAttempts AS (
@@ -10651,14 +10654,27 @@ ORDER BY U.UserName ASC";
                        u.FullName, u.Email, u.UserName, u.UserCode,
                        r.Name AS RoleName,
                        b.BranchName
-                FROM (SELECT DISTINCT UserId FROM dbo.UserWaves WHERE WaveId = @WaveId AND (IsDeactivated IS NULL OR IsDeactivated = 0)) uw
+                FROM (
+                    SELECT DISTINCT UserId
+                    FROM dbo.UserWaves
+                    WHERE WaveId = @WaveId
+                      AND ISNULL(IsDeactivated, 0) = 0
+                      AND ISNULL(IsActive, 1) = 1
+                      AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                ) uw
                 INNER JOIN dbo.AspNetUsers u ON uw.UserId = u.Id
                 LEFT JOIN dbo.Branches b ON b.Id = u.BranchId
                 LEFT JOIN dbo.AspNetUserRoles ur ON u.Id = ur.UserId
                 LEFT JOIN dbo.AspNetRoles r ON ur.RoleId = r.Id
                 LEFT JOIN LatestAttempts att ON att.UserId = u.Id AND att.rn = 1
+                WHERE (
+                    att.AttemptId IS NOT NULL
+                    OR (@PharmMax > 0 AND @AssistMax > 0)
+                    OR (@PharmMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%pharmacist%' OR ISNULL(r.Name, '') LIKE N'%صيدل%' OR LOWER(ISNULL(r.Name, '')) LIKE '%doctor%'))
+                    OR (@AssistMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%assistant%' OR ISNULL(r.Name, '') LIKE N'%مساعد%'))
+                )
                 ORDER BY CASE WHEN att.Status = 'Completed' THEN 1 WHEN att.Status = 'InProgress' THEN 2 ELSE 3 END, u.FullName",
-                new { AssignmentId = id, WaveId = waveId });
+                new { AssignmentId = id, WaveId = waveId, PharmMax = pharmMax, AssistMax = assistMax });
 
             var result = attempts.Select(x => new {
                 attemptId = x.AttemptId,
@@ -10753,10 +10769,13 @@ ORDER BY U.UserName ASC";
                 await EnsureAssignmentFeedbackColumnsAsync(conn);
                 
                 var assignment = await conn.QueryFirstOrDefaultAsync<dynamic>(
-                    "SELECT Title, WaveId FROM dbo.Assignments WHERE Id = @Id", new { Id = id });
+                    "SELECT Title, WaveId, ISNULL(PharmacistMaxScore, 0) AS PharmacistMaxScore, ISNULL(AssistantMaxScore, 0) AS AssistantMaxScore FROM dbo.Assignments WHERE Id = @Id",
+                    new { Id = id });
                 if (assignment == null) return NotFound();
                 string assignmentTitle = assignment.Title ?? "Assignment";
                 int waveId = (int)assignment.WaveId;
+                decimal pharmMax = (decimal)assignment.PharmacistMaxScore;
+                decimal assistMax = (decimal)assignment.AssistantMaxScore;
 
                 var attempts = await conn.QueryAsync<dynamic>(@"
                     WITH LatestAttempts AS (
@@ -10773,14 +10792,27 @@ ORDER BY U.UserName ASC";
                            u.FullName, u.Email, u.UserName, u.UserCode,
                            r.Name AS RoleName,
                            b.BranchName
-                    FROM (SELECT DISTINCT UserId FROM dbo.UserWaves WHERE WaveId = @WaveId AND (IsDeactivated IS NULL OR IsDeactivated = 0)) uw
+                    FROM (
+                        SELECT DISTINCT UserId
+                        FROM dbo.UserWaves
+                        WHERE WaveId = @WaveId
+                          AND ISNULL(IsDeactivated, 0) = 0
+                          AND ISNULL(IsActive, 1) = 1
+                          AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                    ) uw
                     INNER JOIN dbo.AspNetUsers u ON uw.UserId = u.Id
                     LEFT JOIN dbo.Branches b ON b.Id = u.BranchId
                     LEFT JOIN dbo.AspNetUserRoles ur ON u.Id = ur.UserId
                     LEFT JOIN dbo.AspNetRoles r ON ur.RoleId = r.Id
                     LEFT JOIN LatestAttempts att ON att.UserId = u.Id AND att.rn = 1
+                    WHERE (
+                        att.AttemptId IS NOT NULL
+                        OR (@PharmMax > 0 AND @AssistMax > 0)
+                        OR (@PharmMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%pharmacist%' OR ISNULL(r.Name, '') LIKE N'%صيدل%' OR LOWER(ISNULL(r.Name, '')) LIKE '%doctor%'))
+                        OR (@AssistMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%assistant%' OR ISNULL(r.Name, '') LIKE N'%مساعد%'))
+                    )
                     ORDER BY CASE WHEN att.Status = 'Completed' THEN 1 WHEN att.Status = 'InProgress' THEN 2 ELSE 3 END, u.FullName",
-                    new { AssignmentId = id, WaveId = waveId });
+                    new { AssignmentId = id, WaveId = waveId, PharmMax = pharmMax, AssistMax = assistMax });
 
                 using (var workbook = new ClosedXML.Excel.XLWorkbook())
                 {
