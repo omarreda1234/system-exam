@@ -525,6 +525,11 @@ namespace Exam.Controllers
                             ALTER TABLE dbo.Assignments ADD Description NVARCHAR(MAX) NULL;
                     ");
 
+                    string pRoleLower = (profile.RoleName ?? "").ToLowerInvariant();
+                    string studentRoleFilter = (pRoleLower.Contains("pharmacist") || pRoleLower.Contains("صيدل") || pRoleLower.Contains("doctor"))
+                        ? "Pharmacist"
+                        : ((pRoleLower.Contains("assistant") || pRoleLower.Contains("مساعد")) ? "Assistant" : "All");
+
                     var assignments = (await conn.QueryAsync<dynamic>(@"
                         WITH RankedAttempts AS (
                             SELECT Id, AssignmentId, UserId, Status, Score, 
@@ -545,8 +550,13 @@ namespace Exam.Controllers
                         LEFT JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
                         LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                         WHERE a.WaveId IN @ActiveWaveIds
+                          AND (
+                              @StudentRole = 'All'
+                              OR (@StudentRole = 'Pharmacist' AND ISNULL(a.PharmacistMaxScore, 0) > 0)
+                              OR (@StudentRole = 'Assistant' AND ISNULL(a.AssistantMaxScore, 0) > 0)
+                          )
                         ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
-                        new { ActiveWaveIds = activeWaveIds, UserId = userId })).ToList();
+                        new { ActiveWaveIds = activeWaveIds, UserId = userId, StudentRole = studentRoleFilter })).ToList();
 
                     profile.Assignments = assignments;
                 }

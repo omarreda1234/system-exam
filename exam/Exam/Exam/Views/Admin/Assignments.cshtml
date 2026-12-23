@@ -1449,21 +1449,26 @@
         }
 
         function openActiveIngredientListModal(targetBlockId) {
+            let searchTimer = null;
             const loadListHtml = () => {
-                $.get('/Admin/GetActiveIngredientList', function (items) {
+                const q = ($('#searchSavedActiveIngInput').val() || '').trim();
+                $.get('/Admin/GetActiveIngredientList', { q: q }, function (items) {
                     const $container = $('#savedActiveIngListContainer');
                     if (!$container.length) return;
                     if (!items || items.length === 0) {
-                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد مواد فعالة مضافة في القائمة بعد.</div>');
+                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد نتائج مطابقة.</div>');
                         return;
                     }
                     $container.empty();
                     items.forEach(it => {
                         const $item = $(`
                             <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-purple-400 transition-all">
-                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-ing-btn">
+                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-ing-btn min-w-0">
                                     <span class="saved-ing-name truncate"></span>
                                     <span class="text-[10px] bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                </button>
+                                <button type="button" class="text-amber-600 hover:text-amber-700 p-1 text-xs edit-saved-ing-btn" title="تعديل الاسم">
+                                    <i class="fas fa-edit"></i>
                                 </button>
                                 <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs delete-saved-ing-btn" title="حذف من القائمة">
                                     <i class="fas fa-trash-alt"></i>
@@ -1476,6 +1481,19 @@
                                 addActiveIngredientChip(targetBlockId, it.name);
                             }
                             Swal.close();
+                        });
+                        $item.find('.edit-saved-ing-btn').on('click', function () {
+                            const updated = window.prompt('تعديل اسم المادة الفعالة:', it.name);
+                            if (updated && updated.trim() && updated.trim() !== it.name) {
+                                $.post('/Admin/UpdateActiveIngredientOption', { id: it.id, name: updated.trim() }, function (res) {
+                                    if (res && res.success) {
+                                        loadListHtml();
+                                        if (typeof showToast === 'function') showToast('تم التعديل بنجاح', 'success');
+                                    } else {
+                                        if (typeof showToast === 'function') showToast((res && res.message) || 'تعذر التعديل', 'error');
+                                    }
+                                });
+                            }
                         });
                         $item.find('.delete-saved-ing-btn').on('click', function () {
                             $.post('/Admin/DeleteActiveIngredientOption', { id: it.id }, function () {
@@ -1493,13 +1511,14 @@
                     <div class="text-right space-y-3" dir="rtl">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">أضف مادة فعالة أو قائمة كاملة (كل مادة في سطر أو مفصولة بفاصلة):</label>
-                            <textarea id="bulkActiveIngInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Retinol&#10;Hyaluronic acid&#10;Niacinamide"></textarea>
+                            <textarea id="bulkActiveIngInput" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Retinol&#10;Hyaluronic acid&#10;Niacinamide"></textarea>
                             <button type="button" id="saveBulkActiveIngBtn" class="mt-2 w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all">
                                 <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
                             </button>
                         </div>
-                        <div class="border-t border-slate-200 pt-2">
-                            <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي مادة لاختيارها للسؤال):</div>
+                        <div class="border-t border-slate-200 pt-2 space-y-2">
+                            <div class="text-xs font-bold text-slate-600">القائمة المحفوظة (ابحث، عدّل، احذف، أو اضغط للاختيار):</div>
+                            <input type="text" id="searchSavedActiveIngInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="ابحث في القائمة المحفوظة..." />
                             <div id="savedActiveIngListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                                 <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
                             </div>
@@ -1508,9 +1527,13 @@
                 `,
                 showConfirmButton: false,
                 showCloseButton: true,
-                width: 520,
+                width: 540,
                 didOpen: () => {
                     loadListHtml();
+                    $('#searchSavedActiveIngInput').on('input', function () {
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(loadListHtml, 180);
+                    });
                     $('#saveBulkActiveIngBtn').on('click', function () {
                         const txt = ($('#bulkActiveIngInput').val() || '').trim();
                         if (!txt) return;
@@ -1589,21 +1612,26 @@
         }
 
         function openProductFormListModal(targetBlockId) {
+            let searchTimer = null;
             const loadListHtml = () => {
-                $.get('/Admin/GetProductFormList', function (items) {
+                const q = ($('#searchSavedProductFormInput').val() || '').trim();
+                $.get('/Admin/GetProductFormList', { q: q }, function (items) {
                     const $container = $('#savedProductFormListContainer');
                     if (!$container.length) return;
                     if (!items || items.length === 0) {
-                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد أشكال مستحضر مضافة في القائمة بعد.</div>');
+                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد نتائج مطابقة.</div>');
                         return;
                     }
                     $container.empty();
                     items.forEach(it => {
                         const $item = $(`
                             <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-purple-400 transition-all">
-                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-form-btn">
+                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-form-btn min-w-0">
                                     <span class="saved-form-name truncate"></span>
                                     <span class="text-[10px] bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                </button>
+                                <button type="button" class="text-amber-600 hover:text-amber-700 p-1 text-xs edit-saved-form-btn" title="تعديل الاسم">
+                                    <i class="fas fa-edit"></i>
                                 </button>
                                 <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs delete-saved-form-btn" title="حذف من القائمة">
                                     <i class="fas fa-trash-alt"></i>
@@ -1618,6 +1646,19 @@
                                 updateCriteriaRulePreview(targetBlockId);
                             }
                             Swal.close();
+                        });
+                        $item.find('.edit-saved-form-btn').on('click', function () {
+                            const updated = window.prompt('تعديل اسم شكل المستحضر:', it.name);
+                            if (updated && updated.trim() && updated.trim() !== it.name) {
+                                $.post('/Admin/UpdateProductFormOption', { id: it.id, name: updated.trim() }, function (res) {
+                                    if (res && res.success) {
+                                        loadListHtml();
+                                        if (typeof showToast === 'function') showToast('تم التعديل بنجاح', 'success');
+                                    } else {
+                                        if (typeof showToast === 'function') showToast((res && res.message) || 'تعذر التعديل', 'error');
+                                    }
+                                });
+                            }
                         });
                         $item.find('.delete-saved-form-btn').on('click', function () {
                             $.post('/Admin/DeleteProductFormOption', { id: it.id }, function () {
@@ -1635,13 +1676,14 @@
                     <div class="text-right space-y-3" dir="rtl">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">أضف شكل مستحضر أو قائمة كاملة (كل عنصر في سطر أو مفصول بفاصلة):</label>
-                            <textarea id="bulkProductFormInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Tablet&#10;Gel&#10;Cream&#10;Ampoule"></textarea>
+                            <textarea id="bulkProductFormInput" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="Tablet&#10;Gel&#10;Cream&#10;Ampoule"></textarea>
                             <button type="button" id="saveBulkProductFormBtn" class="mt-2 w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all">
                                 <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
                             </button>
                         </div>
-                        <div class="border-t border-slate-200 pt-2">
-                            <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي شكل لاختياره للسؤال):</div>
+                        <div class="border-t border-slate-200 pt-2 space-y-2">
+                            <div class="text-xs font-bold text-slate-600">القائمة المحفوظة (ابحث، عدّل، احذف، أو اضغط للاختيار):</div>
+                            <input type="text" id="searchSavedProductFormInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-purple-500" dir="ltr" placeholder="ابحث في القائمة المحفوظة..." />
                             <div id="savedProductFormListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                                 <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
                             </div>
@@ -1650,9 +1692,13 @@
                 `,
                 showConfirmButton: false,
                 showCloseButton: true,
-                width: 520,
+                width: 540,
                 didOpen: () => {
                     loadListHtml();
+                    $('#searchSavedProductFormInput').on('input', function () {
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(loadListHtml, 180);
+                    });
                     $('#saveBulkProductFormBtn').on('click', function () {
                         const txt = ($('#bulkProductFormInput').val() || '').trim();
                         if (!txt) return;

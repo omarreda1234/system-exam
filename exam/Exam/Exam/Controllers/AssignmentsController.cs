@@ -320,7 +320,6 @@ END;");
                       @StudentRole = 'All'
                       OR (@StudentRole = 'Pharmacist' AND ISNULL(a.PharmacistMaxScore, 0) > 0)
                       OR (@StudentRole = 'Assistant' AND ISNULL(a.AssistantMaxScore, 0) > 0)
-                      OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WHERE UserId = @UserId)
                   )
                 ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
                 new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId, StudentRole = studentRole });

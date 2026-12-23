@@ -493,24 +493,30 @@
                 const title = isForm ? 'إدارة قائمة أشكال المستحضر (Product Forms)' : 'إدارة قائمة المواد الفعالة (Active Ingredients)';
                 const getUrl = isForm ? '/Admin/GetProductFormList' : '/Admin/GetActiveIngredientList';
                 const saveUrl = isForm ? '/Admin/SaveProductFormList' : '/Admin/SaveActiveIngredientList';
+                const updUrl = isForm ? '/Admin/UpdateProductFormOption' : '/Admin/UpdateActiveIngredientOption';
                 const delUrl = isForm ? '/Admin/DeleteProductFormOption' : '/Admin/DeleteActiveIngredientOption';
                 const targetCol = isForm ? 'productForm' : 'activeIngredient';
+                let searchTimer = null;
 
                 const loadListHtml = () => {
-                    $.get(getUrl, function(items) {
+                    const q = ($('#itemsFixedSearchInput').val() || '').trim();
+                    $.get(getUrl, { q: q }, function(items) {
                         const $c = $('#itemsFixedListContainer');
                         if (!$c.length) return;
                         if (!items || items.length === 0) {
-                            $c.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد عناصر محفوظة في القائمة بعد.</div>');
+                            $c.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد نتائج مطابقة.</div>');
                             return;
                         }
                         $c.empty();
                         items.forEach(it => {
                             const $row = $(`
                                 <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-brand-500 transition-all">
-                                    <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 select-fixed-opt-btn">
+                                    <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 select-fixed-opt-btn min-w-0">
                                         <span class="opt-name truncate"></span>
                                         <span class="text-[10px] bg-brand-50 text-brand-700 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                    </button>
+                                    <button type="button" class="text-amber-600 hover:text-amber-700 p-1 text-xs edit-fixed-opt-btn" title="تعديل">
+                                        <i class="fas fa-edit"></i>
                                     </button>
                                     <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs del-fixed-opt-btn" title="حذف">
                                         <i class="fas fa-trash-alt"></i>
@@ -524,6 +530,15 @@
                                 $('#btnClearQuickFilter').removeClass('hidden');
                                 Swal.close();
                                 triggerTableFilter();
+                            });
+                            $row.find('.edit-fixed-opt-btn').on('click', function() {
+                                const updated = window.prompt('تعديل الاسم:', it.name);
+                                if (updated && updated.trim() && updated.trim() !== it.name) {
+                                    $.post(updUrl, { id: it.id, name: updated.trim() }, function(res) {
+                                        if (res && res.success) loadListHtml();
+                                        else alert((res && res.message) || 'تعذر التعديل');
+                                    });
+                                }
                             });
                             $row.find('.del-fixed-opt-btn').on('click', function() {
                                 $.post(delUrl, { id: it.id }, function() { loadListHtml(); });
@@ -539,13 +554,14 @@
                         <div class="text-right space-y-3" dir="rtl">
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">أضف عنصر أو قائمة كاملة (كل عنصر في سطر أو مفصول بفاصلة):</label>
-                                <textarea id="itemsFixedBulkInput" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-brand-500" dir="ltr"></textarea>
+                                <textarea id="itemsFixedBulkInput" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-brand-500" dir="ltr"></textarea>
                                 <button type="button" id="saveItemsFixedBulkBtn" class="mt-2 w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all">
                                     <i class="fas fa-plus-circle mr-1"></i> حفظ في القائمة
                                 </button>
                             </div>
-                            <div class="border-t border-slate-200 pt-2">
-                                <div class="text-xs font-bold text-slate-600 mb-2">القائمة المحفوظة (اضغط على أي عنصر للفلترة به فوراً):</div>
+                            <div class="border-t border-slate-200 pt-2 space-y-2">
+                                <div class="text-xs font-bold text-slate-600">القائمة المحفوظة (ابحث، عدّل، احذف، أو اضغط للفلترة):</div>
+                                <input type="text" id="itemsFixedSearchInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-brand-500" dir="ltr" placeholder="ابحث في القائمة المحفوظة..." />
                                 <div id="itemsFixedListContainer" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                                     <div class="text-center text-xs text-slate-400 py-4">جاري التحميل...</div>
                                 </div>
@@ -554,9 +570,13 @@
                     `,
                     showConfirmButton: false,
                     showCloseButton: true,
-                    width: 520,
+                    width: 540,
                     didOpen: () => {
                         loadListHtml();
+                        $('#itemsFixedSearchInput').on('input', function() {
+                            clearTimeout(searchTimer);
+                            searchTimer = setTimeout(loadListHtml, 180);
+                        });
                         $('#saveItemsFixedBulkBtn').on('click', function() {
                             const txt = ($('#itemsFixedBulkInput').val() || '').trim();
                             if (!txt) return;
