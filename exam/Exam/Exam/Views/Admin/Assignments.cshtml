@@ -1872,6 +1872,10 @@
 
             $.get('/Admin/GetAssignmentAttempts/' + id, function (data) {
                 $body.empty();
+                if (!Array.isArray(data)) {
+                    $body.html('<tr><td colspan="8" class="text-center py-8 text-rose-500 font-bold">تعذر تحميل المحاولات. يرجى تحديث الصفحة والمحاولة مرة أخرى.</td></tr>');
+                    return;
+                }
                 if (data.length === 0) {
                     $body.append('<tr><td colspan="8" class="text-center py-8 text-slate-400">No attempts recorded for this assignment yet.</td></tr>');
                 } else {
@@ -1944,6 +1948,9 @@
                     });
                     filterAttemptsTable();
                 }
+            }).fail(function (xhr) {
+                const msg = xhr?.responseJSON?.message || 'حدث خطأ أثناء تحميل المحاولات أو انتهى وقت الاتصال.';
+                $body.html(`<tr><td colspan="8" class="text-center py-8 text-rose-500 font-bold"><i class="fas fa-exclamation-triangle mr-1"></i> ${escapeHtml(msg)} <button type="button" onclick="viewAttempts(${id})" class="ml-3 px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إعادة المحاولة</button></td></tr>`);
             });
         }
 

@@ -10628,86 +10628,98 @@ ORDER BY U.UserName ASC";
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAssignmentAttempts(int id)
         {
-            using var conn = new SqlConnection(_connectionString);
-            await EnsureAssignmentFeedbackColumnsAsync(conn);
-
-            var assignment = await conn.QueryFirstOrDefaultAsync<dynamic>(
-                "SELECT WaveId, ISNULL(PharmacistMaxScore, 0) AS PharmacistMaxScore, ISNULL(AssistantMaxScore, 0) AS AssistantMaxScore FROM dbo.Assignments WHERE Id = @AssignmentId",
-                new { AssignmentId = id });
-            if (assignment == null) return NotFound();
-
             try
             {
-                var expiredAttemptIds = (await conn.QueryAsync<int>(@"
-                    SELECT sa.Id
-                    FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
-                    INNER JOIN dbo.Assignments a WITH (NOLOCK) ON sa.AssignmentId = a.Id
-                    WHERE sa.AssignmentId = @AssignmentId AND sa.Status = 'InProgress' AND a.ScheduledEndTime < GETDATE()",
-                    new { AssignmentId = id })).ToList();
-                foreach (var expId in expiredAttemptIds)
+                using var conn = new SqlConnection(_connectionString);
+                await EnsureAssignmentFeedbackColumnsAsync(conn);
+
+                var assignment = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    "SELECT WaveId, ISNULL(PharmacistMaxScore, 0) AS PharmacistMaxScore, ISNULL(AssistantMaxScore, 0) AS AssistantMaxScore FROM dbo.Assignments WITH (NOLOCK) WHERE Id = @AssignmentId",
+                    new { AssignmentId = id });
+                if (assignment == null) return NotFound(new { message = "Assignment not found." });
+
+                try
                 {
-                    await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt", new { AttemptId = expId }, commandType: CommandType.StoredProcedure);
+                    var expiredAttemptIds = (await conn.QueryAsync<int>(@"
+                        SELECT TOP 25 sa.Id
+                        FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                        INNER JOIN dbo.Assignments a WITH (NOLOCK) ON sa.AssignmentId = a.Id
+                        WHERE sa.AssignmentId = @AssignmentId AND sa.Status = 'InProgress' AND a.ScheduledEndTime < GETDATE()",
+                        new { AssignmentId = id }, commandTimeout: 10)).ToList();
+                    foreach (var expId in expiredAttemptIds)
+                    {
+                        try
+                        {
+                            await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt", new { AttemptId = expId }, commandType: CommandType.StoredProcedure, commandTimeout: 10);
+                        }
+                        catch { }
+                    }
                 }
+                catch { }
+
+                int waveId = Convert.ToInt32(assignment.WaveId);
+                decimal pharmMax = Convert.ToDecimal(assignment.PharmacistMaxScore);
+                decimal assistMax = Convert.ToDecimal(assignment.AssistantMaxScore);
+
+                var attempts = await conn.QueryAsync<dynamic>(@"
+                    WITH LatestAttempts AS (
+                        SELECT Id AS AttemptId, Score, Status, StartTime, EndTime, UserId, AssignmentId,
+                               TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
+                               ROW_NUMBER() OVER (PARTITION BY UserId, AssignmentId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) AS rn
+                        FROM dbo.StudentAssignmentAttempts WITH (NOLOCK)
+                        WHERE AssignmentId = @AssignmentId
+                    )
+                    SELECT att.AttemptId, att.Score, 
+                           COALESCE(att.Status, 'Not Started') AS Status, 
+                           att.StartTime, att.EndTime, 
+                           att.TrainerComment, att.TrainerCommentUpdatedAt, att.TrainerCommentBy,
+                           u.FullName, u.Email, u.UserName, u.UserCode,
+                           r.Name AS RoleName,
+                           b.BranchName
+                    FROM (
+                        SELECT DISTINCT UserId
+                        FROM dbo.UserWaves WITH (NOLOCK)
+                        WHERE WaveId = @WaveId
+                          AND ISNULL(IsDeactivated, 0) = 0
+                          AND ISNULL(IsActive, 1) = 1
+                          AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                    ) uw
+                    INNER JOIN dbo.AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
+                    LEFT JOIN dbo.Branches b WITH (NOLOCK) ON b.Id = u.BranchId
+                    LEFT JOIN dbo.AspNetUserRoles ur WITH (NOLOCK) ON u.Id = ur.UserId
+                    LEFT JOIN dbo.AspNetRoles r WITH (NOLOCK) ON ur.RoleId = r.Id
+                    LEFT JOIN LatestAttempts att ON att.UserId = u.Id AND att.rn = 1
+                    WHERE (
+                        att.AttemptId IS NOT NULL
+                        OR (@PharmMax > 0 AND @AssistMax > 0)
+                        OR (@PharmMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%pharmacist%' OR ISNULL(r.Name, '') LIKE N'%صيدل%' OR LOWER(ISNULL(r.Name, '')) LIKE '%doctor%'))
+                        OR (@AssistMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%assistant%' OR ISNULL(r.Name, '') LIKE N'%مساعد%'))
+                    )
+                    ORDER BY CASE WHEN att.Status = 'Completed' THEN 1 WHEN att.Status = 'InProgress' THEN 2 ELSE 3 END, u.FullName",
+                    new { AssignmentId = id, WaveId = waveId, PharmMax = pharmMax, AssistMax = assistMax }, commandTimeout: 30);
+
+                var result = attempts.Select(x => new {
+                    attemptId = x.AttemptId,
+                    fullName = x.FullName,
+                    email = x.Email,
+                    userName = x.UserName,
+                    roleName = x.RoleName,
+                    userCode = x.UserCode,
+                    score = x.Score,
+                    status = x.Status,
+                    trainerComment = (string)(x.TrainerComment ?? ""),
+                    trainerCommentUpdatedAt = x.TrainerCommentUpdatedAt != null ? ((DateTime)x.TrainerCommentUpdatedAt).ToString("yyyy-MM-dd HH:mm") : null,
+                    trainerCommentBy = (string)(x.TrainerCommentBy ?? ""),
+                    startTime = x.StartTime != null ? ((DateTime)x.StartTime).ToString("yyyy-MM-dd HH:mm:ss") : null,
+                    endTime = x.EndTime != null ? ((DateTime)x.EndTime).ToString("yyyy-MM-dd HH:mm:ss") : null
+                });
+
+                return Json(result);
             }
-            catch { }
-            int waveId = (int)assignment.WaveId;
-            decimal pharmMax = (decimal)assignment.PharmacistMaxScore;
-            decimal assistMax = (decimal)assignment.AssistantMaxScore;
-
-            var attempts = await conn.QueryAsync<dynamic>(@"
-                WITH LatestAttempts AS (
-                    SELECT Id AS AttemptId, Score, Status, StartTime, EndTime, UserId, AssignmentId,
-                           TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
-                           ROW_NUMBER() OVER (PARTITION BY UserId, AssignmentId ORDER BY CASE WHEN Status = 'Completed' THEN 1 WHEN Status = 'InProgress' THEN 2 ELSE 3 END, Id DESC) AS rn
-                    FROM dbo.StudentAssignmentAttempts
-                    WHERE AssignmentId = @AssignmentId
-                )
-                SELECT att.AttemptId, att.Score, 
-                       COALESCE(att.Status, 'Not Started') AS Status, 
-                       att.StartTime, att.EndTime, 
-                       att.TrainerComment, att.TrainerCommentUpdatedAt, att.TrainerCommentBy,
-                       u.FullName, u.Email, u.UserName, u.UserCode,
-                       r.Name AS RoleName,
-                       b.BranchName
-                FROM (
-                    SELECT DISTINCT UserId
-                    FROM dbo.UserWaves
-                    WHERE WaveId = @WaveId
-                      AND ISNULL(IsDeactivated, 0) = 0
-                      AND ISNULL(IsActive, 1) = 1
-                      AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
-                ) uw
-                INNER JOIN dbo.AspNetUsers u ON uw.UserId = u.Id
-                LEFT JOIN dbo.Branches b ON b.Id = u.BranchId
-                LEFT JOIN dbo.AspNetUserRoles ur ON u.Id = ur.UserId
-                LEFT JOIN dbo.AspNetRoles r ON ur.RoleId = r.Id
-                LEFT JOIN LatestAttempts att ON att.UserId = u.Id AND att.rn = 1
-                WHERE (
-                    att.AttemptId IS NOT NULL
-                    OR (@PharmMax > 0 AND @AssistMax > 0)
-                    OR (@PharmMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%pharmacist%' OR ISNULL(r.Name, '') LIKE N'%صيدل%' OR LOWER(ISNULL(r.Name, '')) LIKE '%doctor%'))
-                    OR (@AssistMax > 0 AND (LOWER(ISNULL(r.Name, '')) LIKE '%assistant%' OR ISNULL(r.Name, '') LIKE N'%مساعد%'))
-                )
-                ORDER BY CASE WHEN att.Status = 'Completed' THEN 1 WHEN att.Status = 'InProgress' THEN 2 ELSE 3 END, u.FullName",
-                new { AssignmentId = id, WaveId = waveId, PharmMax = pharmMax, AssistMax = assistMax });
-
-            var result = attempts.Select(x => new {
-                attemptId = x.AttemptId,
-                fullName = x.FullName,
-                email = x.Email,
-                userName = x.UserName,
-                roleName = x.RoleName,
-                userCode = x.UserCode,
-                score = x.Score,
-                status = x.Status,
-                trainerComment = (string)(x.TrainerComment ?? ""),
-                trainerCommentUpdatedAt = x.TrainerCommentUpdatedAt != null ? ((DateTime)x.TrainerCommentUpdatedAt).ToString("yyyy-MM-dd HH:mm") : null,
-                trainerCommentBy = (string)(x.TrainerCommentBy ?? ""),
-                startTime = x.StartTime != null ? ((DateTime)x.StartTime).ToString("yyyy-MM-dd HH:mm:ss") : null,
-                endTime = x.EndTime != null ? ((DateTime)x.EndTime).ToString("yyyy-MM-dd HH:mm:ss") : null
-            });
-
-            return Json(result);
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "حدث خطأ أثناء تحميل المحاولات: " + ex.Message });
+            }
         }
 
         public class AdminSaveAssignmentFeedbackDto

@@ -14,7 +14,7 @@
     string FormatItem(string rawCode, bool adminView)
     {
         var c = (rawCode ?? "").Trim();
-        if (adminView && !string.IsNullOrEmpty(c) && itemMap.TryGetValue(c, out var info) && !string.IsNullOrWhiteSpace(info))
+        if (!string.IsNullOrEmpty(c) && itemMap.TryGetValue(c, out var info) && !string.IsNullOrWhiteSpace(info))
             return $"{c} - {info}";
         return c;
     }
