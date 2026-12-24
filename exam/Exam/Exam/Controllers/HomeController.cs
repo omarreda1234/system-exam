@@ -445,8 +445,7 @@ namespace Exam.Controllers
 
                 var activeApprovedWaves = myWaves
                     .Where(w => (w.IsWaveActive || wavesWithOpenAssignments.Contains(w.WaveId))
-                        && !string.Equals(w.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(w.ApprovalStatus, "Replaced", StringComparison.OrdinalIgnoreCase))
+                        && string.Equals(w.ApprovalStatus, "Approved", StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
                 profile.IsInActiveWave = activeApprovedWaves.Any();

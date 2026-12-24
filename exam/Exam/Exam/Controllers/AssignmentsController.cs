@@ -271,12 +271,15 @@ END;");
             await EnsureAssignmentFeedbackColumnsAsync(conn);
             await AutoFinalizeExpiredAttemptsAsync(conn, userId: userId);
             
-            // Get all enrolled waves for student
+            // Get all approved active waves for student
             var waves = (await conn.QueryAsync<dynamic>(@"
                 SELECT uw.WaveId, w.WaveName 
-                FROM dbo.UserWaves uw
-                INNER JOIN dbo.TrainingWaves w ON uw.WaveId = w.Id
-                WHERE uw.UserId = @UserId", 
+                FROM dbo.UserWaves uw WITH (NOLOCK)
+                INNER JOIN dbo.TrainingWaves w WITH (NOLOCK) ON uw.WaveId = w.Id
+                WHERE uw.UserId = @UserId
+                  AND ISNULL(uw.IsDeactivated, 0) = 0
+                  AND ISNULL(uw.IsActive, 1) = 1
+                  AND ISNULL(uw.ApprovalStatus, 'Approved') = 'Approved'", 
                 new { UserId = userId })).ToList();
 
             var waveIds = waves.Select(w => (int)w.WaveId).Distinct().ToList();
@@ -342,6 +345,25 @@ END;");
                 new { Id = id });
 
             if (assignment == null) return NotFound();
+
+            if (!User.IsInRole("Admin"))
+            {
+                var isApprovedInWave = await conn.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1)
+                    FROM dbo.UserWaves WITH (NOLOCK)
+                    WHERE UserId = @UserId
+                      AND WaveId = @WaveId
+                      AND ISNULL(IsDeactivated, 0) = 0
+                      AND ISNULL(IsActive, 1) = 1
+                      AND ISNULL(ApprovalStatus, 'Approved') = 'Approved'",
+                    new { UserId = userId, WaveId = (int)assignment.WaveId });
+
+                if (isApprovedInWave == 0)
+                {
+                    TempData["ErrorMessage"] = "طلب انضمامك لهذه الدفعة قيد المراجعة (Pending) أو غير معتمد بعد.";
+                    return RedirectToAction("Profile", "Home");
+                }
+            }
 
             var now = DateTime.Now;
             if (now < (DateTime)assignment.ScheduledStartTime || now > (DateTime)assignment.ScheduledEndTime)
