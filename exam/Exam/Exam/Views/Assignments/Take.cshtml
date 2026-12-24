@@ -79,11 +79,11 @@
                 <!-- Question Prompt -->
                 @if (!string.IsNullOrWhiteSpace((string)q.CustomPrompt))
                 {
-                    <div class="mb-5 p-4 bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-800/40 rounded-2xl">
-                        <span class="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5">
+                    <div class="mb-5 p-4 bg-purple-50 border border-purple-200 rounded-2xl">
+                        <span class="text-[10px] font-black text-purple-800 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5">
                             <i class="fas fa-question-circle text-purple-600"></i> السؤال المطلوب:
                         </span>
-                        <p class="text-base font-bold text-slate-900 dark:text-slate-100 leading-relaxed text-right" dir="auto">
+                        <p class="text-base font-bold text-slate-900 leading-relaxed text-right" dir="auto">
                             @q.CustomPrompt
                         </p>
                     </div>
@@ -100,7 +100,7 @@
                         }
                         else
                         {
-                            <p class="text-xs font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide">
+                            <p class="text-xs font-bold text-indigo-700 uppercase tracking-wide">
                                 <i class="fas fa-layer-group text-indigo-600 mr-1"></i> تصنيف الأصناف المطلوب اختيارها (العدد المطلوب: <span class="underline font-black">@q.RequiredItemsCount</span> صنف):
                             </p>
                         }
@@ -116,12 +116,12 @@
                     <div class="space-y-4">
                         <div class="relative">
                             <input type="text" 
-                                   class="search-input w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 text-sm outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 transition-all text-left" 
+                                   class="search-input w-full bg-white border-2 border-slate-300 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 transition-all text-left shadow-xs placeholder-slate-400" 
                                    placeholder="Search product by name or code to add..." 
                                    oninput="searchProductsForQuestion(@q.Id)" />
                             
                             <!-- Dropdown Results -->
-                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-xl z-20 max-h-60 overflow-y-auto mt-1 text-left"></div>
+                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
                         </div>
 
                         <!-- Selected items list (Pills) -->
@@ -136,7 +136,7 @@
                 else if ((string)q.QuestionType == "CriteriaMatch")
                 {
                     <div class="mb-4">
-                        <p class="text-xs font-bold text-purple-700 dark:text-purple-300">
+                        <p class="text-xs font-bold text-purple-700">
                             <i class="fas fa-list-ol text-purple-600 mr-1"></i> العدد المطلوب اختياره: <span class="underline font-black">@q.RequiredItemsCount</span> صنف
                         </p>
                     </div>
@@ -145,12 +145,12 @@
                     <div class="space-y-4">
                         <div class="relative">
                             <input type="text" 
-                                   class="search-input w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-600 transition-all text-left shadow-xs placeholder-slate-400" 
+                                   class="search-input w-full bg-white border-2 border-slate-300 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-600 transition-all text-left shadow-xs placeholder-slate-400" 
                                    placeholder="Search products by code or name..." 
                                    oninput="searchProductsForQuestion(@q.Id)" />
                             
                             <!-- Dropdown Results -->
-                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
+                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
                         </div>
 
                         <!-- Selected items list (Pills) -->
@@ -165,7 +165,7 @@
                 else if ((string)q.QuestionType == "SpecificItems")
                 {
                     <div class="mb-5">
-                        <p class="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        <p class="text-xs font-bold text-emerald-700">
                             <i class="fas fa-check-double text-emerald-600 mr-1"></i>
                             Search and select <span class="underline font-black">@(q.RequiredItemsCount ?? 1)</span> correct product(s) to answer the question above:
                         </p>
@@ -174,11 +174,11 @@
                     <div class="space-y-4">
                         <div class="relative">
                             <input type="text" 
-                                   class="search-input w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all text-left shadow-xs placeholder-slate-400" 
+                                   class="search-input w-full bg-white border-2 border-slate-300 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all text-left shadow-xs placeholder-slate-400" 
                                    placeholder="Search products by code or name..." 
                                    oninput="searchProductsForQuestion(@q.Id)" />
                             
-                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
+                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
                         </div>
 
                         <div>
@@ -203,12 +203,12 @@
                     <div class="space-y-4">
                         <div class="relative select-single-wrapper">
                             <input type="text" 
-                                   class="search-input w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 transition-all text-left shadow-xs placeholder-slate-400" 
+                                   class="search-input w-full bg-white border-2 border-slate-300 rounded-2xl px-5 py-3.5 text-sm font-bold text-slate-900 outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 transition-all text-left shadow-xs placeholder-slate-400" 
                                    placeholder="Search and select the matching product..." 
                                    oninput="searchProductsForQuestion(@q.Id)" />
                             
                             <!-- Dropdown Results -->
-                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
+                            <div class="search-results hidden absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl shadow-2xl z-30 max-h-64 overflow-y-auto mt-1.5 text-left"></div>
                         </div>
 
                         <!-- Match Selection Details -->
@@ -310,10 +310,10 @@
                         const desc = item.description || item.Description || '';
                         
                         const row = `
-                            <div onclick="selectProduct(${qId}, '${code}', '${escapeQuote(desc)}')" class="px-4 py-3 text-xs hover:bg-purple-50 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-100 dark:border-slate-800 text-left flex items-center gap-2 transition-colors">
-                                <span class="font-mono font-black text-brand-600 dark:text-brand-400 shrink-0">${code}</span>
-                                <span class="text-slate-300 dark:text-slate-600 font-bold">-</span>
-                                <span class="font-bold text-slate-800 dark:text-slate-100">${desc}</span>
+                            <div onclick="selectProduct(${qId}, '${code}', '${escapeQuote(desc)}')" class="px-4 py-3 text-xs hover:bg-purple-50 cursor-pointer border-b border-slate-100 text-left flex items-center gap-2 transition-colors">
+                                <span class="font-mono font-black text-brand-600 shrink-0">${code}</span>
+                                <span class="text-slate-400 font-bold">-</span>
+                                <span class="font-bold text-slate-900">${desc}</span>
                             </div>
                         `;
                         $results.append(row);
