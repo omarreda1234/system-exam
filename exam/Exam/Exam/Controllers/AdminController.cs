@@ -11335,7 +11335,7 @@ ORDER BY U.UserName ASC";
             return Json(new { success = true });
         }
 
-        private static async Task EnsureManufacturerOptionsTableAsync(SqlConnection conn)
+        private static async Task EnsureManufacturerOptionsTableAsync(SqlConnection conn, IDbTransaction? transaction = null)
         {
             await conn.ExecuteAsync(@"
                 IF OBJECT_ID('dbo.ManufacturerOptions', 'U') IS NULL
@@ -11352,7 +11352,7 @@ ORDER BY U.UserName ASC";
                     FROM dbo.Items WITH (NOLOCK)
                     WHERE [Manufacturer Name] IS NOT NULL
                       AND LEN(LTRIM(RTRIM([Manufacturer Name]))) BETWEEN 2 AND 200;
-                END");
+                END", transaction: transaction);
         }
 
         [HttpGet("Admin/SearchManufacturers")]
@@ -11592,7 +11592,8 @@ ORDER BY U.UserName ASC";
 
             var formTokens = questions
                 .Where(q => !string.IsNullOrWhiteSpace(q.CriteriaProductForm))
-                .Select(q => q.CriteriaProductForm!.Trim())
+                .SelectMany(q => q.CriteriaProductForm!.Split("||", StringSplitOptions.RemoveEmptyEntries))
+                .Select(s => s.Trim())
                 .Where(s => s.Length >= 2 && s.Length <= 200)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -11604,7 +11605,7 @@ ORDER BY U.UserName ASC";
                     new { Name = form }, transaction: transaction);
             }
 
-            await EnsureManufacturerOptionsTableAsync(conn);
+            await EnsureManufacturerOptionsTableAsync(conn, transaction);
             var mfrTokens = questions
                 .Where(q => !string.IsNullOrWhiteSpace(q.CriteriaManufacturer))
                 .SelectMany(q => q.CriteriaManufacturer!.Split("||", StringSplitOptions.RemoveEmptyEntries))
