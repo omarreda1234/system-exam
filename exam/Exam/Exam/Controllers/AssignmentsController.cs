@@ -68,8 +68,8 @@ BEGIN
 
     DECLARE @CriteriaActiveIngredient NVARCHAR(MAX);
     DECLARE @CriteriaDescription NVARCHAR(MAX);
-    DECLARE @CriteriaManufacturer NVARCHAR(500);
-    DECLARE @CriteriaProductForm NVARCHAR(200);
+    DECLARE @CriteriaManufacturer NVARCHAR(MAX);
+    DECLARE @CriteriaProductForm NVARCHAR(MAX);
     DECLARE @CriteriaPriceMin DECIMAL(18,2);
     DECLARE @CriteriaPriceMax DECIMAL(18,2);
     DECLARE @CriteriaPriceOp NVARCHAR(10);
@@ -163,8 +163,26 @@ BEGIN
                           )
                     )
                 )
-                AND (@CriteriaManufacturer IS NULL OR @CriteriaManufacturer = '' OR i.[Manufacturer Name] LIKE '%' + @CriteriaManufacturer + '%')
-                AND (@CriteriaProductForm IS NULL OR @CriteriaProductForm = '' OR i.[Form Type] LIKE '%' + @CriteriaProductForm + '%')
+                AND (
+                    @CriteriaManufacturer IS NULL
+                    OR LTRIM(RTRIM(@CriteriaManufacturer)) = ''
+                    OR EXISTS (
+                        SELECT 1
+                        FROM STRING_SPLIT(REPLACE(@CriteriaManufacturer, '||', NCHAR(31)), NCHAR(31)) mfr
+                        WHERE LTRIM(RTRIM(mfr.value)) <> ''
+                          AND i.[Manufacturer Name] LIKE '%' + LTRIM(RTRIM(mfr.value)) + '%'
+                    )
+                )
+                AND (
+                    @CriteriaProductForm IS NULL
+                    OR LTRIM(RTRIM(@CriteriaProductForm)) = ''
+                    OR EXISTS (
+                        SELECT 1
+                        FROM STRING_SPLIT(REPLACE(@CriteriaProductForm, '||', NCHAR(31)), NCHAR(31)) pf
+                        WHERE LTRIM(RTRIM(pf.value)) <> ''
+                          AND i.[Form Type] LIKE '%' + LTRIM(RTRIM(pf.value)) + '%'
+                    )
+                )
                 AND (@CriteriaHowToUse IS NULL OR @CriteriaHowToUse = '' OR i.[Original Vendor Item No_] LIKE '%' + @CriteriaHowToUse + '%')
                 AND (@CriteriaKeyFeature IS NULL OR @CriteriaKeyFeature = '' OR i.[Block Reason] LIKE '%' + @CriteriaKeyFeature + '%')
                 AND (

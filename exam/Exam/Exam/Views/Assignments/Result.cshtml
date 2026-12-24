@@ -333,11 +333,13 @@
                             }
                             @if (!string.IsNullOrEmpty((string)r.CriteriaManufacturer))
                             {
-                                <span class="bg-slate-50 text-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold">Manufacturer: @r.CriteriaManufacturer</span>
+                                var formattedMfrResult = ((string)r.CriteriaManufacturer).Replace("||", " أو ");
+                                <span class="bg-slate-50 text-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold">Manufacturer: @formattedMfrResult</span>
                             }
                             @if (!string.IsNullOrEmpty((string)r.CriteriaProductForm))
                             {
-                                <span class="bg-slate-50 text-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold">Form: @r.CriteriaProductForm</span>
+                                var formattedFormResult = ((string)r.CriteriaProductForm).Replace("||", " أو ");
+                                <span class="bg-slate-50 text-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold">Form: @formattedFormResult</span>
                             }
                             @if (r.CriteriaPriceMin != null)
                             {

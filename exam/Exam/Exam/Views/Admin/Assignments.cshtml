@@ -430,7 +430,15 @@
                     } else if (qType === 'CriteriaMatch') {
                         q.CriteriaActiveIngredient = ($(this).find('.criteria-active-ing').val() || '').trim();
                         q.CriteriaDescription = ($(this).find('.criteria-desc').val() || '').trim();
+                        const pendingMfr = ($(this).find('.criteria-mfr-input').val() || '').trim();
+                        if (pendingMfr) {
+                            addManufacturerFromInput($(this).data('id'));
+                        }
                         q.CriteriaManufacturer = ($(this).find('.criteria-mfr').val() || '').trim();
+                        const pendingForm = ($(this).find('.criteria-form-input').val() || '').trim();
+                        if (pendingForm) {
+                            addProductFormFromInput($(this).data('id'));
+                        }
                         q.CriteriaProductForm = ($(this).find('.criteria-form').val() || '').trim();
                         q.CriteriaKeyFeature = ($(this).find('.criteria-key-feature').val() || '').trim();
                         q.CriteriaHowToUse = ($(this).find('.criteria-how-to-use').val() || '').trim();
@@ -847,30 +855,72 @@
                                     <p class="text-[9px] text-slate-400 font-medium leading-tight">أضف كلمة أو أكثر (مثل eye أو cream)؛ يطابق أي صنف يحتوي اسمه على أي منها.</p>
                                 </div>
 
-                                <div class="space-y-1">
-                                    <div class="flex items-center justify-between">
-                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Manufacturer (اسم الشركة)</label>
-                                        <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200/50 dark:border-emerald-800/50">اختياري / Optional</span>
-                                    </div>
-                                    <input type="text" class="criteria-mfr bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all" placeholder="e.g. Mash, Eva, Biomed... (اختياري / Optional)" oninput="updateCriteriaRulePreview(${id})" />
-                                </div>
-
-                                <div class="space-y-1 relative">
+                                <div class="space-y-1.5 relative">
                                     <div class="flex items-center justify-between gap-1">
-                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Product Form (شكل المستحضر)</label>
-                                        <button type="button" onclick="openProductFormListModal(${id})" class="text-[9px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-900/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 transition-all" title="إدارة قائمة أشكال المستحضر">
-                                            <i class="fas fa-list-ul mr-0.5"></i> إدارة القائمة
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Manufacturer (اسم الشركة)</label>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200/50 dark:border-emerald-800/50">يدعم أكثر من شركة</span>
+                                            <button type="button" onclick="openManufacturerListModal(${id})" class="text-[9px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-900/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 transition-all" title="إدارة قائمة الشركات">
+                                                <i class="fas fa-list-ul mr-0.5"></i> إدارة القائمة
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <input type="hidden" class="criteria-mfr" value="" />
+                                    <div class="criteria-mfr-chips flex flex-wrap items-center gap-1.5 empty:hidden"></div>
+                                    <div class="flex items-center gap-1.5 relative">
+                                        <div class="relative flex-1">
+                                            <input type="text"
+                                                   autocomplete="off"
+                                                   class="criteria-mfr-input bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-emerald-500 transition-all"
+                                                   placeholder="ابحث أو اكتب اسم الشركة ثم اضغط + أو Enter..."
+                                                   oninput="handleManufacturerSearch(${id})"
+                                                   onfocus="handleManufacturerSearch(${id})"
+                                                   onkeydown="handleManufacturerKeydown(event, ${id})" />
+                                            <div class="mfr-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
+                                        </div>
+                                        <button type="button"
+                                                onclick="addManufacturerFromInput(${id})"
+                                                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shrink-0 transition-all shadow-xs flex items-center gap-1"
+                                                title="إضافة شركة أخرى لنفس السؤال">
+                                            <i class="fas fa-plus text-[10px]"></i>
+                                            <span>إضافة</span>
                                         </button>
                                     </div>
-                                    <div class="relative">
-                                        <input type="text"
-                                               autocomplete="off"
-                                               class="criteria-form bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all"
-                                               placeholder="ابحث أو اختر: Tablet, Gel, Cream, Ampoule..."
-                                               oninput="handleProductFormSearch(${id}); updateCriteriaRulePreview(${id});"
-                                               onfocus="handleProductFormSearch(${id})" />
-                                        <div class="product-form-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
+                                    <p class="text-[9px] text-slate-400 font-medium leading-tight">اختياري: أضف شركة أو أكثر؛ يُحتسب الصنف صحيحاً إذا طابق أي شركة مضافة.</p>
+                                </div>
+
+                                <div class="space-y-1.5 relative">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Product Form (شكل المستحضر)</label>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-[9px] font-bold text-purple-600 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200/60 dark:border-purple-800/60">يدعم أكثر من شكل</span>
+                                            <button type="button" onclick="openProductFormListModal(${id})" class="text-[9px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-900/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 transition-all" title="إدارة قائمة أشكال المستحضر">
+                                                <i class="fas fa-list-ul mr-0.5"></i> إدارة القائمة
+                                            </button>
+                                        </div>
                                     </div>
+                                    <input type="hidden" class="criteria-form" value="" />
+                                    <div class="criteria-form-chips flex flex-wrap items-center gap-1.5 empty:hidden"></div>
+                                    <div class="flex items-center gap-1.5 relative">
+                                        <div class="relative flex-1">
+                                            <input type="text"
+                                                   autocomplete="off"
+                                                   class="criteria-form-input bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-purple-500 transition-all"
+                                                   placeholder="ابحث أو اكتب الشكل ثم اضغط + أو Enter..."
+                                                   oninput="handleProductFormSearch(${id})"
+                                                   onfocus="handleProductFormSearch(${id})"
+                                                   onkeydown="handleProductFormKeydown(event, ${id})" />
+                                            <div class="product-form-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
+                                        </div>
+                                        <button type="button"
+                                                onclick="addProductFormFromInput(${id})"
+                                                class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-black shrink-0 transition-all shadow-xs flex items-center gap-1"
+                                                title="إضافة شكل مستحضر آخر لنفس السؤال">
+                                            <i class="fas fa-plus text-[10px]"></i>
+                                            <span>إضافة</span>
+                                        </button>
+                                    </div>
+                                    <p class="text-[9px] text-slate-400 font-medium leading-tight">أضف شكلاً واحداً أو أكثر (مثل Tablet أو Capsule)؛ يُحتسب الصنف صحيحاً إذا طابق أي شكل مضاف.</p>
                                 </div>
                             </div>
 
@@ -1026,8 +1076,8 @@
                 } else if (qType === 'CriteriaMatch') {
                     setActiveIngredientsForBlock(id, qData.criteriaActiveIngredient || qData.CriteriaActiveIngredient || '');
                     setDescriptionKeywordsForBlock(id, qData.criteriaDescription || qData.CriteriaDescription || '');
-                    $block.find('.criteria-mfr').val(qData.criteriaManufacturer || qData.CriteriaManufacturer || '');
-                    $block.find('.criteria-form').val(qData.criteriaProductForm || qData.CriteriaProductForm || '');
+                    setManufacturersForBlock(id, qData.criteriaManufacturer || qData.CriteriaManufacturer || '');
+                    setProductFormsForBlock(id, qData.criteriaProductForm || qData.CriteriaProductForm || '');
                     $block.find('.criteria-key-feature').val(qData.criteriaKeyFeature || qData.CriteriaKeyFeature || '');
                     $block.find('.criteria-how-to-use').val(qData.criteriaHowToUse || qData.CriteriaHowToUse || '');
                     const op = qData.criteriaPriceOp || qData.CriteriaPriceOp || '';
@@ -1133,8 +1183,14 @@
                 const descDisplay = descKw.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
                 filters.push(`الاسم يحتوي: "${escapeHtml(descDisplay)}"`);
             }
-            if (mfr) filters.push(`الشركة: "${mfr}"`);
-            if (form) filters.push(`الشكل: "${form}"`);
+            if (mfr) {
+                const mfrDisplay = mfr.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
+                filters.push(`الشركة: "${escapeHtml(mfrDisplay)}"`);
+            }
+            if (form) {
+                const formDisplay = form.split('||').map(s => s.trim()).filter(Boolean).join(' أو ');
+                filters.push(`الشكل: "${escapeHtml(formDisplay)}"`);
+            }
             if (op && pMin) {
                 if (op === 'BETWEEN' && pMax) {
                     filters.push(`السعر بين ${pMin} ج و ${pMax} ج`);
@@ -1564,27 +1620,124 @@
             if (!$(e.target).closest('.criteria-desc-input, .desc-kw-suggestions').length) {
                 $('.desc-kw-suggestions').addClass('hidden');
             }
-            if (!$(e.target).closest('.criteria-form, .product-form-suggestions').length) {
+            if (!$(e.target).closest('.criteria-form-input, .product-form-suggestions').length) {
                 $('.product-form-suggestions').addClass('hidden');
             }
+            if (!$(e.target).closest('.criteria-mfr-input, .mfr-suggestions').length) {
+                $('.mfr-suggestions').addClass('hidden');
+            }
         });
+
+        function getBlockProductForms(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const raw = ($block.find('.criteria-form').val() || '').trim();
+            if (!raw) return [];
+            return raw.split('||').map(s => s.trim()).filter(Boolean);
+        }
+
+        function setProductFormsForBlock(id, rawValue) {
+            const items = (rawValue || '').split('||').map(s => s.trim()).filter(Boolean);
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-form').val(items.join('||'));
+            $block.find('.criteria-form-input').val('');
+            renderProductFormChips(id, items);
+        }
+
+        function renderProductFormChips(id, items) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $chips = $block.find('.criteria-form-chips');
+            $chips.empty();
+            items.forEach((pf, idx) => {
+                if (idx > 0) {
+                    $chips.append('<span class="text-[10px] font-black text-purple-500">أو</span>');
+                }
+                const $chip = $(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-700 text-[11px] font-bold">
+                        <i class="fas fa-capsules text-[9px] text-purple-500"></i>
+                        <span class="pf-label"></span>
+                        <button type="button" class="remove-pf-btn text-purple-500 hover:text-rose-600 transition-colors ml-0.5" title="حذف الشكل">
+                            <i class="fas fa-times text-[10px]"></i>
+                        </button>
+                    </span>
+                `);
+                $chip.find('.pf-label').text(pf);
+                $chip.find('.remove-pf-btn').on('click', function () {
+                    removeProductFormChip(id, pf);
+                });
+                $chips.append($chip);
+            });
+        }
+
+        function addProductFormChip(id, formText) {
+            const val = (formText || '').trim();
+            if (!val) return;
+            const current = getBlockProductForms(id);
+            if (!current.some(x => x.toLowerCase() === val.toLowerCase())) {
+                current.push(val);
+            }
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-form').val(current.join('||'));
+            $block.find('.criteria-form-input').val('');
+            $block.find('.product-form-suggestions').empty().addClass('hidden');
+            renderProductFormChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function addProductFormFromInput(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-form-input').val() || '').trim();
+            if (val) {
+                addProductFormChip(id, val);
+            }
+        }
+
+        function removeProductFormChip(id, formText) {
+            const current = getBlockProductForms(id).filter(x => x.toLowerCase() !== (formText || '').toLowerCase());
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-form').val(current.join('||'));
+            renderProductFormChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function handleProductFormKeydown(e, id) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addProductFormFromInput(id);
+            }
+        }
 
         let productFormSearchTimers = {};
         function handleProductFormSearch(id) {
             const $block = $(`.question-block[data-id="${id}"]`);
-            const $input = $block.find('.criteria-form');
-            const val = ($input.val() || '').trim();
+            const val = ($block.find('.criteria-form-input').val() || '').trim();
             const $sug = $block.find('.product-form-suggestions');
 
             clearTimeout(productFormSearchTimers[id]);
             productFormSearchTimers[id] = setTimeout(function () {
                 $.get('/Admin/SearchProductForms', { q: val }, function (items) {
                     $sug.empty();
-                    if (!items || items.length === 0) {
-                        $sug.addClass('hidden');
+                    const existing = getBlockProductForms(id).map(x => x.toLowerCase());
+                    const filtered = (items || []).filter(it => it.name && !existing.includes(it.name.toLowerCase()));
+                    if (filtered.length === 0) {
+                        if (val) {
+                            const $customRow = $(`
+                                <div class="p-2.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer flex items-center justify-between text-purple-700 dark:text-purple-300 font-bold">
+                                    <span class="custom-pf-label"></span>
+                                    <span class="text-[10px] bg-purple-100 dark:bg-purple-900/60 px-2 py-0.5 rounded">+ إضافة</span>
+                                </div>
+                            `);
+                            $customRow.find('.custom-pf-label').text(`إضافة "${val}"`);
+                            $customRow.on('mousedown', function (ev) {
+                                ev.preventDefault();
+                                addProductFormChip(id, val);
+                            });
+                            $sug.append($customRow).removeClass('hidden');
+                        } else {
+                            $sug.addClass('hidden');
+                        }
                         return;
                     }
-                    items.forEach(it => {
+                    filtered.forEach(it => {
                         const savedBadge = it.isSaved
                             ? `<span class="text-[9px] bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-bold shrink-0">قائمة</span>`
                             : '';
@@ -1600,9 +1753,7 @@
                         $row.find('.form-opt-name').text(it.name);
                         $row.on('mousedown', function (ev) {
                             ev.preventDefault();
-                            $input.val(it.name);
-                            $sug.empty().addClass('hidden');
-                            updateCriteriaRulePreview(id);
+                            addProductFormChip(id, it.name);
                         });
                         $sug.append($row);
                     });
@@ -1641,9 +1792,7 @@
                         $item.find('.saved-form-name').text(it.name);
                         $item.find('.select-saved-form-btn').on('click', function () {
                             if (targetBlockId) {
-                                const $block = $(`.question-block[data-id="${targetBlockId}"]`);
-                                $block.find('.criteria-form').val(it.name);
-                                updateCriteriaRulePreview(targetBlockId);
+                                addProductFormChip(targetBlockId, it.name);
                             }
                             Swal.close();
                         });
@@ -1714,6 +1863,248 @@
                                     if (typeof showToast === 'function') showToast(res.message, 'success');
                                 } else {
                                     if (typeof showToast === 'function') showToast(res.message || 'حدث خطأ', 'error');
+                                }
+                            }
+                        });
+                    });
+                }
+            });
+        }
+
+        function getBlockManufacturers(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const raw = ($block.find('.criteria-mfr').val() || '').trim();
+            if (!raw) return [];
+            return raw.split('||').map(s => s.trim()).filter(Boolean);
+        }
+
+        function setManufacturersForBlock(id, rawValue) {
+            const items = (rawValue || '').split('||').map(s => s.trim()).filter(Boolean);
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-mfr').val(items.join('||'));
+            $block.find('.criteria-mfr-input').val('');
+            renderManufacturerChips(id, items);
+        }
+
+        function renderManufacturerChips(id, items) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const $chips = $block.find('.criteria-mfr-chips');
+            $chips.empty();
+            items.forEach((mfr, idx) => {
+                if (idx > 0) {
+                    $chips.append('<span class="text-[10px] font-black text-emerald-600">أو</span>');
+                }
+                const $chip = $(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700 text-[11px] font-bold">
+                        <i class="fas fa-industry text-[9px] text-emerald-600"></i>
+                        <span class="mfr-label" dir="auto"></span>
+                        <button type="button" class="remove-mfr-btn text-emerald-600 hover:text-rose-600 transition-colors ml-0.5" title="حذف الشركة">
+                            <i class="fas fa-times text-[10px]"></i>
+                        </button>
+                    </span>
+                `);
+                $chip.find('.mfr-label').text(mfr);
+                $chip.find('.remove-mfr-btn').on('click', function () {
+                    removeManufacturerChip(id, mfr);
+                });
+                $chips.append($chip);
+            });
+        }
+
+        function addManufacturerChip(id, mfrText) {
+            const val = (mfrText || '').trim();
+            if (!val) return;
+            const current = getBlockManufacturers(id);
+            if (!current.some(x => x.toLowerCase() === val.toLowerCase())) {
+                current.push(val);
+            }
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-mfr').val(current.join('||'));
+            $block.find('.criteria-mfr-input').val('');
+            $block.find('.mfr-suggestions').empty().addClass('hidden');
+            renderManufacturerChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function addManufacturerFromInput(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-mfr-input').val() || '').trim();
+            if (val) {
+                addManufacturerChip(id, val);
+            }
+        }
+
+        function removeManufacturerChip(id, mfrText) {
+            const current = getBlockManufacturers(id).filter(x => x.toLowerCase() !== (mfrText || '').toLowerCase());
+            const $block = $(`.question-block[data-id="${id}"]`);
+            $block.find('.criteria-mfr').val(current.join('||'));
+            renderManufacturerChips(id, current);
+            updateCriteriaRulePreview(id);
+        }
+
+        function handleManufacturerKeydown(e, id) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addManufacturerFromInput(id);
+            }
+        }
+
+        let manufacturerSearchTimers = {};
+        function handleManufacturerSearch(id) {
+            const $block = $(`.question-block[data-id="${id}"]`);
+            const val = ($block.find('.criteria-mfr-input').val() || '').trim();
+            const $sug = $block.find('.mfr-suggestions');
+
+            clearTimeout(manufacturerSearchTimers[id]);
+            manufacturerSearchTimers[id] = setTimeout(function () {
+                $.get('/Admin/SearchManufacturers', { q: val }, function (items) {
+                    $sug.empty();
+                    const existing = getBlockManufacturers(id).map(x => x.toLowerCase());
+                    const filtered = (items || []).filter(it => it.name && !existing.includes(it.name.toLowerCase()));
+                    if (filtered.length === 0) {
+                        if (val) {
+                            const $customRow = $(`
+                                <div class="p-2.5 text-xs hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer flex items-center justify-between text-emerald-700 dark:text-emerald-300 font-bold">
+                                    <span class="custom-mfr-label" dir="auto"></span>
+                                    <span class="text-[10px] bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded">+ إضافة</span>
+                                </div>
+                            `);
+                            $customRow.find('.custom-mfr-label').text(`إضافة "${val}"`);
+                            $customRow.on('mousedown', function (ev) {
+                                ev.preventDefault();
+                                addManufacturerChip(id, val);
+                            });
+                            $sug.append($customRow).removeClass('hidden');
+                        } else {
+                            $sug.addClass('hidden');
+                        }
+                        return;
+                    }
+                    filtered.forEach(it => {
+                        const savedBadge = it.isSaved
+                            ? `<span class="text-[9px] bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded font-bold shrink-0">قائمة</span>`
+                            : '';
+                        const $row = $(`
+                            <div class="p-2.5 text-xs hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 mfr-opt-name truncate" dir="auto"></span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${savedBadge}
+                                    <span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded">${it.count} صنف</span>
+                                </div>
+                            </div>
+                        `);
+                        $row.find('.mfr-opt-name').text(it.name);
+                        $row.on('mousedown', function (ev) {
+                            ev.preventDefault();
+                            addManufacturerChip(id, it.name);
+                        });
+                        $sug.append($row);
+                    });
+                    $sug.removeClass('hidden');
+                });
+            }, 150);
+        }
+
+        function openManufacturerListModal(targetBlockId) {
+            let searchTimer = null;
+            const loadListHtml = () => {
+                const q = ($('#searchSavedManufacturerInput').val() || '').trim();
+                $.get('/Admin/GetManufacturerList', { q: q }, function (items) {
+                    const $container = $('#savedManufacturerListContainer');
+                    if (!$container.length) return;
+                    if (!items || items.length === 0) {
+                        $container.html('<div class="text-center text-xs text-slate-400 py-4">لا توجد نتائج مطابقة.</div>');
+                        return;
+                    }
+                    $container.empty();
+                    items.forEach(it => {
+                        const $item = $(`
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-emerald-400 transition-all">
+                                <button type="button" class="flex-1 text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 select-saved-mfr-btn min-w-0">
+                                    <span class="saved-mfr-name truncate" dir="auto"></span>
+                                    <span class="text-[10px] bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded shrink-0">${it.count} صنف</span>
+                                </button>
+                                <button type="button" class="text-amber-600 hover:text-amber-700 p-1 text-xs edit-saved-mfr-btn" title="تعديل الاسم">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="text-rose-500 hover:text-rose-700 p-1 text-xs delete-saved-mfr-btn" title="حذف من القائمة">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        `);
+                        $item.find('.saved-mfr-name').text(it.name);
+                        $item.find('.select-saved-mfr-btn').on('click', function () {
+                            if (targetBlockId) {
+                                addManufacturerChip(targetBlockId, it.name);
+                            }
+                            Swal.close();
+                        });
+                        $item.find('.edit-saved-mfr-btn').on('click', function () {
+                            const updated = window.prompt('تعديل اسم الشركة:', it.name);
+                            if (updated && updated.trim() && updated.trim() !== it.name) {
+                                $.post('/Admin/UpdateManufacturerOption', { id: it.id, name: updated.trim() }, function (res) {
+                                    if (res && res.success) {
+                                        loadListHtml();
+                                        if (typeof showToast === 'function') showToast('تم التعديل بنجاح', 'success');
+                                    } else {
+                                        if (typeof showToast === 'function') showToast((res && res.message) || 'تعذر التعديل', 'error');
+                                    }
+                                });
+                            }
+                        });
+                        $item.find('.delete-saved-mfr-btn').on('click', function () {
+                            $.post('/Admin/DeleteManufacturerOption', { id: it.id }, function () {
+                                loadListHtml();
+                            });
+                        });
+                        $container.append($item);
+                    });
+                });
+            };
+
+            Swal.fire({
+                title: 'إدارة قائمة الشركات (Manufacturers)',
+                html: `
+                    <div class="text-right space-y-3" dir="rtl">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">أضف شركة أو قائمة كاملة (كل شركة في سطر أو مفصولة بفاصلة):</label>
+                            <textarea id="bulkManufacturerInput" rows="4" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-left font-mono outline-none focus:border-emerald-500" dir="ltr" placeholder="Eva&#10;Mash&#10;Biomed"></textarea>
+                            <button type="button" id="btnSaveBulkManufacturerList" class="mt-2 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all">
+                                <i class="fas fa-plus-circle ml-1"></i> حفظ في القائمة
+                            </button>
+                        </div>
+                        <div class="border-t pt-2">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-xs font-bold text-slate-600">القائمة المحفوظة (اضغط لاختيار الشركة):</span>
+                            </div>
+                            <input type="text" id="searchSavedManufacturerInput" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-left outline-none focus:border-emerald-500 mb-2" dir="ltr" placeholder="ابحث في الشركات المحفوظة..." />
+                            <div id="savedManufacturerListContainer" class="max-h-56 overflow-y-auto space-y-1.5"></div>
+                        </div>
+                    </div>
+                `,
+                showConfirmButton: false,
+                showCloseButton: true,
+                width: '560px',
+                didOpen: () => {
+                    loadListHtml();
+                    $('#searchSavedManufacturerInput').on('input', function () {
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(loadListHtml, 180);
+                    });
+                    $('#btnSaveBulkManufacturerList').on('click', function () {
+                        const txt = $('#bulkManufacturerInput').val() || '';
+                        $.ajax({
+                            url: '/Admin/SaveManufacturerList',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ namesText: txt }),
+                            success: function (res) {
+                                if (res && res.success) {
+                                    $('#bulkManufacturerInput').val('');
+                                    loadListHtml();
+                                    if (typeof showToast === 'function') showToast(res.message, 'success');
+                                } else {
+                                    if (typeof showToast === 'function') showToast((res && res.message) || 'حدث خطأ', 'error');
                                 }
                             }
                         });
@@ -2184,8 +2575,14 @@
                             const descDisplay = rawDesc
                                 ? rawDesc.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-sky-400 font-black px-1">أو</span> ')
                                 : '';
-                            const mfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
-                            const pForm = q.criteriaProductForm || q.CriteriaProductForm || '';
+                            const rawMfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
+                            const mfr = rawMfr
+                                ? rawMfr.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-emerald-500 font-black px-1">أو</span> ')
+                                : '';
+                            const rawForm = q.criteriaProductForm || q.CriteriaProductForm || '';
+                            const pForm = rawForm
+                                ? rawForm.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
+                                : '';
                             const keyFeat = q.criteriaKeyFeature || q.CriteriaKeyFeature || '';
                             const howUse = q.criteriaHowToUse || q.CriteriaHowToUse || '';
                             const pOp = q.criteriaPriceOp || q.CriteriaPriceOp || '';
@@ -2341,7 +2738,15 @@
             });
         }
 
+        function isParamedicalTopicSelected(topicNameOverride) {
+            const topic = (topicNameOverride !== undefined
+                ? topicNameOverride
+                : ($('#assignWaveTopicSelect').val() || $('#assignTitle').val() || '')).trim().toLowerCase();
+            return topic.includes('paramedical');
+        }
+
         function getDefaultRoleForSelectedCategory() {
+            if (isParamedicalTopicSelected()) return 'All';
             const cat = ($('#assignWaveCatFilter').val() || '').trim().toLowerCase();
             if (cat.includes('medical')) return 'Pharmacist';
             if (cat.includes('cosmo')) return 'All';
@@ -2352,9 +2757,10 @@
             return 'All';
         }
 
-        function applyCategoryRoleVisibility(catName, updateExistingQuestions) {
+        function applyCategoryRoleVisibility(catName, updateExistingQuestions, topicNameOverride) {
             const cat = (catName || '').trim().toLowerCase();
-            if (cat.includes('medical')) {
+            const isParamedical = isParamedicalTopicSelected(topicNameOverride);
+            if (cat.includes('medical') && !isParamedical) {
                 $('#assistScoreWrap').hide();
                 $('#assignAssistScore').val('0');
                 $('#pharmScoreWrap').show();
@@ -2364,7 +2770,7 @@
                 $('#pharmScoreWrap, #assistScoreWrap').show();
                 if ((parseFloat($('#assignPharmScore').val()) || 0) <= 0) $('#assignPharmScore').val('10');
                 if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
-                if (updateExistingQuestions && cat.includes('cosmo')) {
+                if (updateExistingQuestions && (cat.includes('cosmo') || isParamedical)) {
                     $('.question-block .q-role').val('All');
                 }
             }
@@ -2429,8 +2835,8 @@
 
             if (catName) {
                 $('#assignWaveCatFilter').val(catName);
-                applyCategoryRoleVisibility(catName, true);
             }
+            applyCategoryRoleVisibility(catName || $('#assignWaveCatFilter').val(), true, topicName);
 
             $('#assignTitle').val(topicName);
 
