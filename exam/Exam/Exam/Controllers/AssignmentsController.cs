@@ -394,10 +394,43 @@ END;");
                     x => (string)x.SelectedItemNos
                 );
 
+            var savedItemMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var savedCodes = savedAnswers.Values
+                .SelectMany(v => (v ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                .Select(c => c.Trim())
+                .Where(c => !string.IsNullOrEmpty(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (savedCodes.Any())
+            {
+                var itemsInfo = await conn.QueryAsync<dynamic>(@"
+                    SELECT No_, ISNULL([Description], N'') AS Description, ISNULL([Manufacturer Name], N'') AS Manufacturer, [Unit Price] AS UnitPrice
+                    FROM dbo.Items WITH (NOLOCK)
+                    WHERE No_ IN @Codes", new { Codes = savedCodes });
+
+                foreach (var it in itemsInfo)
+                {
+                    string code = ((string)(it.No_ ?? "")).Trim();
+                    string desc = ((string)(it.Description ?? "")).Trim();
+                    string mfr = ((string)(it.Manufacturer ?? "")).Trim();
+                    decimal? price = it.UnitPrice as decimal?;
+                    if (!string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(desc))
+                    {
+                        string extra = "";
+                        if (!string.IsNullOrEmpty(mfr)) extra += $" ({mfr}";
+                        if (price.HasValue && price.Value > 0) extra += string.IsNullOrEmpty(extra) ? $" ({price.Value:0.##} EGP)" : $" | {price.Value:0.##} EGP)";
+                        else if (!string.IsNullOrEmpty(extra)) extra += ")";
+                        savedItemMap[code] = desc + extra;
+                    }
+                }
+            }
+
             ViewBag.Assignment = assignment;
             ViewBag.AttemptId = attemptId;
             ViewBag.StudentRole = studentRole;
             ViewBag.SavedAnswers = savedAnswers;
+            ViewBag.SavedItemMap = savedItemMap;
 
             return View(questions);
         }

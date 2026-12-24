@@ -250,6 +250,7 @@
     <script>
         const attemptId = @attemptId;
         const answersState = {};
+        const savedItemMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewBag.SavedItemMap ?? new Dictionary<string, string>()));
 
         $(document).ready(function () {
             // Restore previous saved state
@@ -263,12 +264,11 @@
                     answersState[qId] = [];
 
                     if (savedVal) {
-                        const codes = (savedVal + '').split(',');
+                        const codes = (savedVal + '').split(',').map(c => c.trim()).filter(Boolean);
                         codes.forEach(code => {
-                            if (code) {
-                                // Fetch description briefly or just display code
-                                addCategorySelectPill(qId, code, code);
-                            }
+                            answersState[qId].push(code);
+                            const label = savedItemMap[code] || code;
+                            addCategorySelectPill(qId, code, label);
                         });
                     }
                 } else {
@@ -277,12 +277,15 @@
                     
                     if (savedVal) {
                         answersState[qId] = savedVal;
-                        // Query server for code description to show premium badge
-                        $.get('/Assignments/SearchItems', { q: savedVal }, function (data) {
-                            const matched = data.find(i => (i.itemCode || i.ItemCode) === savedVal);
-                            const desc = matched ? (matched.description || matched.Description) : savedVal;
-                            showSingleMatch(qId, savedVal, desc);
-                        });
+                        if (savedItemMap[savedVal]) {
+                            showSingleMatch(qId, savedVal, savedItemMap[savedVal]);
+                        } else {
+                            $.get('/Assignments/SearchItems', { q: savedVal }, function (data) {
+                                const matched = data.find(i => (i.itemCode || i.ItemCode) === savedVal);
+                                const desc = matched ? (matched.description || matched.Description) : savedVal;
+                                showSingleMatch(qId, savedVal, desc);
+                            });
+                        }
                     } else {
                         answersState[qId] = '';
                     }
@@ -308,12 +311,22 @@
                     data.forEach(item => {
                         const code = item.itemCode || item.ItemCode || '';
                         const desc = item.description || item.Description || '';
+                        const mfr = item.manufacturerName || item.ManufacturerName || '';
+                        const price = item.unitPrice || item.UnitPrice;
+                        let extra = '';
+                        if (mfr) extra += ` (${mfr}`;
+                        if (price && Number(price) > 0) extra += extra ? ` | ${Number(price)} EGP)` : ` (${Number(price)} EGP)`;
+                        else if (extra) extra += ')';
+                        const fullLabel = `${desc}${extra}`;
                         
                         const row = `
-                            <div onclick="selectProduct(${qId}, '${code}', '${escapeQuote(desc)}')" class="px-4 py-3 text-xs hover:bg-purple-50 cursor-pointer border-b border-slate-100 text-left flex items-center gap-2 transition-colors">
-                                <span class="font-mono font-black text-brand-600 shrink-0">${code}</span>
-                                <span class="text-slate-400 font-bold">-</span>
-                                <span class="font-bold text-slate-900">${desc}</span>
+                            <div onclick="selectProduct(${qId}, '${code}', '${escapeQuote(fullLabel)}')" class="px-4 py-3 text-xs hover:bg-purple-50 cursor-pointer border-b border-slate-100 text-left flex items-center justify-between gap-2 transition-colors">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="font-mono font-black text-brand-600 shrink-0">${code}</span>
+                                    <span class="text-slate-400 font-bold">-</span>
+                                    <span class="font-bold text-slate-900 truncate">${desc}</span>
+                                </div>
+                                ${extra ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${extra}</span>` : ''}
                             </div>
                         `;
                         $results.append(row);
@@ -337,7 +350,7 @@
             $card.find('.search-results').empty().hide();
             $card.find('.search-input').val('');
 
-            if (qType === 'CategorySelect' || qType === 'CriteriaMatch') {
+            if (qType === 'CategorySelect' || qType === 'CriteriaMatch' || qType === 'SpecificItems') {
                 const reqCount = parseInt($card.data('req-count')) || 1;
                 if (answersState[qId].includes(code)) {
                     Swal.fire('Warning', 'This product is already added to this answer.', 'warning');
@@ -359,10 +372,11 @@
 
         function addCategorySelectPill(qId, code, desc) {
             const $card = $(`.q-card[data-id="${qId}"]`);
+            const displayText = desc && desc !== code ? `${code} - ${desc}` : code;
             const pillHtml = `
                 <div class="pill bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-2" data-code="${code}">
                     <button onclick="removeCategorySelectPill(${qId}, '${code}')" class="text-rose-500 hover:text-rose-700 transition-colors"><i class="fas fa-times"></i></button>
-                    <span>${desc} (${code})</span>
+                    <span>${displayText}</span>
                 </div>
             `;
             $card.find('.selected-pills').append(pillHtml);
