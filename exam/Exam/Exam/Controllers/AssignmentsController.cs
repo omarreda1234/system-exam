@@ -661,6 +661,7 @@ END;");
                 new { AttemptId = id, AssignmentId = (int)attempt.AssignmentId, Role = studentRole })).ToList();
 
             var itemMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var adminItemDetails = new Dictionary<string, AssignmentResultItemDetail>(StringComparer.OrdinalIgnoreCase);
             var allCodes = details
                 .SelectMany(d =>
                 {
@@ -677,7 +678,18 @@ END;");
             if (allCodes.Any())
             {
                 var itemsInfo = await conn.QueryAsync<dynamic>(@"
-                    SELECT No_, ISNULL([Description], N'') AS Description, ISNULL([Manufacturer Name], N'') AS Manufacturer, [Unit Price] AS UnitPrice
+                    SELECT No_,
+                           ISNULL([Description], N'') AS Description,
+                           ISNULL([Description 2], N'') AS DescriptionAr,
+                           ISNULL([Active Ingredient], N'') AS ActiveIngredient,
+                           ISNULL([Manufacturer Name], N'') AS Manufacturer,
+                           ISNULL([Form Type], N'') AS FormType,
+                           [Unit Price] AS UnitPrice,
+                           ISNULL([Storage Instructions], N'') AS MainGroup,
+                           ISNULL([Incentive value], N'') AS ItemGroup,
+                           ISNULL([Color], N'') AS Subgroup,
+                           ISNULL([Block Reason], N'') AS KeyFeature,
+                           ISNULL([Original Vendor Item No_], N'') AS HowToUse
                     FROM dbo.Items WITH (NOLOCK)
                     WHERE No_ IN @Codes", new { Codes = allCodes });
 
@@ -695,6 +707,25 @@ END;");
                         else if (!string.IsNullOrEmpty(extra)) extra += ")";
                         itemMap[code] = desc + extra;
                     }
+
+                    if (isAdmin && !string.IsNullOrEmpty(code))
+                    {
+                        adminItemDetails[code] = new AssignmentResultItemDetail
+                        {
+                            Code = code,
+                            Description = desc,
+                            DescriptionAr = ((string)(it.DescriptionAr ?? "")).Trim(),
+                            ActiveIngredient = ((string)(it.ActiveIngredient ?? "")).Trim(),
+                            Manufacturer = mfr,
+                            FormType = ((string)(it.FormType ?? "")).Trim(),
+                            UnitPrice = price,
+                            MainGroup = ((string)(it.MainGroup ?? "")).Trim(),
+                            Group = ((string)(it.ItemGroup ?? "")).Trim(),
+                            Subgroup = ((string)(it.Subgroup ?? "")).Trim(),
+                            KeyFeature = ((string)(it.KeyFeature ?? "")).Trim(),
+                            HowToUse = ((string)(it.HowToUse ?? "")).Trim()
+                        };
+                    }
                 }
             }
 
@@ -703,6 +734,7 @@ END;");
             ViewBag.IsAdmin = isAdmin;
             ViewBag.CurrentUserId = userId;
             ViewBag.ItemMap = itemMap;
+            ViewBag.AdminItemDetails = adminItemDetails;
 
             return View(details);
         }
@@ -785,5 +817,21 @@ END;");
     {
         public int QuestionId { get; set; }
         public string SelectedItemNos { get; set; }
+    }
+
+    public class AssignmentResultItemDetail
+    {
+        public string Code { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string DescriptionAr { get; set; } = "";
+        public string ActiveIngredient { get; set; } = "";
+        public string Manufacturer { get; set; } = "";
+        public string FormType { get; set; } = "";
+        public decimal? UnitPrice { get; set; }
+        public string MainGroup { get; set; } = "";
+        public string Group { get; set; } = "";
+        public string Subgroup { get; set; } = "";
+        public string KeyFeature { get; set; } = "";
+        public string HowToUse { get; set; } = "";
     }
 }

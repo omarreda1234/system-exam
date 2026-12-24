@@ -11,12 +11,76 @@
     
     double percent = maxScore > 0 ? (double)((decimal)attempt.Score / maxScore) * 100 : 0;
     var itemMap = ViewBag.ItemMap as Dictionary<string, string> ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    var adminItems = ViewBag.AdminItemDetails as Dictionary<string, Exam.Controllers.AssignmentResultItemDetail>
+        ?? new Dictionary<string, Exam.Controllers.AssignmentResultItemDetail>(StringComparer.OrdinalIgnoreCase);
     string FormatItem(string rawCode, bool adminView)
     {
         var c = (rawCode ?? "").Trim();
         if (!string.IsNullOrEmpty(c) && itemMap.TryGetValue(c, out var info) && !string.IsNullOrWhiteSpace(info))
             return $"{c} - {info}";
         return c;
+    }
+
+    Func<string, Microsoft.AspNetCore.Html.IHtmlContent> FallbackItemTemplate = @<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-700">@item</div>;
+    Func<Exam.Controllers.AssignmentResultItemDetail, Microsoft.AspNetCore.Html.IHtmlContent> AdminItemCardTemplate = @<div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 w-full text-left shadow-xs">
+        @{
+            var it = item;
+            var catParts = new[] { it.MainGroup, it.Group, it.Subgroup }.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            var catPath = catParts.Any() ? string.Join(" › ", catParts) : "-";
+        }
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="bg-slate-900 text-white font-mono font-black text-[11px] px-2.5 py-0.5 rounded-lg">@it.Code</span>
+                    <span class="font-bold text-slate-900 text-xs sm:text-sm" dir="auto">@it.Description</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(it.DescriptionAr) && !string.Equals(it.DescriptionAr, it.Description, StringComparison.OrdinalIgnoreCase))
+                {
+                    <p class="text-[11px] text-slate-500 font-semibold mt-1" dir="auto">@it.DescriptionAr</p>
+                }
+            </div>
+            @if (it.UnitPrice.HasValue && it.UnitPrice.Value > 0)
+            {
+                <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-black text-xs px-2.5 py-1 rounded-xl shrink-0">@it.UnitPrice.Value.ToString("0.##") EGP</span>
+            }
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200/70 text-[11px]">
+            <div class="bg-white border border-purple-100 rounded-xl px-3 py-2">
+                <span class="text-[9px] font-black text-purple-600 uppercase tracking-wider block">Active Ingredient</span>
+                <span class="font-bold text-slate-800 break-words" dir="auto">@(string.IsNullOrWhiteSpace(it.ActiveIngredient) ? "-" : it.ActiveIngredient)</span>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                <span class="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Manufacturer</span>
+                <span class="font-bold text-slate-800 break-words" dir="auto">@(string.IsNullOrWhiteSpace(it.Manufacturer) ? "-" : it.Manufacturer)</span>
+            </div>
+            <div class="bg-white border border-indigo-100 rounded-xl px-3 py-2">
+                <span class="text-[9px] font-black text-indigo-600 uppercase tracking-wider block">Product Form</span>
+                <span class="font-bold text-slate-800 break-words" dir="auto">@(string.IsNullOrWhiteSpace(it.FormType) ? "-" : it.FormType)</span>
+            </div>
+            <div class="bg-white border border-sky-100 rounded-xl px-3 py-2 sm:col-span-2 lg:col-span-3">
+                <span class="text-[9px] font-black text-sky-600 uppercase tracking-wider block">Category Path</span>
+                <span class="font-bold text-slate-700 break-words" dir="auto">@catPath</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(it.KeyFeature))
+            {
+                <div class="bg-white border border-amber-100 rounded-xl px-3 py-2 sm:col-span-2 lg:col-span-3">
+                    <span class="text-[9px] font-black text-amber-600 uppercase tracking-wider block">Key Feature</span>
+                    <span class="font-semibold text-slate-700 break-words" dir="auto">@it.KeyFeature</span>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(it.HowToUse))
+            {
+                <div class="bg-white border border-teal-100 rounded-xl px-3 py-2 sm:col-span-2 lg:col-span-3">
+                    <span class="text-[9px] font-black text-teal-600 uppercase tracking-wider block">How To Use</span>
+                    <span class="font-semibold text-slate-700 break-words" dir="auto">@it.HowToUse</span>
+                </div>
+            }
+        </div>
+    </div>;
+    Microsoft.AspNetCore.Html.IHtmlContent RenderAdminItemCard(string rawCode)
+    {
+        var c = (rawCode ?? "").Trim();
+        return adminItems.TryGetValue(c, out var it) ? AdminItemCardTemplate(it) : FallbackItemTemplate(c);
     }
 }
 
@@ -226,10 +290,22 @@
                                 }
                                 else
                                 {
-                                    string[] codes = ((string)r.SelectedItemNos).Split(',');
-                                    foreach (var code in codes)
+                                    string[] codes = ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries);
+                                    if (isAdminViewer)
                                     {
-                                        <span class="bg-indigo-50 text-indigo-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-indigo-100">@FormatItem(code, isAdminViewer)</span>
+                                        <div class="w-full space-y-2.5">
+                                            @foreach (var code in codes)
+                                            {
+                                                @RenderAdminItemCard(code)
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        foreach (var code in codes)
+                                        {
+                                            <span class="bg-indigo-50 text-indigo-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-indigo-100">@FormatItem(code, isAdminViewer)</span>
+                                        }
                                     }
                                 }
                             </div>
@@ -292,10 +368,22 @@
                                 }
                                 else
                                 {
-                                    string[] codes = ((string)r.SelectedItemNos).Split(',');
-                                    foreach (var code in codes)
+                                    string[] codes = ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries);
+                                    if (isAdminViewer)
                                     {
-                                        <span class="bg-purple-50 text-purple-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-purple-100">@FormatItem(code, isAdminViewer)</span>
+                                        <div class="w-full space-y-2.5">
+                                            @foreach (var code in codes)
+                                            {
+                                                @RenderAdminItemCard(code)
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        foreach (var code in codes)
+                                        {
+                                            <span class="bg-purple-50 text-purple-700 rounded-lg px-3 py-1 text-xs font-mono font-bold border border-purple-100">@FormatItem(code, isAdminViewer)</span>
+                                        }
                                     }
                                 }
                             </div>
@@ -349,14 +437,34 @@
                                 }
                                 else
                                 {
-                                    foreach (var rawPick in ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                    if (isAdminViewer)
                                     {
-                                        string pick = rawPick.Trim();
-                                        bool matched = allowedSet.Contains(pick);
-                                        <span class="@(matched ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200") rounded-xl px-3 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5">
-                                            <i class="fas @(matched ? "fa-check-circle text-emerald-600" : "fa-times-circle text-rose-500")"></i>
-                                            <span>@FormatItem(pick, isAdminViewer)</span>
-                                        </span>
+                                        <div class="w-full space-y-2.5">
+                                            @foreach (var rawPick in ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                            {
+                                                string pick = rawPick.Trim();
+                                                bool matched = allowedSet.Contains(pick);
+                                                <div class="space-y-1.5">
+                                                    <span class="@(matched ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200") rounded-xl px-3 py-1 text-[11px] font-bold border inline-flex items-center gap-1.5">
+                                                        <i class="fas @(matched ? "fa-check-circle text-emerald-600" : "fa-times-circle text-rose-500")"></i>
+                                                        <span>@(matched ? "Matched" : "Not Matched")</span>
+                                                    </span>
+                                                    @RenderAdminItemCard(pick)
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        foreach (var rawPick in ((string)r.SelectedItemNos).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                        {
+                                            string pick = rawPick.Trim();
+                                            bool matched = allowedSet.Contains(pick);
+                                            <span class="@(matched ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200") rounded-xl px-3 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5">
+                                                <i class="fas @(matched ? "fa-check-circle text-emerald-600" : "fa-times-circle text-rose-500")"></i>
+                                                <span>@FormatItem(pick, isAdminViewer)</span>
+                                            </span>
+                                        }
                                     }
                                 }
                             </div>
@@ -387,6 +495,10 @@
                                 @if (string.IsNullOrEmpty((string)r.SelectedItemNos))
                                 {
                                     <span class="text-xs text-rose-500 font-semibold italic">Not selected</span>
+                                }
+                                else if (isAdminViewer)
+                                {
+                                    @RenderAdminItemCard((string)r.SelectedItemNos)
                                 }
                                 else
                                 {
