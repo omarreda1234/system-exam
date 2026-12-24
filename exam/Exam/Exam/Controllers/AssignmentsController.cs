@@ -269,6 +269,7 @@ END;");
 
             using var conn = new SqlConnection(_connectionString);
             await EnsureAssignmentFeedbackColumnsAsync(conn);
+            await AutoFinalizeExpiredAttemptsAsync(conn, userId: userId);
             
             // Get all enrolled waves for student
             var waves = (await conn.QueryAsync<dynamic>(@"
@@ -399,6 +400,77 @@ END;");
             ViewBag.SavedAnswers = savedAnswers;
 
             return View(questions);
+        }
+
+        private static async Task AutoFinalizeExpiredAttemptsAsync(SqlConnection conn, string? userId = null, int? assignmentId = null)
+        {
+            try
+            {
+                var expiredIds = (await conn.QueryAsync<int>(@"
+                    SELECT sa.Id
+                    FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                    INNER JOIN dbo.Assignments a WITH (NOLOCK) ON sa.AssignmentId = a.Id
+                    WHERE sa.Status = 'InProgress'
+                      AND a.ScheduledEndTime < GETDATE()
+                      AND (@UserId IS NULL OR sa.UserId = @UserId)
+                      AND (@AssignmentId IS NULL OR sa.AssignmentId = @AssignmentId)",
+                    new { UserId = userId, AssignmentId = assignmentId })).ToList();
+
+                foreach (var attId in expiredIds)
+                {
+                    await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt", new { AttemptId = attId }, commandType: CommandType.StoredProcedure);
+                }
+            }
+            catch { }
+        }
+
+        [HttpPost("Assignments/SaveDraft")]
+        public async Task<IActionResult> SaveDraft([FromBody] SubmitAssignmentDto model)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId) || model == null || model.AttemptId <= 0)
+                return Json(new { success = false });
+
+            using var conn = new SqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            var attempt = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                "SELECT Id, Status FROM dbo.StudentAssignmentAttempts WHERE Id = @Id AND UserId = @UserId",
+                new { Id = model.AttemptId, UserId = userId });
+
+            if (attempt == null || (string)attempt.Status == "Completed")
+                return Json(new { success = false });
+
+            using var transaction = conn.BeginTransaction();
+            try
+            {
+                await conn.ExecuteAsync("DELETE FROM dbo.StudentAssignmentAnswers WHERE AttemptId = @AttemptId",
+                    new { AttemptId = model.AttemptId }, transaction: transaction);
+
+                if (model.Answers != null && model.Answers.Any())
+                {
+                    const string insertSql = @"
+                        INSERT INTO dbo.StudentAssignmentAnswers (AttemptId, QuestionId, SelectedItemNos, IsCorrect, EarnedPoints)
+                        VALUES (@AttemptId, @QuestionId, @SelectedItemNos, 0, 0.00)";
+                    foreach (var ans in model.Answers)
+                    {
+                        await conn.ExecuteAsync(insertSql, new
+                        {
+                            AttemptId = model.AttemptId,
+                            ans.QuestionId,
+                            SelectedItemNos = ans.SelectedItemNos ?? ""
+                        }, transaction: transaction);
+                    }
+                }
+
+                transaction.Commit();
+                return Json(new { success = true });
+            }
+            catch
+            {
+                transaction.Rollback();
+                return Json(new { success = false });
+            }
         }
 
         [HttpPost("Assignments/Submit")]

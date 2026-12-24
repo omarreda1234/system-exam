@@ -49,7 +49,7 @@
 
 <!-- Create Assignment Modal -->
 <div id="createModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800 shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col transition-all transform scale-95 opacity-0 duration-300">
+    <div class="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800 shadow-2xl w-[95vw] max-w-6xl max-h-[92vh] overflow-hidden flex flex-col transition-all transform scale-95 opacity-0 duration-300">
         <!-- Modal Header -->
         <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
             <div>
@@ -259,7 +259,7 @@
 
 <!-- View Questions Modal -->
 <div id="viewQuestionsModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800 shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col transition-all transform scale-95 opacity-0 duration-300">
+    <div class="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800 shadow-2xl w-[95vw] max-w-6xl max-h-[92vh] overflow-hidden flex flex-col transition-all transform scale-95 opacity-0 duration-300">
         <!-- Modal Header -->
         <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
             <div>
@@ -783,7 +783,7 @@
                                 <span class="text-[10px] text-slate-500 font-medium">حدد معياراً واحداً أو أكثر للتحقق من إجابة الطالب تلقائياً (اسم الشركة وباقي المعايير اختيارية بشرط تحديد معيار واحد على الأقل)</span>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="space-y-1.5 relative">
                                     <div class="flex items-center justify-between gap-1">
                                         <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Active Ingredient (المادة الفعالة)</label>
@@ -805,7 +805,7 @@
                                                    oninput="handleActiveIngredientSearch(${id})"
                                                    onfocus="handleActiveIngredientSearch(${id})"
                                                    onkeydown="handleActiveIngredientKeydown(event, ${id})" />
-                                            <div class="active-ing-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                            <div class="active-ing-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
                                         </div>
                                         <button type="button"
                                                 onclick="addActiveIngredientFromInput(${id})"
@@ -834,7 +834,7 @@
                                                    oninput="handleDescKeywordSearch(${id})"
                                                    onfocus="handleDescKeywordSearch(${id})"
                                                    onkeydown="handleDescKeywordKeydown(event, ${id})" />
-                                            <div class="desc-kw-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                            <div class="desc-kw-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
                                         </div>
                                         <button type="button"
                                                 onclick="addDescKeywordFromInput(${id})"
@@ -869,7 +869,7 @@
                                                placeholder="ابحث أو اختر: Tablet, Gel, Cream, Ampoule..."
                                                oninput="handleProductFormSearch(${id}); updateCriteriaRulePreview(${id});"
                                                onfocus="handleProductFormSearch(${id})" />
-                                        <div class="product-form-suggestions hidden absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-48 overflow-y-auto mt-1"></div>
+                                        <div class="product-form-suggestions hidden absolute top-full left-0 right-0 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto mt-1"></div>
                                     </div>
                                 </div>
                             </div>

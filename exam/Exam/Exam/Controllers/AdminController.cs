@@ -10635,6 +10635,21 @@ ORDER BY U.UserName ASC";
                 "SELECT WaveId, ISNULL(PharmacistMaxScore, 0) AS PharmacistMaxScore, ISNULL(AssistantMaxScore, 0) AS AssistantMaxScore FROM dbo.Assignments WHERE Id = @AssignmentId",
                 new { AssignmentId = id });
             if (assignment == null) return NotFound();
+
+            try
+            {
+                var expiredAttemptIds = (await conn.QueryAsync<int>(@"
+                    SELECT sa.Id
+                    FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                    INNER JOIN dbo.Assignments a WITH (NOLOCK) ON sa.AssignmentId = a.Id
+                    WHERE sa.AssignmentId = @AssignmentId AND sa.Status = 'InProgress' AND a.ScheduledEndTime < GETDATE()",
+                    new { AssignmentId = id })).ToList();
+                foreach (var expId in expiredAttemptIds)
+                {
+                    await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt", new { AttemptId = expId }, commandType: CommandType.StoredProcedure);
+                }
+            }
+            catch { }
             int waveId = (int)assignment.WaveId;
             decimal pharmMax = (decimal)assignment.PharmacistMaxScore;
             decimal assistMax = (decimal)assignment.AssistantMaxScore;

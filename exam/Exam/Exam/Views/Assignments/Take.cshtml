@@ -8,6 +8,19 @@
 }
 
 <div class="max-w-4xl mx-auto px-6 py-12">
+    <!-- Top Back Button -->
+    <div class="flex items-center justify-between mb-6">
+        <a href="@Url.Action("Profile", "Home", new { tab = "assignments" })"
+           onclick="saveDraftAnswers()"
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-brand-500 text-xs font-black text-slate-600 hover:text-brand-600 transition-all shadow-2xs uppercase tracking-wider">
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to My Assignments</span>
+        </a>
+        <span id="draftSaveIndicator" class="text-[11px] font-bold text-slate-400 hidden">
+            <i class="fas fa-check-circle text-emerald-500 mr-1"></i> Draft Saved
+        </span>
+    </div>
+
     <!-- Top Header -->
     <div class="bg-white border border-slate-200 rounded-[32px] p-8 mb-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
@@ -341,6 +354,7 @@
                 answersState[qId] = code;
                 showSingleMatch(qId, code, desc);
             }
+            saveDraftAnswers();
         }
 
         function addCategorySelectPill(qId, code, desc) {
@@ -358,6 +372,7 @@
             answersState[qId] = answersState[qId].filter(c => c !== code);
             const $card = $(`.q-card[data-id="${qId}"]`);
             $card.find(`.selected-pills [data-code="${code}"]`).remove();
+            saveDraftAnswers();
         }
 
         function showSingleMatch(qId, code, desc) {
@@ -376,7 +391,42 @@
             $card.find('.selected-match-details').addClass('hidden');
             $card.find('.select-single-wrapper').show();
             $card.find('.search-input').focus();
+            saveDraftAnswers();
         }
+
+        function buildAnswersPayload() {
+            const payloadAnswers = [];
+            for (const qId in answersState) {
+                const state = answersState[qId];
+                const val = Array.isArray(state) ? state.join(',') : (state || '');
+                payloadAnswers.push({ QuestionId: parseInt(qId), SelectedItemNos: val });
+            }
+            return { AttemptId: attemptId, Answers: payloadAnswers };
+        }
+
+        function saveDraftAnswers() {
+            if (!attemptId) return;
+            $.ajax({
+                url: '/Assignments/SaveDraft',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(buildAnswersPayload()),
+                success: function (res) {
+                    if (res && res.success) {
+                        $('#draftSaveIndicator').removeClass('hidden');
+                    }
+                }
+            });
+        }
+
+        const assignmentDeadlineMs = new Date('@(((DateTime)assignment.ScheduledEndTime).ToString("yyyy-MM-ddTHH:mm:ss"))').getTime();
+        let autoSubmittedOnExpiry = false;
+        setInterval(function () {
+            if (!autoSubmittedOnExpiry && assignmentDeadlineMs && Date.now() >= assignmentDeadlineMs) {
+                autoSubmittedOnExpiry = true;
+                submitAssignment(true);
+            }
+        }, 5000);
 
         function confirmSubmit() {
             // Check if all questions are answered
@@ -417,26 +467,8 @@
             });
         }
 
-        function submitAssignment() {
-            const payloadAnswers = [];
-            for (const qId in answersState) {
-                const state = answersState[qId];
-                let val = '';
-                if (Array.isArray(state)) {
-                    val = state.join(',');
-                } else {
-                    val = state;
-                }
-                payloadAnswers.push({
-                    QuestionId: parseInt(qId),
-                    SelectedItemNos: val
-                });
-            }
-
-            const payload = {
-                AttemptId: attemptId,
-                Answers: payloadAnswers
-            };
+        function submitAssignment(isAutoSubmit = false) {
+            const payload = buildAnswersPayload();
 
             $.ajax({
                 url: '/Assignments/Submit',
@@ -446,13 +478,13 @@
                 success: function (res) {
                     if (res.success) {
                         Swal.fire({
-                            title: 'Submitted Successfully!',
-                            text: 'Your answers have been submitted successfully.',
+                            title: isAutoSubmit ? 'Time Expired — Auto Submitted!' : 'Submitted Successfully!',
+                            text: isAutoSubmit ? 'Assignment deadline ended; your saved answers were submitted automatically.' : 'Your answers have been submitted successfully.',
                             icon: 'success',
                             confirmButtonColor: '#2a766f',
                             confirmButtonText: 'Back to Assignments'
                         }).then(() => {
-                            window.location = '/Assignments';
+                            window.location = '@Url.Action("Profile", "Home", new { tab = "assignments" })';
                         });
                     } else {
                         Swal.fire('Submission Error', res.message, 'error');

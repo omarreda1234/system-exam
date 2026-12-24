@@ -530,6 +530,21 @@ namespace Exam.Controllers
                         ? "Pharmacist"
                         : ((pRoleLower.Contains("assistant") || pRoleLower.Contains("مساعد")) ? "Assistant" : "All");
 
+                    try
+                    {
+                        var expiredIds = (await conn.QueryAsync<int>(@"
+                            SELECT sa.Id
+                            FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                            INNER JOIN dbo.Assignments a WITH (NOLOCK) ON sa.AssignmentId = a.Id
+                            WHERE sa.UserId = @UserId AND sa.Status = 'InProgress' AND a.ScheduledEndTime < GETDATE()",
+                            new { UserId = userId })).ToList();
+                        foreach (var expId in expiredIds)
+                        {
+                            await conn.ExecuteAsync("dbo.sp_GradeAssignmentAttempt", new { AttemptId = expId }, commandType: System.Data.CommandType.StoredProcedure);
+                        }
+                    }
+                    catch { }
+
                     var assignments = (await conn.QueryAsync<dynamic>(@"
                         WITH RankedAttempts AS (
                             SELECT Id, AssignmentId, UserId, Status, Score, 
