@@ -443,23 +443,39 @@
         }, 5000);
 
         function confirmSubmit() {
-            // Check if all questions are answered
+            // Check if any question has at least one selected answer, and count incomplete questions
             let incompleteCount = 0;
+            let totalSelectedCount = 0;
             $('.q-card').each(function () {
                 const qId = $(this).data('id');
                 const qType = $(this).data('type');
 
                 if (qType === 'CategorySelect' || qType === 'CriteriaMatch' || qType === 'SpecificItems') {
                     const reqCount = parseInt($(this).data('req-count')) || 1;
-                    if (!answersState[qId] || answersState[qId].length < reqCount) {
+                    const len = Array.isArray(answersState[qId]) ? answersState[qId].length : 0;
+                    totalSelectedCount += len;
+                    if (len < reqCount) {
                         incompleteCount++;
                     }
                 } else {
-                    if (!answersState[qId]) {
+                    if (answersState[qId]) {
+                        totalSelectedCount += 1;
+                    } else {
                         incompleteCount++;
                     }
                 }
             });
+
+            if (totalSelectedCount === 0) {
+                Swal.fire({
+                    title: 'تنبيه — لا توجد إجابات',
+                    text: 'لم تقم باختيار أي صنف في أي سؤال! يرجى اختيار إجابة قبل تسليم الـ Assignment.',
+                    icon: 'warning',
+                    confirmButtonColor: '#2a766f',
+                    confirmButtonText: 'حسناً'
+                });
+                return;
+            }
 
             let confirmText = "Are you sure you want to submit the assignment now?";
             if (incompleteCount > 0) {
