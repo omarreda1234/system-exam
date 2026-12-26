@@ -497,6 +497,66 @@ END;");
             catch { }
         }
 
+        private static async Task<string?> FindDuplicateProductAcrossTraineesAsync(
+            SqlConnection conn,
+            int attemptId,
+            int questionId,
+            IEnumerable<string> itemCodes)
+        {
+            var codes = itemCodes
+                .Select(c => (c ?? "").Trim())
+                .Where(c => !string.IsNullOrEmpty(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (!codes.Any()) return null;
+
+            var qType = await conn.QueryFirstOrDefaultAsync<string>(
+                "SELECT QuestionType FROM dbo.AssignmentQuestions WITH (NOLOCK) WHERE Id = @QuestionId",
+                new { QuestionId = questionId });
+
+            if (!string.Equals(qType, "CategorySelect", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(qType, "CriteriaMatch", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var otherSelectedRaw = (await conn.QueryAsync<string>(@"
+                SELECT ans.SelectedItemNos
+                FROM dbo.StudentAssignmentAnswers ans WITH (NOLOCK)
+                INNER JOIN dbo.StudentAssignmentAttempts att WITH (NOLOCK) ON ans.AttemptId = att.Id
+                WHERE ans.QuestionId = @QuestionId
+                  AND ans.AttemptId <> @AttemptId
+                  AND att.UserId <> (SELECT UserId FROM dbo.StudentAssignmentAttempts WITH (NOLOCK) WHERE Id = @AttemptId)
+                  AND ans.SelectedItemNos IS NOT NULL
+                  AND LTRIM(RTRIM(ans.SelectedItemNos)) <> ''",
+                new { QuestionId = questionId, AttemptId = attemptId })).ToList();
+
+            var usedByOthers = new HashSet<string>(
+                otherSelectedRaw.SelectMany(r => r.Split(',', StringSplitOptions.RemoveEmptyEntries)).Select(x => x.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+
+            return codes.FirstOrDefault(c => usedByOthers.Contains(c));
+        }
+
+        [HttpGet("Assignments/CheckProductAlreadyUsed")]
+        public async Task<IActionResult> CheckProductAlreadyUsed(int questionId, int attemptId, string itemCode)
+        {
+            if (questionId <= 0 || attemptId <= 0 || string.IsNullOrWhiteSpace(itemCode))
+                return Json(new { alreadyUsed = false });
+
+            using var conn = new SqlConnection(_connectionString);
+            var dup = await FindDuplicateProductAcrossTraineesAsync(conn, attemptId, questionId, new[] { itemCode });
+            if (!string.IsNullOrEmpty(dup))
+            {
+                return Json(new
+                {
+                    alreadyUsed = true,
+                    message = $"الصنف ({dup}) سبق اختياره من زميل آخر في هذا السؤال (سواء في نفس الفرع أو فرع آخر). يرجى اختيار صنف آخر."
+                });
+            }
+            return Json(new { alreadyUsed = false });
+        }
+
         [HttpPost("Assignments/SaveDraft")]
         public async Task<IActionResult> SaveDraft([FromBody] SubmitAssignmentDto model)
         {
@@ -513,6 +573,25 @@ END;");
 
             if (attempt == null || (string)attempt.Status == "Completed")
                 return Json(new { success = false });
+
+            if (model.Answers != null && model.Answers.Any())
+            {
+                foreach (var ans in model.Answers)
+                {
+                    var picked = (ans.SelectedItemNos ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                    var dup = await FindDuplicateProductAcrossTraineesAsync(conn, model.AttemptId, ans.QuestionId, picked);
+                    if (!string.IsNullOrEmpty(dup))
+                    {
+                        return Json(new
+                        {
+                            success = false,
+                            duplicateCode = dup,
+                            questionId = ans.QuestionId,
+                            message = $"الصنف ({dup}) سبق اختياره من زميل آخر في هذا السؤال (سواء في نفس الفرع أو فرع آخر). يرجى اختيار صنف آخر."
+                        });
+                    }
+                }
+            }
 
             using var transaction = conn.BeginTransaction();
             try
@@ -574,6 +653,23 @@ END;");
             if ((string)attempt.Status == "Completed")
             {
                 return Json(new { success = true, message = "Assignment already submitted." });
+            }
+
+            if (model.Answers != null && model.Answers.Any())
+            {
+                foreach (var ans in model.Answers)
+                {
+                    var picked = (ans.SelectedItemNos ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                    var dup = await FindDuplicateProductAcrossTraineesAsync(conn, model.AttemptId, ans.QuestionId, picked);
+                    if (!string.IsNullOrEmpty(dup))
+                    {
+                        return Json(new
+                        {
+                            success = false,
+                            message = $"الصنف ({dup}) سبق اختياره من زميل آخر في هذا السؤال (سواء في نفس الفرع أو فرع آخر). يرجى حذفه واختيار صنف آخر قبل التسليم."
+                        });
+                    }
+                }
             }
 
             using var transaction = conn.BeginTransaction();

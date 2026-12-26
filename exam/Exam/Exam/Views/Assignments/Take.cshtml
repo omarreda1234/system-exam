@@ -361,6 +361,26 @@
                     return;
                 }
 
+                if (qType === 'CategorySelect' || qType === 'CriteriaMatch') {
+                    $.get('/Assignments/CheckProductAlreadyUsed', { questionId: qId, attemptId: attemptId, itemCode: code }, function (res) {
+                        if (res && res.alreadyUsed) {
+                            Swal.fire({
+                                title: 'تنبيه — صنف مكرر',
+                                text: res.message || 'هذا الصنف سبق اختياره من زميل آخر، يرجى اختيار صنف آخر.',
+                                icon: 'warning',
+                                confirmButtonColor: '#2a766f',
+                                confirmButtonText: 'اختيار صنف آخر'
+                            });
+                            return;
+                        }
+                        if (answersState[qId].includes(code) || answersState[qId].length >= reqCount) return;
+                        answersState[qId].push(code);
+                        addCategorySelectPill(qId, code, desc);
+                        saveDraftAnswers();
+                    });
+                    return;
+                }
+
                 answersState[qId].push(code);
                 addCategorySelectPill(qId, code, desc);
             } else {

@@ -413,27 +413,6 @@
     </div>
 </div>
 
-<!-- In-Page Attempt Result Modal (prevents PWA desktop window popout) -->
-<div id="attemptResultPreviewModal" class="fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-6xl h-[92vh] overflow-hidden flex flex-col">
-        <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-                <i class="fas fa-file-alt text-brand-600"></i>
-                <h3 class="text-sm font-black text-slate-800 dark:text-white">تفاصيل إجابة المتدرب (Result & Item Details)</h3>
-            </div>
-            <div class="flex items-center gap-2">
-                <a id="arpOpenFullLink" href="#" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all">
-                    <i class="fas fa-expand-alt text-[10px]"></i> فتح في نفس الصفحة
-                </a>
-                <button type="button" onclick="closeAttemptResultModal()" class="w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors" title="إغلاق">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-        </div>
-        <iframe id="arpIframe" src="about:blank" class="w-full flex-1 border-0 bg-white"></iframe>
-    </div>
-</div>
-
 @section Scripts {
     <script>
         let appCategories = [];
@@ -539,7 +518,7 @@
                             <td class="py-2.5 px-4 text-center font-mono text-slate-500">${att.endTime || '--'}</td>
                             <td class="py-2.5 px-4 text-center font-mono font-bold text-brand-600">${scoreStr}</td>
                             <td class="py-2.5 px-4 text-right">
-                                ${att.attemptId && st === 'Completed' ? `<button type="button" onclick="openAttemptResultModal(${att.attemptId})" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px]"><i class="fas fa-eye mr-1"></i>View</button>` : '<span class="text-slate-300">-</span>'}
+                                ${att.attemptId && st === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px] inline-flex items-center gap-1"><i class="fas fa-eye"></i>View</a>` : '<span class="text-slate-300">-</span>'}
                             </td>
                         </tr>
                     `);
@@ -2619,7 +2598,7 @@
 
                         const actionBtn = att.attemptId
                             ? `<div class="flex items-center justify-end gap-1.5">
-                                   ${att.status === 'Completed' ? `<button type="button" onclick="openAttemptResultModal(${att.attemptId})" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</button>` : ''}
+                                   ${att.status === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</a>` : ''}
                                    <button onclick="deleteStudentAttempt(${att.attemptId}, '${escapeQuote(att.fullName || att.userName)}')" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all hover:shadow-xs" title="حذف محاولة التكليف وإعادة التكليف للمتدرب"><i class="fas fa-trash-alt"></i> حذف</button>
                                </div>`
                             : `<span class="text-xs text-slate-300">-</span>`;
@@ -2806,19 +2785,6 @@
             setTimeout(() => {
                 $modal.removeClass('flex').addClass('hidden');
             }, 300);
-        }
-
-        function openAttemptResultModal(attemptId) {
-            if (!attemptId) return;
-            const url = `/Assignments/Result/${attemptId}`;
-            $('#arpOpenFullLink').attr('href', url);
-            $('#arpIframe').attr('src', url);
-            $('#attemptResultPreviewModal').removeClass('hidden');
-        }
-
-        function closeAttemptResultModal() {
-            $('#attemptResultPreviewModal').addClass('hidden');
-            $('#arpIframe').attr('src', 'about:blank');
         }
 
         function buildQuestionDetailCardHtml(q, index) {
