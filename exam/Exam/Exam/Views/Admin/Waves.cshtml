@@ -70,6 +70,156 @@
     </div>
 </div>
 
+<!-- Dynamics 365-Style Wave Card Modal -->
+<div id="waveCardModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-6xl max-h-[92vh] overflow-hidden flex flex-col">
+        <!-- D365 Command & Navigation Header -->
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fas fa-water"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Wave Card</span>
+                        <span id="wcRecordPos" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">1 / 1</span>
+                        <span id="wcStatusBadge" class="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full"></span>
+                    </div>
+                    <h3 id="wcTitle" class="text-lg font-black text-slate-900 dark:text-white truncate">-</h3>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-xs">
+                    <button type="button" id="wcPrevBtn" onclick="navigateWaveCard(-1)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all" title="Previous Wave (Left Arrow)">
+                        <i class="fas fa-chevron-left text-[10px]"></i> Previous
+                    </button>
+                    <div class="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                    <button type="button" id="wcNextBtn" onclick="navigateWaveCard(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all" title="Next Wave (Right Arrow)">
+                        Next <i class="fas fa-chevron-right text-[10px]"></i>
+                    </button>
+                </div>
+
+                <button type="button" id="wcPersonnelMgrBtn" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fas fa-users-cog"></i> Personnel Manager
+                </button>
+                <a id="wcSessionsLink" href="#" class="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fas fa-calendar-check"></i> Sessions
+                </a>
+                <button type="button" onclick="closeWaveCardModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition-colors">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs Bar -->
+        <div class="px-6 pt-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto">
+            <button type="button" data-wc-tab="general" onclick="switchWaveCardTab('general')" class="wc-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-brand-600 text-brand-600 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-id-card"></i> General (البيانات الأساسية)
+            </button>
+            <button type="button" data-wc-tab="trainees" onclick="switchWaveCardTab('trainees')" class="wc-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-user-graduate"></i> Assigned Trainees (المتدربين)
+                <span id="wcTraineesCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </button>
+            <button type="button" data-wc-tab="assignments" onclick="switchWaveCardTab('assignments')" class="wc-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-tasks"></i> Assignments (التكليفات)
+                <span id="wcAssignmentsCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6 overflow-y-auto flex-1 space-y-5">
+            <!-- General Tab -->
+            <div id="wcTabGeneral" class="wc-tab-panel space-y-5">
+                <div class="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                    <h4 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                        <i class="fas fa-info-circle text-brand-600"></i> General FastTab
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Wave Name</span>
+                            <span id="wcFieldName" class="text-sm font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Status</span>
+                            <span id="wcFieldStatus" class="text-sm font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Mode / Type</span>
+                            <span id="wcFieldMode" class="text-sm font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Start Date</span>
+                            <span id="wcFieldStart" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">End Date</span>
+                            <span id="wcFieldEnd" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <span class="text-[10px] font-black text-slate-400 uppercase block">Trainees / Assignments</span>
+                                <span id="wcFieldCounts" class="text-sm font-black text-brand-600 mt-1 block">0 / 0</span>
+                            </div>
+                            <i class="fas fa-chart-pie text-brand-200 text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Assigned Trainees Tab -->
+            <div id="wcTabTrainees" class="wc-tab-panel hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="relative flex-1 min-w-[240px] max-w-md">
+                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="wcTraineeSearch" oninput="filterWaveCardTrainees()" placeholder="ابحث بالاسم أو الكود أو الفرع أو الحالة..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none focus:border-brand-500" />
+                    </div>
+                    <span id="wcTraineeFilterLabel" class="text-xs font-bold text-slate-400"></span>
+                </div>
+                <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto max-h-[50vh]">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-950 text-[10px] font-black uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                                <tr>
+                                    <th class="py-3 px-4">Code</th>
+                                    <th class="py-3 px-4">Trainee</th>
+                                    <th class="py-3 px-4">Role</th>
+                                    <th class="py-3 px-4">Branch</th>
+                                    <th class="py-3 px-4 text-center">Approval</th>
+                                    <th class="py-3 px-4 text-center">Join Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wcTraineesBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wave Assignments Tab -->
+            <div id="wcTabAssignments" class="wc-tab-panel hidden space-y-3">
+                <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto max-h-[52vh]">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-950 text-[10px] font-black uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                                <tr>
+                                    <th class="py-3 px-4">Assignment Title</th>
+                                    <th class="py-3 px-4 text-center">Pharm Max</th>
+                                    <th class="py-3 px-4 text-center">Assist Max</th>
+                                    <th class="py-3 px-4 text-center">Start Time</th>
+                                    <th class="py-3 px-4 text-center">End Time</th>
+                                    <th class="py-3 px-4 text-center">Completed / In Progress</th>
+                                    <th class="py-3 px-4 text-right">Open</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wcAssignmentsBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Table -->
 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] overflow-hidden shadow-sm">
     <div class="overflow-x-auto">
@@ -2503,13 +2653,187 @@ Eltarshoubi Training Academy Team`
                 });
             }
 
-            // Double-click on row navigates to Wave details
-            $('#wavesTable tbody').on('dblclick', 'tr', function() {
-                const wid = $(this).data('waveid');
-                const wname = $(this).find('span.font-bold').text();
-                if (wid) {
-                    viewWavePersonnel(wid, wname);
+            // Double-click on row opens Dynamics 365-style Wave Card with Next/Previous navigation
+            let wcRowIds = [];
+            let wcCurrentIdx = -1;
+            let wcAllTrainees = [];
+
+            function collectWaveRowIds() {
+                const ids = [];
+                if ($.fn.DataTable && $.fn.DataTable.isDataTable('#wavesTable')) {
+                    $('#wavesTable').DataTable().rows({ search: 'applied', order: 'applied' }).nodes().each(function (node) {
+                        const wid = $(node).data('waveid');
+                        if (wid) ids.push(parseInt(wid, 10));
+                    });
+                } else {
+                    $('#wavesTable tbody tr').each(function () {
+                        const wid = $(this).data('waveid');
+                        if (wid) ids.push(parseInt(wid, 10));
+                    });
                 }
+                return ids;
+            }
+
+            window.switchWaveCardTab = function (tabName) {
+                $('.wc-tab-btn').removeClass('border-brand-600 text-brand-600 font-black').addClass('border-transparent text-slate-500 font-bold');
+                $(`.wc-tab-btn[data-wc-tab="${tabName}"]`).removeClass('border-transparent text-slate-500 font-bold').addClass('border-brand-600 text-brand-600 font-black');
+                $('.wc-tab-panel').addClass('hidden');
+                if (tabName === 'general') $('#wcTabGeneral').removeClass('hidden');
+                else if (tabName === 'trainees') $('#wcTabTrainees').removeClass('hidden');
+                else if (tabName === 'assignments') $('#wcTabAssignments').removeClass('hidden');
+            };
+
+            window.closeWaveCardModal = function () {
+                $('#waveCardModal').addClass('hidden');
+            };
+
+            window.navigateWaveCard = function (delta) {
+                const nextIdx = wcCurrentIdx + delta;
+                if (nextIdx >= 0 && nextIdx < wcRowIds.length) {
+                    openWaveCard(wcRowIds[nextIdx], false);
+                }
+            };
+
+            window.filterWaveCardTrainees = function () {
+                const q = ($('#wcTraineeSearch').val() || '').trim().toLowerCase();
+                const filtered = q
+                    ? wcAllTrainees.filter(t =>
+                        `${t.fullName || ''} ${t.userName || ''} ${t.userCode || ''} ${t.email || ''} ${t.roleName || ''} ${t.branchName || ''} ${t.approvalStatus || ''}`
+                            .toLowerCase().includes(q))
+                    : wcAllTrainees;
+
+                const $body = $('#wcTraineesBody').empty();
+                $('#wcTraineeFilterLabel').text(q ? `Showing ${filtered.length} of ${wcAllTrainees.length}` : `Total: ${wcAllTrainees.length}`);
+                if (filtered.length === 0) {
+                    $body.html('<tr><td colspan="6" class="py-8 text-center text-slate-400 font-semibold">لا يوجد متدربون مطابقون.</td></tr>');
+                    return;
+                }
+                filtered.forEach(t => {
+                    const st = (t.approvalStatus || 'Approved');
+                    const stClass = st.toLowerCase() === 'approved'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200';
+                    const $tr = $(`
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="py-2.5 px-4 font-mono font-bold text-brand-600"></td>
+                            <td class="py-2.5 px-4">
+                                <div class="font-bold text-slate-800 dark:text-slate-100 trainee-name"></div>
+                                <div class="text-[10px] text-slate-400 trainee-email"></div>
+                            </td>
+                            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold trainee-role"></span></td>
+                            <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300 trainee-branch"></td>
+                            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full border text-[10px] font-black uppercase ${stClass} trainee-status"></span></td>
+                            <td class="py-2.5 px-4 text-center font-mono text-slate-500 trainee-join"></td>
+                        </tr>
+                    `);
+                    $tr.find('td:first').text(t.userCode || '-');
+                    $tr.find('.trainee-name').text(t.fullName || t.userName || '-');
+                    $tr.find('.trainee-email').text(t.email || '');
+                    $tr.find('.trainee-role').text(t.roleName || '-');
+                    $tr.find('.trainee-branch').text(t.branchName || '-');
+                    $tr.find('.trainee-status').text(st);
+                    $tr.find('.trainee-join').text(t.joinDate || '-');
+                    $body.append($tr);
+                });
+            };
+
+            window.openWaveCard = async function (wid, refreshList = true) {
+                if (refreshList || wcRowIds.length === 0) {
+                    wcRowIds = collectWaveRowIds();
+                }
+                wcCurrentIdx = wcRowIds.indexOf(parseInt(wid, 10));
+                $('#wcRecordPos').text(wcCurrentIdx >= 0 ? `${wcCurrentIdx + 1} / ${wcRowIds.length}` : '1 / 1');
+                $('#wcPrevBtn').prop('disabled', wcCurrentIdx <= 0);
+                $('#wcNextBtn').prop('disabled', wcCurrentIdx < 0 || wcCurrentIdx >= wcRowIds.length - 1);
+
+                $('#wcTitle').text('Loading...');
+                $('#wcTraineesBody').html('<tr><td colspan="6" class="py-8 text-center text-slate-400"><i class="fas fa-sync fa-spin mr-1"></i> Loading...</td></tr>');
+                $('#wcAssignmentsBody').html('<tr><td colspan="7" class="py-8 text-center text-slate-400"><i class="fas fa-sync fa-spin mr-1"></i> Loading...</td></tr>');
+                $('#waveCardModal').removeClass('hidden');
+
+                try {
+                    const res = await fetch(`/Admin/GetWaveCardDetails/${wid}`);
+                    const data = await res.json();
+                    if (!res.ok || !data || !data.wave) {
+                        $('#wcTitle').text('Error loading wave');
+                        return;
+                    }
+                    const w = data.wave;
+                    $('#wcTitle').text(w.waveName);
+                    $('#wcFieldName').text(w.waveName);
+                    $('#wcFieldStatus').text(w.isActive ? 'Active / شغال' : 'Done / انتهت');
+                    $('#wcFieldMode').text(w.mode || '-');
+                    $('#wcFieldStart').text(w.startDate || '-');
+                    $('#wcFieldEnd').text(w.endDate || '-');
+                    $('#wcStatusBadge')
+                        .attr('class', `text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${w.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`)
+                        .text(w.isActive ? 'ACTIVE' : 'DONE');
+
+                    $('#wcSessionsLink').attr('href', `/Attendance/ManageSessions?waveId=${w.id}`);
+                    $('#wcPersonnelMgrBtn').off('click').on('click', function () {
+                        closeWaveCardModal();
+                        viewWavePersonnel(w.id, w.waveName);
+                    });
+
+                    wcAllTrainees = data.trainees || [];
+                    const assigns = data.assignments || [];
+                    $('#wcTraineesCountBadge').text(wcAllTrainees.length);
+                    $('#wcAssignmentsCountBadge').text(assigns.length);
+                    $('#wcFieldCounts').text(`${wcAllTrainees.length} Trainees / ${assigns.length} Assignments`);
+                    $('#wcTraineeSearch').val('');
+                    filterWaveCardTrainees();
+
+                    const $aBody = $('#wcAssignmentsBody').empty();
+                    if (assigns.length === 0) {
+                        $aBody.html('<tr><td colspan="7" class="py-8 text-center text-slate-400 font-semibold">لا توجد تكليفات مضافة لهذه الدفعة بعد.</td></tr>');
+                    } else {
+                        assigns.forEach(a => {
+                            const $tr = $(`
+                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                    <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-slate-100 assign-title"></td>
+                                    <td class="py-2.5 px-4 text-center font-mono font-bold text-slate-700 dark:text-slate-300 assign-pharm"></td>
+                                    <td class="py-2.5 px-4 text-center font-mono font-bold text-slate-700 dark:text-slate-300 assign-assist"></td>
+                                    <td class="py-2.5 px-4 text-center font-mono text-slate-500 assign-start"></td>
+                                    <td class="py-2.5 px-4 text-center font-mono text-slate-500 assign-end"></td>
+                                    <td class="py-2.5 px-4 text-center">
+                                        <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono font-bold mr-1">${a.completedCount} Done</span>
+                                        <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-mono font-bold">${a.inProgressCount} Prog</span>
+                                    </td>
+                                    <td class="py-2.5 px-4 text-right">
+                                        <a href="/Admin/Assignments?waveId=${w.id}&openCardId=${a.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px]">
+                                            <i class="fas fa-external-link-alt"></i> Open Card
+                                        </a>
+                                    </td>
+                                </tr>
+                            `);
+                            $tr.find('.assign-title').text(a.title);
+                            $tr.find('.assign-pharm').text(a.pharmacistMaxScore);
+                            $tr.find('.assign-assist').text(a.assistantMaxScore);
+                            $tr.find('.assign-start').text(a.startTime);
+                            $tr.find('.assign-end').text(a.endTime);
+                            $aBody.append($tr);
+                        });
+                    }
+                } catch (err) {
+                    $('#wcTitle').text('Connection error');
+                }
+            };
+
+            $('#wavesTable tbody').on('dblclick', 'tr', function (e) {
+                if ($(e.target).closest('button, a, input').length) return;
+                const wid = $(this).data('waveid');
+                if (wid) {
+                    switchWaveCardTab('general');
+                    openWaveCard(wid, true);
+                }
+            });
+
+            $(document).on('keydown.waveCardModal', function (e) {
+                if ($('#waveCardModal').hasClass('hidden')) return;
+                if (e.key === 'Escape') { closeWaveCardModal(); return; }
+                if ($(e.target).is('input, textarea, select')) return;
+                if (e.key === 'ArrowLeft') navigateWaveCard(-1);
+                else if (e.key === 'ArrowRight') navigateWaveCard(1);
             });
 
             let currentWaveUsers = [];

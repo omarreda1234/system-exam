@@ -2547,5 +2547,75 @@ Eltarshoubi Training Academy Team";
                 return Json(new { success = false, message = "فشل التسكين: " + ex.Message });
             }
         }
+
+        [HttpGet("Admin/GetWaveCardDetails/{waveId}")]
+        public async Task<IActionResult> GetWaveCardDetails(int waveId)
+        {
+            if (waveId <= 0) return BadRequest(new { message = "Invalid wave ID." });
+
+            using var conn = new SqlConnection(_connectionString);
+            var wave = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT Id, WaveName, ISNULL(IsActive, 0) AS IsActive, ISNULL(IsOnline, 0) AS IsOnline,
+                       ISNULL(Mode, '') AS Mode, StartDate, EndDate
+                FROM dbo.TrainingWaves WITH (NOLOCK)
+                WHERE Id = @WaveId", new { WaveId = waveId });
+
+            if (wave == null) return NotFound(new { message = "Wave not found." });
+
+            var users = (await _examService.GetUsersByWaveIdAsync(waveId))
+                .Where(u => !string.Equals(u.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(u.ApprovalStatus, "Replaced", StringComparison.OrdinalIgnoreCase))
+                .Select(u => new
+                {
+                    id = u.Id,
+                    fullName = u.FullName,
+                    userName = u.UserName,
+                    userCode = u.UserCode,
+                    email = u.Email,
+                    roleName = u.RoleName,
+                    branchName = u.BranchName,
+                    approvalStatus = string.IsNullOrWhiteSpace(u.ApprovalStatus) ? "Approved" : u.ApprovalStatus,
+                    joinDate = u.JoinDate.HasValue ? u.JoinDate.Value.ToString("yyyy-MM-dd") : "-"
+                })
+                .ToList();
+
+            var assignments = (await conn.QueryAsync<dynamic>(@"
+                SELECT a.Id, a.Title, ISNULL(a.PharmacistMaxScore, 0) AS PharmacistMaxScore,
+                       ISNULL(a.AssistantMaxScore, 0) AS AssistantMaxScore,
+                       a.ScheduledStartTime, a.ScheduledEndTime,
+                       (SELECT COUNT(1) FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK) WHERE sa.AssignmentId = a.Id AND sa.Status = 'Completed') AS CompletedCount,
+                       (SELECT COUNT(1) FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK) WHERE sa.AssignmentId = a.Id AND sa.Status = 'InProgress') AS InProgressCount
+                FROM dbo.Assignments a WITH (NOLOCK)
+                WHERE a.WaveId = @WaveId
+                ORDER BY a.ScheduledStartTime DESC, a.Id DESC", new { WaveId = waveId }))
+                .Select(a => new
+                {
+                    id = (int)a.Id,
+                    title = (string)(a.Title ?? ""),
+                    pharmacistMaxScore = Convert.ToDecimal(a.PharmacistMaxScore),
+                    assistantMaxScore = Convert.ToDecimal(a.AssistantMaxScore),
+                    startTime = a.ScheduledStartTime != null ? ((DateTime)a.ScheduledStartTime).ToString("yyyy-MM-dd HH:mm") : "-",
+                    endTime = a.ScheduledEndTime != null ? ((DateTime)a.ScheduledEndTime).ToString("yyyy-MM-dd HH:mm") : "-",
+                    completedCount = (int)a.CompletedCount,
+                    inProgressCount = (int)a.InProgressCount
+                })
+                .ToList();
+
+            return Json(new
+            {
+                wave = new
+                {
+                    id = (int)wave.Id,
+                    waveName = (string)(wave.WaveName ?? ""),
+                    isActive = (bool)wave.IsActive,
+                    isOnline = (bool)wave.IsOnline,
+                    mode = string.IsNullOrWhiteSpace((string?)wave.Mode) ? ((bool)wave.IsOnline ? "Online" : "Offline") : (string)wave.Mode,
+                    startDate = wave.StartDate != null ? ((DateTime)wave.StartDate).ToString("yyyy-MM-dd") : "-",
+                    endDate = wave.EndDate != null ? ((DateTime)wave.EndDate).ToString("yyyy-MM-dd") : "-"
+                },
+                trainees = users,
+                assignments
+            });
+        }
     }
 }

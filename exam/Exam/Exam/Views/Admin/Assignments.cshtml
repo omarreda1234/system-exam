@@ -286,6 +286,133 @@
     </div>
 </div>
 
+<!-- Dynamics 365-Style Assignment Card Modal -->
+<div id="assignmentCardModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-6xl max-h-[92vh] overflow-hidden flex flex-col">
+        <!-- D365 Command & Navigation Header -->
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fas fa-clipboard-list"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Assignment Card</span>
+                        <span id="acRecordPos" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">1 / 1</span>
+                        <span id="acWaveBadge" class="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200"></span>
+                    </div>
+                    <h3 id="acTitle" class="text-lg font-black text-slate-900 dark:text-white truncate">-</h3>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-xs">
+                    <button type="button" id="acPrevBtn" onclick="navigateAssignmentCard(-1)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all" title="Previous Assignment (Left Arrow)">
+                        <i class="fas fa-chevron-left text-[10px]"></i> Previous
+                    </button>
+                    <div class="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                    <button type="button" id="acNextBtn" onclick="navigateAssignmentCard(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all" title="Next Assignment (Right Arrow)">
+                        Next <i class="fas fa-chevron-right text-[10px]"></i>
+                    </button>
+                </div>
+
+                <button type="button" id="acEditBtn" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fas fa-edit"></i> Edit
+                </button>
+                <button type="button" id="acExportBtn" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fas fa-file-excel"></i> Export Excel
+                </button>
+                <button type="button" onclick="closeAssignmentCardModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition-colors">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs Bar -->
+        <div class="px-6 pt-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto">
+            <button type="button" data-ac-tab="general" onclick="switchAssignmentCardTab('general')" class="ac-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-indigo-600 text-indigo-600 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-id-card"></i> General (البيانات الأساسية)
+            </button>
+            <button type="button" data-ac-tab="trainees" onclick="switchAssignmentCardTab('trainees')" class="ac-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-users"></i> Assigned Trainees & Attempts (المتدربين)
+                <span id="acTraineesCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </button>
+            <button type="button" data-ac-tab="questions" onclick="switchAssignmentCardTab('questions')" class="ac-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-list-ol"></i> Questions (الأسئلة)
+                <span id="acQuestionsCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6 overflow-y-auto flex-1 space-y-5">
+            <!-- General Tab -->
+            <div id="acTabGeneral" class="ac-tab-panel space-y-5">
+                <div class="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                    <h4 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                        <i class="fas fa-info-circle text-indigo-600"></i> General FastTab
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 md:col-span-2">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Assignment Title</span>
+                            <span id="acFieldTitle" class="text-sm font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Wave</span>
+                            <span id="acFieldWave" class="text-sm font-bold text-brand-600 mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Pharmacist Max Score</span>
+                            <span id="acFieldPharm" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Assistant Max Score</span>
+                            <span id="acFieldAssist" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-1 block">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
+                            <span class="text-[10px] font-black text-slate-400 uppercase block">Start / End Window</span>
+                            <span id="acFieldWindow" class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 mt-1 block">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trainees Tab -->
+            <div id="acTabTrainees" class="ac-tab-panel hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="relative flex-1 min-w-[240px] max-w-md">
+                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="acTraineeSearch" oninput="filterAssignmentCardTrainees()" placeholder="ابحث بالاسم أو الكود أو الحالة..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none focus:border-indigo-500" />
+                    </div>
+                    <span id="acTraineeFilterLabel" class="text-xs font-bold text-slate-400"></span>
+                </div>
+                <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto max-h-[50vh]">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-950 text-[10px] font-black uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                                <tr>
+                                    <th class="py-3 px-4">Trainee</th>
+                                    <th class="py-3 px-4 text-center">Role</th>
+                                    <th class="py-3 px-4 text-center">Status</th>
+                                    <th class="py-3 px-4 text-center">Start Time</th>
+                                    <th class="py-3 px-4 text-center">Submit Time</th>
+                                    <th class="py-3 px-4 text-center">Score</th>
+                                    <th class="py-3 px-4 text-right">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="acTraineesBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Questions Tab -->
+            <div id="acTabQuestions" class="ac-tab-panel hidden space-y-3">
+                <div id="acQuestionsContainer" class="space-y-3 max-h-[54vh] overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         let appCategories = [];
@@ -327,8 +454,187 @@
                         }
                     }
                 ],
-                order: [[6, 'desc']]
+                order: [[6, 'desc']],
+                createdRow: function (row, data) {
+                    $(row).addClass('cursor-pointer').attr('data-assignment-id', data.id).attr('title', 'Double-click to open Assignment Card');
+                }
             });
+
+            let acRowsData = [];
+            let acCurrentIdx = -1;
+            let acAllTrainees = [];
+
+            window.switchAssignmentCardTab = function (tabName) {
+                $('.ac-tab-btn').removeClass('border-indigo-600 text-indigo-600 font-black').addClass('border-transparent text-slate-500 font-bold');
+                $(`.ac-tab-btn[data-ac-tab="${tabName}"]`).removeClass('border-transparent text-slate-500 font-bold').addClass('border-indigo-600 text-indigo-600 font-black');
+                $('.ac-tab-panel').addClass('hidden');
+                if (tabName === 'general') $('#acTabGeneral').removeClass('hidden');
+                else if (tabName === 'trainees') $('#acTabTrainees').removeClass('hidden');
+                else if (tabName === 'questions') $('#acTabQuestions').removeClass('hidden');
+            };
+
+            window.closeAssignmentCardModal = function () {
+                $('#assignmentCardModal').addClass('hidden');
+            };
+
+            window.navigateAssignmentCard = function (delta) {
+                const nextIdx = acCurrentIdx + delta;
+                if (nextIdx >= 0 && nextIdx < acRowsData.length) {
+                    openAssignmentCard(acRowsData[nextIdx], false);
+                }
+            };
+
+            window.filterAssignmentCardTrainees = function () {
+                const q = ($('#acTraineeSearch').val() || '').trim().toLowerCase();
+                const filtered = q
+                    ? acAllTrainees.filter(att =>
+                        `${att.fullName || ''} ${att.userName || ''} ${att.email || ''} ${att.userCode || ''} ${att.roleName || ''} ${att.status || ''}`
+                            .toLowerCase().includes(q))
+                    : acAllTrainees;
+
+                const $body = $('#acTraineesBody').empty();
+                $('#acTraineeFilterLabel').text(q ? `Showing ${filtered.length} of ${acAllTrainees.length}` : `Total: ${acAllTrainees.length}`);
+                if (filtered.length === 0) {
+                    $body.html('<tr><td colspan="7" class="py-8 text-center text-slate-400 font-semibold">لا توجد محاولات أو متدربون مطابقون.</td></tr>');
+                    return;
+                }
+                filtered.forEach(att => {
+                    const st = att.status || 'Not Started';
+                    const stClass = st === 'Completed'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : st === 'InProgress'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-300';
+                    const scoreStr = st === 'Completed' ? `${att.score} pts` : '--';
+                    const $tr = $(`
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="py-2.5 px-4">
+                                <div class="font-bold text-slate-800 dark:text-slate-100 ac-t-name"></div>
+                                <div class="text-[10px] text-slate-400 ac-t-meta"></div>
+                            </td>
+                            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold ac-t-role"></span></td>
+                            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full border text-[10px] font-black uppercase ${stClass} ac-t-status"></span></td>
+                            <td class="py-2.5 px-4 text-center font-mono text-slate-500">${att.startTime || '--'}</td>
+                            <td class="py-2.5 px-4 text-center font-mono text-slate-500">${att.endTime || '--'}</td>
+                            <td class="py-2.5 px-4 text-center font-mono font-bold text-brand-600">${scoreStr}</td>
+                            <td class="py-2.5 px-4 text-right">
+                                ${att.attemptId && st === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" target="_blank" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px]"><i class="fas fa-eye mr-1"></i>View</a>` : '<span class="text-slate-300">-</span>'}
+                            </td>
+                        </tr>
+                    `);
+                    $tr.find('.ac-t-name').text(att.fullName || att.userName || '-');
+                    $tr.find('.ac-t-meta').text(`${att.userCode ? 'Code: ' + att.userCode + ' | ' : ''}${att.email || ''}`);
+                    $tr.find('.ac-t-role').text(att.roleName || '-');
+                    $tr.find('.ac-t-status').text(st);
+                    $body.append($tr);
+                });
+            };
+
+            window.openAssignmentCard = function (rowData, refreshList = true) {
+                if (refreshList || acRowsData.length === 0) {
+                    acRowsData = table.rows({ search: 'applied', order: 'applied' }).data().toArray();
+                }
+                const targetId = typeof rowData === 'object' ? rowData.id : parseInt(rowData, 10);
+                acCurrentIdx = acRowsData.findIndex(r => r.id === targetId);
+                const r = acCurrentIdx >= 0 ? acRowsData[acCurrentIdx] : (typeof rowData === 'object' ? rowData : null);
+
+                $('#acRecordPos').text(acCurrentIdx >= 0 ? `${acCurrentIdx + 1} / ${acRowsData.length}` : '1 / 1');
+                $('#acPrevBtn').prop('disabled', acCurrentIdx <= 0);
+                $('#acNextBtn').prop('disabled', acCurrentIdx < 0 || acCurrentIdx >= acRowsData.length - 1);
+
+                if (r) {
+                    $('#acTitle').text(r.title || '-');
+                    $('#acWaveBadge').text(r.waveName || '-');
+                    $('#acFieldTitle').text(r.title || '-');
+                    $('#acFieldWave').text(r.waveName || '-');
+                    $('#acFieldPharm').text(r.pharmacistMaxScore ?? 0);
+                    $('#acFieldAssist').text(r.assistantMaxScore ?? 0);
+                    $('#acFieldWindow').text(`${r.scheduledStartTime || '-'}  →  ${r.scheduledEndTime || '-'}`);
+                }
+
+                $('#acEditBtn').off('click').on('click', function () {
+                    closeAssignmentCardModal();
+                    editAssignment(targetId);
+                });
+                $('#acExportBtn').off('click').on('click', function () {
+                    window.location = '/Admin/ExportAssignmentAttemptsToExcel/' + targetId;
+                });
+
+                $('#acTraineesBody').html('<tr><td colspan="7" class="py-8 text-center text-slate-400"><i class="fas fa-sync fa-spin mr-1"></i> Loading trainees...</td></tr>');
+                $('#acQuestionsContainer').html('<div class="py-8 text-center text-slate-400 text-xs"><i class="fas fa-sync fa-spin mr-1"></i> Loading questions...</div>');
+                $('#assignmentCardModal').removeClass('hidden');
+
+                $.get('/Admin/GetAssignmentAttempts/' + targetId, function (data) {
+                    acAllTrainees = Array.isArray(data) ? data : [];
+                    $('#acTraineesCountBadge').text(acAllTrainees.length);
+                    $('#acTraineeSearch').val('');
+                    filterAssignmentCardTrainees();
+                }).fail(function () {
+                    $('#acTraineesBody').html('<tr><td colspan="7" class="py-8 text-center text-rose-500 font-bold">تعذر تحميل المتدربين.</td></tr>');
+                });
+
+                $.get('/Admin/GetAssignmentQuestions/' + targetId, function (qs) {
+                    const list = Array.isArray(qs) ? qs : [];
+                    $('#acQuestionsCountBadge').text(list.length);
+                    const $qWrap = $('#acQuestionsContainer').empty();
+                    if (list.length === 0) {
+                        $qWrap.html('<div class="py-8 text-center text-slate-400 text-xs">لا توجد أسئلة مضافة بعد.</div>');
+                        return;
+                    }
+                    list.forEach((q, idx) => {
+                        const qType = q.questionType || q.QuestionType || '';
+                        const prompt = q.customPrompt || q.CustomPrompt || '';
+                        const pts = q.points ?? q.Points ?? 0;
+                        const role = q.targetRole || q.TargetRole || 'All';
+                        const $card = $(`
+                            <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-black text-indigo-700 dark:text-indigo-300">#${idx + 1} · ${escapeHtml(qType)} (${escapeHtml(role)})</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-bold">${pts} pts</span>
+                                </div>
+                                ${prompt ? `<p class="text-xs font-bold text-slate-800 dark:text-slate-100" dir="auto">${escapeHtml(prompt)}</p>` : ''}
+                            </div>
+                        `);
+                        $qWrap.append($card);
+                    });
+                });
+            };
+
+            $('#assignmentsTable tbody').on('dblclick', 'tr', function (e) {
+                if ($(e.target).closest('button, a, input').length) return;
+                const rowData = table.row(this).data();
+                if (rowData && rowData.id) {
+                    switchAssignmentCardTab('general');
+                    openAssignmentCard(rowData, true);
+                }
+            });
+
+            $(document).on('keydown.assignmentCardModal', function (e) {
+                if ($('#assignmentCardModal').hasClass('hidden')) return;
+                if (e.key === 'Escape') { closeAssignmentCardModal(); return; }
+                if ($(e.target).is('input, textarea, select')) return;
+                if (e.key === 'ArrowLeft') navigateAssignmentCard(-1);
+                else if (e.key === 'ArrowRight') navigateAssignmentCard(1);
+            });
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const openCardId = parseInt(urlParams.get('openCardId') || '0', 10);
+            if (openCardId > 0) {
+                $.get('/Admin/GetAssignmentDetails/' + openCardId, function (a) {
+                    if (a && a.id) {
+                        switchAssignmentCardTab('general');
+                        openAssignmentCard({
+                            id: a.id,
+                            title: a.title,
+                            waveName: a.waveName || '',
+                            pharmacistMaxScore: a.pharmacistMaxScore,
+                            assistantMaxScore: a.assistantMaxScore,
+                            scheduledStartTime: a.scheduledStartTime,
+                            scheduledEndTime: a.scheduledEndTime
+                        }, false);
+                    }
+                });
+            }
 
             // Pre-fetch Category list for building Type 1 dropdowns
             $.get('/Admin/GetAppCategories', function (data) {
