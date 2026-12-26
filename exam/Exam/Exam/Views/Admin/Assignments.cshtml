@@ -413,6 +413,27 @@
     </div>
 </div>
 
+<!-- In-Page Attempt Result Modal (prevents PWA desktop window popout) -->
+<div id="attemptResultPreviewModal" class="fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-6xl h-[92vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <i class="fas fa-file-alt text-brand-600"></i>
+                <h3 class="text-sm font-black text-slate-800 dark:text-white">تفاصيل إجابة المتدرب (Result & Item Details)</h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <a id="arpOpenFullLink" href="#" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fas fa-expand-alt text-[10px]"></i> فتح في نفس الصفحة
+                </a>
+                <button type="button" onclick="closeAttemptResultModal()" class="w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors" title="إغلاق">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+        <iframe id="arpIframe" src="about:blank" class="w-full flex-1 border-0 bg-white"></iframe>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         let appCategories = [];
@@ -518,7 +539,7 @@
                             <td class="py-2.5 px-4 text-center font-mono text-slate-500">${att.endTime || '--'}</td>
                             <td class="py-2.5 px-4 text-center font-mono font-bold text-brand-600">${scoreStr}</td>
                             <td class="py-2.5 px-4 text-right">
-                                ${att.attemptId && st === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" target="_blank" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px]"><i class="fas fa-eye mr-1"></i>View</a>` : '<span class="text-slate-300">-</span>'}
+                                ${att.attemptId && st === 'Completed' ? `<button type="button" onclick="openAttemptResultModal(${att.attemptId})" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[10px]"><i class="fas fa-eye mr-1"></i>View</button>` : '<span class="text-slate-300">-</span>'}
                             </td>
                         </tr>
                     `);
@@ -582,20 +603,7 @@
                         return;
                     }
                     list.forEach((q, idx) => {
-                        const qType = q.questionType || q.QuestionType || '';
-                        const prompt = q.customPrompt || q.CustomPrompt || '';
-                        const pts = q.points ?? q.Points ?? 0;
-                        const role = q.targetRole || q.TargetRole || 'All';
-                        const $card = $(`
-                            <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-black text-indigo-700 dark:text-indigo-300">#${idx + 1} · ${escapeHtml(qType)} (${escapeHtml(role)})</span>
-                                    <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-bold">${pts} pts</span>
-                                </div>
-                                ${prompt ? `<p class="text-xs font-bold text-slate-800 dark:text-slate-100" dir="auto">${escapeHtml(prompt)}</p>` : ''}
-                            </div>
-                        `);
-                        $qWrap.append($card);
+                        $qWrap.append(buildQuestionDetailCardHtml(q, idx));
                     });
                 });
             };
@@ -2611,7 +2619,7 @@
 
                         const actionBtn = att.attemptId
                             ? `<div class="flex items-center justify-end gap-1.5">
-                                   ${att.status === 'Completed' ? `<a href="/Assignments/Result/${att.attemptId}" target="_blank" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</a>` : ''}
+                                   ${att.status === 'Completed' ? `<button type="button" onclick="openAttemptResultModal(${att.attemptId})" class="inline-flex items-center gap-1 bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all"><i class="fas fa-eye"></i> View Details</button>` : ''}
                                    <button onclick="deleteStudentAttempt(${att.attemptId}, '${escapeQuote(att.fullName || att.userName)}')" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all hover:shadow-xs" title="حذف محاولة التكليف وإعادة التكليف للمتدرب"><i class="fas fa-trash-alt"></i> حذف</button>
                                </div>`
                             : `<span class="text-xs text-slate-300">-</span>`;
@@ -2800,6 +2808,199 @@
             }, 300);
         }
 
+        function openAttemptResultModal(attemptId) {
+            if (!attemptId) return;
+            const url = `/Assignments/Result/${attemptId}`;
+            $('#arpOpenFullLink').attr('href', url);
+            $('#arpIframe').attr('src', url);
+            $('#attemptResultPreviewModal').removeClass('hidden');
+        }
+
+        function closeAttemptResultModal() {
+            $('#attemptResultPreviewModal').addClass('hidden');
+            $('#arpIframe').attr('src', 'about:blank');
+        }
+
+        function buildQuestionDetailCardHtml(q, index) {
+            const qType = q.questionType || q.QuestionType || '';
+            const targetRole = q.targetRole || q.TargetRole || 'All';
+            const points = q.points !== undefined ? q.points : (q.Points !== undefined ? q.Points : 0);
+            const categoryName = q.categoryName || q.CategoryName || '';
+            const groupName = q.groupName || q.GroupName || '';
+            const subcategoryName = q.subcategoryName || q.SubcategoryName || '';
+            const requiredItemsCount = q.requiredItemsCount !== undefined ? q.requiredItemsCount : (q.RequiredItemsCount !== undefined ? q.RequiredItemsCount : 0);
+            const itemDefinition = q.itemDefinition || q.ItemDefinition || '';
+            const correctItemNo = q.correctItemNo || q.CorrectItemNo || '';
+
+            const typeLabel = qType === 'CategorySelect'
+                ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/20 dark:text-indigo-400 uppercase tracking-wider border border-indigo-100 dark:border-indigo-900/30">Category Select (Type 1)</span>'
+                : qType === 'CriteriaMatch'
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-50 text-purple-600 dark:bg-purple-950/20 dark:text-purple-400 uppercase tracking-wider border border-purple-100 dark:border-purple-900/30">Smart Criteria Rule (Type 3)</span>'
+                    : qType === 'SpecificItems'
+                        ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-700 dark:bg-teal-950/30 dark:text-teal-300 uppercase tracking-wider border border-teal-200 dark:border-teal-800/40">Specific Correct Items (Type 4)</span>'
+                        : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400 uppercase tracking-wider border border-emerald-100 dark:border-emerald-900/30">Item Definition Match (Type 2)</span>';
+
+            const roleColor = targetRole === 'Pharmacist'
+                ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/30'
+                : targetRole === 'Assistant'
+                    ? 'bg-sky-50 text-sky-600 border-sky-200 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-800/30'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800/50 dark:text-slate-400 dark:border-slate-700/30';
+
+            const roleLabel = `<span class="px-2.5 py-0.5 rounded-full text-[9px] font-black border uppercase ${roleColor}">Role: ${targetRole}</span>`;
+            const pointsLabel = `<span class="px-2.5 py-0.5 rounded-full text-[9px] font-black border uppercase bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-800/30">Points: ${points}</span>`;
+
+            let contentHtml = '';
+            if (qType === 'CategorySelect') {
+                contentHtml = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Category</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300">${categoryName || '-'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Group</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300">${groupName || '-'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Subcategory</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300">${subcategoryName || '-'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50 flex flex-col justify-center">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Req. Items Count</span>
+                            <span class="font-black text-brand-600 dark:text-brand-400 font-mono text-base leading-none">${requiredItemsCount || 0}</span>
+                        </div>
+                    </div>
+                `;
+            } else if (qType === 'CriteriaMatch') {
+                const rawActIng = q.criteriaActiveIngredient || q.CriteriaActiveIngredient || '';
+                const actIng = rawActIng
+                    ? rawActIng.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
+                    : '';
+                const rawDesc = q.criteriaDescription || q.CriteriaDescription || '';
+                const descDisplay = rawDesc
+                    ? rawDesc.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-sky-400 font-black px-1">أو</span> ')
+                    : '';
+                const rawMfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
+                const mfr = rawMfr
+                    ? rawMfr.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-emerald-500 font-black px-1">أو</span> ')
+                    : '';
+                const rawForm = q.criteriaProductForm || q.CriteriaProductForm || '';
+                const pForm = rawForm
+                    ? rawForm.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
+                    : '';
+                const keyFeat = q.criteriaKeyFeature || q.CriteriaKeyFeature || '';
+                const howUse = q.criteriaHowToUse || q.CriteriaHowToUse || '';
+                const pOp = q.criteriaPriceOp || q.CriteriaPriceOp || '';
+                const pMin = q.criteriaPriceMin ?? q.CriteriaPriceMin;
+                const pMax = q.criteriaPriceMax ?? q.CriteriaPriceMax;
+                const reqCnt = q.requiredItemsCount !== undefined ? q.requiredItemsCount : (q.RequiredItemsCount !== undefined ? q.RequiredItemsCount : 1);
+
+                let priceConditionStr = '<span class="text-slate-300 font-normal">No Filter</span>';
+                if (pOp && pMin !== null && pMin !== undefined) {
+                    if (pOp === 'BETWEEN' && pMax !== null && pMax !== undefined) {
+                        priceConditionStr = `${pMin} - ${pMax} EGP`;
+                    } else {
+                        priceConditionStr = `${pOp} ${pMin} EGP`;
+                    }
+                }
+
+                contentHtml = `
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                        <div class="bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Active Ingredient</span>
+                            <span class="font-bold text-purple-700 dark:text-purple-300">${actIng || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="bg-sky-50/40 dark:bg-sky-950/20 p-3 rounded-xl border border-sky-100 dark:border-sky-900/30">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Description Keywords</span>
+                            <span class="font-bold text-sky-700 dark:text-sky-300">${descDisplay || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Manufacturer</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300">${mfr || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Product Form</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300">${pForm || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="bg-emerald-50/40 dark:bg-emerald-950/20 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Price Rule</span>
+                            <span class="font-bold text-emerald-700 dark:text-emerald-300 font-mono">${priceConditionStr}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Key Feature</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300 truncate block" title="${escapeQuote(keyFeat)}">${keyFeat || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">How to Use</span>
+                            <span class="font-bold text-slate-700 dark:text-slate-300 truncate block" title="${escapeQuote(howUse)}">${howUse || '<span class="text-slate-300 font-normal">Any</span>'}</span>
+                        </div>
+                        <div class="col-span-2 bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30 flex items-center justify-between">
+                            <span class="text-[9px] font-bold text-purple-700 uppercase tracking-wider">Required Items Count</span>
+                            <span class="font-black text-purple-700 dark:text-purple-300 font-mono text-base leading-none">${reqCnt} Products</span>
+                        </div>
+                    </div>
+                `;
+            } else if (qType === 'SpecificItems') {
+                const specList = parseSpecificItemsFromQuestion(q);
+                const chips = specList.map(it => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold"><span class="font-mono font-black">${escapeHtml(it.code)}</span>${it.desc && it.desc !== it.code ? ` - <span>${escapeHtml(it.desc)}</span>` : ''}</span>`).join('');
+                contentHtml = `
+                    <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Specified Correct Products (${specList.length}):</span>
+                            <span class="text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full">Required: ${requiredItemsCount || 1}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">${chips || '-'}</div>
+                    </div>
+                `;
+            } else {
+                contentHtml = `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                        <div class="md:col-span-2">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Long Definition (Question Prompt)</span>
+                            <p class="font-medium text-slate-700 dark:text-slate-300 italic bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-150 dark:border-slate-800/80 leading-relaxed">${itemDefinition || '-'}</p>
+                        </div>
+                        <div class="flex flex-col justify-start">
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Correct Item Code</span>
+                            <div class="bg-brand-50/30 dark:bg-brand-950/10 border border-brand-100 dark:border-brand-900/30 p-4 rounded-xl flex items-center justify-between">
+                                <span class="font-mono font-bold text-brand-600 dark:text-brand-400 text-sm">${correctItemNo || '-'}</span>
+                                <i class="fas fa-barcode text-brand-500/50 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const customPrompt = q.customPrompt || q.CustomPrompt || '';
+            let customPromptHtml = '';
+            if (customPrompt) {
+                customPromptHtml = `
+                    <div class="mt-4 p-3.5 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/40 rounded-xl text-xs">
+                        <span class="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest block mb-1 flex items-center gap-1.5">
+                            <i class="fas fa-heading text-purple-600"></i> رأس ونَص السؤال المخصص (Custom Prompt):
+                        </span>
+                        <p class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-relaxed" dir="auto">${escapeHtml(customPrompt)}</p>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs font-black text-slate-500 border border-slate-200 dark:border-slate-700/50">${index + 1}</span>
+                            ${typeLabel}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${roleLabel}
+                            ${pointsLabel}
+                        </div>
+                    </div>
+                    ${customPromptHtml}
+                    ${contentHtml}
+                </div>
+            `;
+        }
+
         function viewQuestions(id) {
             activeViewQuestionsId = id;
             const $body = $('#viewQuestionsModalBody');
@@ -2822,185 +3023,7 @@
                     `);
                 } else {
                     data.forEach((q, index) => {
-                        // Support both camelCase and PascalCase
-                        const qType = q.questionType || q.QuestionType || '';
-                        const targetRole = q.targetRole || q.TargetRole || 'All';
-                        const points = q.points !== undefined ? q.points : (q.Points !== undefined ? q.Points : 0);
-                        const categoryName = q.categoryName || q.CategoryName || '';
-                        const groupName = q.groupName || q.GroupName || '';
-                        const subcategoryName = q.subcategoryName || q.SubcategoryName || '';
-                        const requiredItemsCount = q.requiredItemsCount !== undefined ? q.requiredItemsCount : (q.RequiredItemsCount !== undefined ? q.RequiredItemsCount : 0);
-                        const itemDefinition = q.itemDefinition || q.ItemDefinition || '';
-                        const correctItemNo = q.correctItemNo || q.CorrectItemNo || '';
-
-                        const typeLabel = qType === 'CategorySelect' 
-                            ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/20 dark:text-indigo-400 uppercase tracking-wider border border-indigo-100 dark:border-indigo-900/30">Category Select (Type 1)</span>'
-                            : qType === 'CriteriaMatch'
-                                ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-50 text-purple-600 dark:bg-purple-950/20 dark:text-purple-400 uppercase tracking-wider border border-purple-100 dark:border-purple-900/30">Smart Criteria Rule (Type 3)</span>'
-                                : qType === 'SpecificItems'
-                                    ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-700 dark:bg-teal-950/30 dark:text-teal-300 uppercase tracking-wider border border-teal-200 dark:border-teal-800/40">Specific Correct Items (Type 4)</span>'
-                                    : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400 uppercase tracking-wider border border-emerald-100 dark:border-emerald-900/30">Item Definition Match (Type 2)</span>';
-
-                        const roleColor = targetRole === 'Pharmacist' 
-                            ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/30'
-                            : targetRole === 'Assistant'
-                                ? 'bg-sky-50 text-sky-600 border-sky-200 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-800/30'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800/50 dark:text-slate-400 dark:border-slate-700/30';
-                        
-                        const roleLabel = `<span class="px-2.5 py-0.5 rounded-full text-[9px] font-black border uppercase ${roleColor}">Role: ${targetRole}</span>`;
-                        const pointsLabel = `<span class="px-2.5 py-0.5 rounded-full text-[9px] font-black border uppercase bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-800/30">Points: ${points}</span>`;
-
-                        let contentHtml = '';
-                        if (qType === 'CategorySelect') {
-                            contentHtml = `
-                                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Category</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300">${categoryName || '-'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Group</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300">${groupName || '-'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Subcategory</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300">${subcategoryName || '-'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50 flex flex-col justify-center">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Req. Items Count</span>
-                                        <span class="font-black text-brand-600 dark:text-brand-400 font-mono text-base leading-none">${requiredItemsCount || 0}</span>
-                                    </div>
-                                </div>
-                            `;
-                        } else if (qType === 'CriteriaMatch') {
-                            const rawActIng = q.criteriaActiveIngredient || q.CriteriaActiveIngredient || '';
-                            const actIng = rawActIng
-                                ? rawActIng.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
-                                : '';
-                            const rawDesc = q.criteriaDescription || q.CriteriaDescription || '';
-                            const descDisplay = rawDesc
-                                ? rawDesc.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-sky-400 font-black px-1">أو</span> ')
-                                : '';
-                            const rawMfr = q.criteriaManufacturer || q.CriteriaManufacturer || '';
-                            const mfr = rawMfr
-                                ? rawMfr.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-emerald-500 font-black px-1">أو</span> ')
-                                : '';
-                            const rawForm = q.criteriaProductForm || q.CriteriaProductForm || '';
-                            const pForm = rawForm
-                                ? rawForm.split('||').map(s => escapeHtml(s.trim())).filter(Boolean).join(' <span class="text-[10px] text-purple-400 font-black px-1">أو</span> ')
-                                : '';
-                            const keyFeat = q.criteriaKeyFeature || q.CriteriaKeyFeature || '';
-                            const howUse = q.criteriaHowToUse || q.CriteriaHowToUse || '';
-                            const pOp = q.criteriaPriceOp || q.CriteriaPriceOp || '';
-                            const pMin = q.criteriaPriceMin ?? q.CriteriaPriceMin;
-                            const pMax = q.criteriaPriceMax ?? q.CriteriaPriceMax;
-                            const reqCnt = q.requiredItemsCount !== undefined ? q.requiredItemsCount : (q.RequiredItemsCount !== undefined ? q.RequiredItemsCount : 1);
-
-                            let priceConditionStr = '<span class="text-slate-300 font-normal">No Filter</span>';
-                            if (pOp && pMin !== null && pMin !== undefined) {
-                                if (pOp === 'BETWEEN' && pMax !== null && pMax !== undefined) {
-                                    priceConditionStr = `${pMin} - ${pMax} EGP`;
-                                } else {
-                                    priceConditionStr = `${pOp} ${pMin} EGP`;
-                                }
-                            }
-
-                            contentHtml = `
-                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-                                    <div class="bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Active Ingredient</span>
-                                        <span class="font-bold text-purple-700 dark:text-purple-300">${actIng || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="bg-sky-50/40 dark:bg-sky-950/20 p-3 rounded-xl border border-sky-100 dark:border-sky-900/30">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Description Keywords</span>
-                                        <span class="font-bold text-sky-700 dark:text-sky-300">${descDisplay || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Manufacturer</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300">${mfr || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Product Form</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300">${pForm || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="bg-emerald-50/40 dark:bg-emerald-950/20 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Price Rule</span>
-                                        <span class="font-bold text-emerald-700 dark:text-emerald-300 font-mono">${priceConditionStr}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Key Feature</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300 truncate block" title="${escapeQuote(keyFeat)}">${keyFeat || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="bg-slate-50/50 dark:bg-slate-950/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">How to Use</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300 truncate block" title="${escapeQuote(howUse)}">${howUse || '<span class="text-slate-300 font-normal">Any</span>'}</span>
-                                    </div>
-                                    <div class="col-span-2 bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30 flex items-center justify-between">
-                                        <span class="text-[9px] font-bold text-purple-700 uppercase tracking-wider">Required Items Count</span>
-                                        <span class="font-black text-purple-700 dark:text-purple-300 font-mono text-base leading-none">${reqCnt} Products</span>
-                                    </div>
-                                </div>
-                            `;
-                        } else if (qType === 'SpecificItems') {
-                            const specList = parseSpecificItemsFromQuestion(q);
-                            const chips = specList.map(it => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold"><span class="font-mono font-black">${escapeHtml(it.code)}</span>${it.desc && it.desc !== it.code ? ` - <span>${escapeHtml(it.desc)}</span>` : ''}</span>`).join('');
-                            contentHtml = `
-                                <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Specified Correct Products (${specList.length}):</span>
-                                        <span class="text-[10px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full">Required: ${requiredItemsCount || 1}</span>
-                                    </div>
-                                    <div class="flex flex-wrap gap-1.5">${chips || '-'}</div>
-                                </div>
-                            `;
-                        } else {
-                            contentHtml = `
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-                                    <div class="md:col-span-2">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Long Definition (Question Prompt)</span>
-                                        <p class="font-medium text-slate-700 dark:text-slate-300 italic bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-150 dark:border-slate-800/80 leading-relaxed">${itemDefinition || '-'}</p>
-                                    </div>
-                                    <div class="flex flex-col justify-start">
-                                        <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Correct Item Code</span>
-                                        <div class="bg-brand-50/30 dark:bg-brand-950/10 border border-brand-100 dark:border-brand-900/30 p-4 rounded-xl flex items-center justify-between">
-                                            <span class="font-mono font-bold text-brand-600 dark:text-brand-400 text-sm">${correctItemNo || '-'}</span>
-                                            <i class="fas fa-barcode text-brand-500/50 text-xl"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        }
-
-                        const customPrompt = q.customPrompt || q.CustomPrompt || '';
-                        let customPromptHtml = '';
-                        if (customPrompt) {
-                            customPromptHtml = `
-                                <div class="mt-4 p-3.5 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/40 rounded-xl text-xs">
-                                    <span class="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest block mb-1 flex items-center gap-1.5">
-                                        <i class="fas fa-heading text-purple-600"></i> رأس ونَص السؤال المخصص (Custom Prompt):
-                                    </span>
-                                    <p class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-relaxed" dir="auto">${escapeHtml(customPrompt)}</p>
-                                </div>
-                            `;
-                        }
-
-                        const cardHtml = `
-                            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                                <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs font-black text-slate-500 border border-slate-200 dark:border-slate-700/50">${index + 1}</span>
-                                        ${typeLabel}
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        ${roleLabel}
-                                        ${pointsLabel}
-                                    </div>
-                                </div>
-                                ${customPromptHtml}
-                                ${contentHtml}
-                            </div>
-                        `;
-                        $body.append(cardHtml);
+                        $body.append(buildQuestionDetailCardHtml(q, index));
                     });
                 }
             });
