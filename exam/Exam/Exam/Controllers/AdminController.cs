@@ -2855,6 +2855,8 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                     }
                 }
 
+                await SyncProductFormOptionsFromItemsAsync(localConn);
+
                 return Json(new { 
                     success = true, 
                     message = $"Sync completed successfully! {inserted} items inserted, {updated} items updated.",
@@ -11230,6 +11232,28 @@ ORDER BY U.UserName ASC";
                 END");
         }
 
+        private static async Task SyncProductFormOptionsFromItemsAsync(SqlConnection conn)
+        {
+            await EnsureProductFormOptionsTableAsync(conn);
+            await conn.ExecuteAsync(@"
+                INSERT INTO dbo.ProductFormOptions (Name)
+                SELECT MIN(CleanForm)
+                FROM (
+                    SELECT LTRIM(RTRIM([Form Type])) AS CleanForm
+                    FROM dbo.Items WITH (NOLOCK)
+                    WHERE [Form Type] IS NOT NULL
+                ) src
+                WHERE LEN(CleanForm) >= 2
+                  AND LEN(CleanForm) <= 200
+                  AND CleanForm NOT IN ('-', '--', 'N/A', 'NA', 'NULL', 'none')
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM dbo.ProductFormOptions p WITH (NOLOCK)
+                      WHERE LOWER(LTRIM(RTRIM(p.Name))) = LOWER(src.CleanForm)
+                  )
+                GROUP BY LOWER(src.CleanForm);");
+        }
+
         [HttpGet("Admin/SearchProductForms")]
         public async Task<IActionResult> SearchProductForms(string? q)
         {
@@ -11295,26 +11319,43 @@ ORDER BY U.UserName ASC";
         public async Task<IActionResult> GetProductFormList(string? q = null)
         {
             using var conn = new SqlConnection(_connectionString);
-            await EnsureProductFormOptionsTableAsync(conn);
-
             string term = (q ?? "").Trim();
+            if (string.IsNullOrEmpty(term))
+            {
+                await SyncProductFormOptionsFromItemsAsync(conn);
+            }
+            else
+            {
+                await EnsureProductFormOptionsTableAsync(conn);
+            }
+
             var saved = (await conn.QueryAsync<dynamic>(
                 string.IsNullOrEmpty(term)
-                    ? "SELECT TOP 60 Id, Name FROM dbo.ProductFormOptions WITH (NOLOCK) ORDER BY Name ASC"
-                    : @"SELECT TOP 60 Id, Name FROM dbo.ProductFormOptions WITH (NOLOCK)
+                    ? "SELECT Id, LTRIM(RTRIM(Name)) AS Name FROM dbo.ProductFormOptions WITH (NOLOCK) ORDER BY LTRIM(RTRIM(Name)) ASC"
+                    : @"SELECT Id, LTRIM(RTRIM(Name)) AS Name FROM dbo.ProductFormOptions WITH (NOLOCK)
                         WHERE Name LIKE @Search
-                        ORDER BY CASE WHEN Name LIKE @StartsWith THEN 0 ELSE 1 END, Name ASC",
+                        ORDER BY CASE WHEN LTRIM(RTRIM(Name)) LIKE @StartsWith THEN 0 ELSE 1 END, LTRIM(RTRIM(Name)) ASC",
                 new { Search = $"%{term}%", StartsWith = $"{term}%" })).ToList();
 
-            var rawItemForms = (await conn.QueryAsync<string>(
-                @"SELECT [Form Type]
+            var groupedItemForms = (await conn.QueryAsync<(string FormName, int Cnt)>(
+                @"SELECT LTRIM(RTRIM([Form Type])) AS FormName, COUNT(1) AS Cnt
                   FROM dbo.Items WITH (NOLOCK)
-                  WHERE [Form Type] IS NOT NULL AND LTRIM(RTRIM([Form Type])) <> ''")).ToList();
+                  WHERE [Form Type] IS NOT NULL AND LTRIM(RTRIM([Form Type])) <> ''
+                  GROUP BY LTRIM(RTRIM([Form Type]))")).ToList();
+
+            var exactCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in groupedItemForms)
+            {
+                if (!string.IsNullOrEmpty(g.FormName))
+                    exactCounts[g.FormName] = exactCounts.TryGetValue(g.FormName, out var prev) ? prev + g.Cnt : g.Cnt;
+            }
 
             var list = saved.Select(x =>
             {
-                string name = (string)x.Name;
-                int count = rawItemForms.Count(raw => raw.Contains(name, StringComparison.OrdinalIgnoreCase));
+                string name = ((string)x.Name).Trim();
+                int count = exactCounts.TryGetValue(name, out var exact)
+                    ? exact
+                    : groupedItemForms.Where(g => g.FormName.Contains(name, StringComparison.OrdinalIgnoreCase)).Sum(g => g.Cnt);
                 return new { id = (int)x.Id, name, count };
             }).ToList();
 
