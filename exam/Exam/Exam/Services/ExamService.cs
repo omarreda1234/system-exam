@@ -879,8 +879,11 @@ namespace Exam.Services
             var students = (await conn.QueryAsync<dynamic>(@"
                 WITH WaveUsers AS (
                     SELECT uw.WaveId, uw.UserId 
-                    FROM dbo.UserWaves uw 
-                    WHERE uw.WaveId IN @WaveIds AND (uw.IsDeactivated IS NULL OR uw.IsDeactivated = 0)
+                    FROM dbo.UserWaves uw WITH (NOLOCK)
+                    WHERE uw.WaveId IN @WaveIds
+                      AND ISNULL(uw.IsDeactivated, 0) = 0
+                      AND ISNULL(uw.IsActive, 1) = 1
+                      AND ISNULL(uw.ApprovalStatus, 'Approved') = 'Approved'
                     UNION
                     SELECT uwc.WaveId, uwc.UserId 
                     FROM dbo.UserWaveCertificates uwc 

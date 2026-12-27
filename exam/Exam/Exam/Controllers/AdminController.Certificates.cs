@@ -2100,7 +2100,10 @@ namespace Exam.Controllers
                 LEFT JOIN AspNetRoles R WITH (NOLOCK) ON UR.RoleId = R.Id
                 LEFT JOIN Branches B WITH (NOLOCK) ON U.BranchId = B.Id
                 LEFT JOIN UserWaveCertificates wc WITH (NOLOCK) ON wc.UserId = U.Id AND wc.WaveId = W.Id
-                WHERE (@WaveId IS NULL OR @WaveId = 0 OR W.Id = @WaveId)";
+                WHERE (@WaveId IS NULL OR @WaveId = 0 OR W.Id = @WaveId)
+                  AND ISNULL(UW.IsDeactivated, 0) = 0
+                  AND ISNULL(UW.IsActive, 1) = 1
+                  AND ISNULL(UW.ApprovalStatus, 'Approved') = 'Approved'";
 
             var rows = (await conn.QueryAsync<dynamic>(sql, new { WaveId = targetWaveId })).ToList();
 
@@ -2182,6 +2185,9 @@ namespace Exam.Controllers
                 JOIN UserWaves UW WITH (NOLOCK) ON W.Id = UW.WaveId
                 LEFT JOIN UserWaveCertificates wc WITH (NOLOCK) ON wc.UserId = UW.UserId AND wc.WaveId = W.Id
                 WHERE W.StartDate IS NOT NULL
+                  AND ISNULL(UW.IsDeactivated, 0) = 0
+                  AND ISNULL(UW.IsActive, 1) = 1
+                  AND ISNULL(UW.ApprovalStatus, 'Approved') = 'Approved'
                 GROUP BY YEAR(W.StartDate), MONTH(W.StartDate)
                 ORDER BY MIN(W.StartDate) ASC";
 
