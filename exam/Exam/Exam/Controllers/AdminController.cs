@@ -2731,7 +2731,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
 
                 if (lastSyncDate.HasValue)
                 {
-                    selectQuery += " WHERE [Last Date Modified] > @LastSyncDate OR [Date Created] > @LastSyncDate";
+                    selectQuery += " WHERE [Last Date Modified] >= @LastSyncDate OR [Date Created] >= @LastSyncDate";
                 }
 
                 await liveConn.OpenAsync();
@@ -2739,7 +2739,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                 liveCmd.CommandTimeout = 300;
                 if (lastSyncDate.HasValue)
                 {
-                    liveCmd.Parameters.AddWithValue("@LastSyncDate", lastSyncDate.Value);
+                    liveCmd.Parameters.AddWithValue("@LastSyncDate", lastSyncDate.Value.Date);
                 }
 
                 using var reader = await liveCmd.ExecuteReaderAsync();
