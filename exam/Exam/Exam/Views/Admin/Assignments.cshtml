@@ -24,9 +24,6 @@
             <button type="button" onclick="openWaveGradebookModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-5 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
                 <i class="fas fa-table"></i> Wave Gradebook (تقرير درجات الويف)
             </button>
-            <button type="button" onclick="openTimedLinkModal('Assignment', 0)" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-5 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
-                <i class="fas fa-link"></i> Expiring Link (رابط مؤقت)
-            </button>
             <button id="btnCreateAssignment" class="bg-brand-600 hover:bg-brand-700 dark:bg-brand-500/20 dark:hover:bg-brand-500/30 text-white dark:text-brand-400 px-6 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
                 <i class="fas fa-plus"></i> New Assignment
             </button>
@@ -36,6 +33,46 @@
 
 <!-- Main Table Card -->
 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] p-6 overflow-hidden shadow-sm">
+    <!-- Filter Bar: Wave, Role, Category, Topic -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5 pb-5 border-b border-slate-100 dark:border-slate-800">
+        <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Wave (الويف)</label>
+            <select id="tblFilterWave" onchange="reloadAssignmentsTable()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-brand-500">
+                <option value="">All Waves</option>
+                @foreach (var w in waves)
+                {
+                    <option value="@w.Id">@w.WaveName</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Role (الرول)</label>
+            <select id="tblFilterRole" onchange="reloadAssignmentsTable()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-brand-500">
+                <option value="">All Roles</option>
+                <option value="Pharmacist">Pharmacist (صيدلي)</option>
+                <option value="Assistant">Assistant (مساعد)</option>
+                <option value="Both">Both (صيادلة + مساعدين)</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Category (الكاتيجوري)</label>
+            <select id="tblFilterCategory" onchange="onTableCategoryFilterChange()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-brand-500">
+                <option value="">All Categories</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Topic (التوبيك)</label>
+            <select id="tblFilterTopic" onchange="reloadAssignmentsTable()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-brand-500">
+                <option value="">All Topics</option>
+            </select>
+        </div>
+        <div class="flex items-end">
+            <button type="button" onclick="resetAssignmentsFilters()" class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                <i class="fas fa-undo text-[10px]"></i> Reset Filters
+            </button>
+        </div>
+    </div>
+
     <div id="tableWrapper" class="overflow-x-auto">
         <table id="assignmentsTable" class="saas-table w-full">
             <thead>
@@ -526,74 +563,6 @@
     </div>
 </div>
 
-<!-- Timed Expiring Access Link Modal -->
-<div id="timedLinkModal" class="fixed inset-0 z-[75] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[95vw] max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
-        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center"><i class="fas fa-link"></i></div>
-                <div>
-                    <h3 class="text-sm font-black text-slate-900 dark:text-white">Expiring Access Link Generator (رابط مؤقت)</h3>
-                    <p class="text-[11px] text-slate-500">أنشئ رابطاً مؤقتاً للـ Assignment أو Quiz بتاريخ وساعة انتهاء محددة</p>
-                </div>
-            </div>
-            <button type="button" onclick="closeTimedLinkModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"><i class="fas fa-times"></i></button>
-        </div>
-
-        <div class="p-6 overflow-y-auto space-y-5 flex-1">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Target Type (النوع)</label>
-                    <select id="tlTargetType" onchange="loadTimedLinkTargets()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-bold outline-none focus:border-amber-500">
-                        <option value="Assignment">Assignment (تكليف)</option>
-                        <option value="Quiz">Quiz (كويز)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Select Target (اختر التكليف / الكويز)</label>
-                    <select id="tlTargetId" onchange="loadTimedAccessLinksList()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-bold outline-none focus:border-amber-500"></select>
-                </div>
-                <div class="md:col-span-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                        <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider">Expiration Date & Time (تاريخ وساعة الانتهاء)</label>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="setTimedLinkPreset(15)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-[10px] font-bold text-slate-700">+15 min</button>
-                            <button type="button" onclick="setTimedLinkPreset(30)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-[10px] font-bold text-slate-700">+30 min</button>
-                            <button type="button" onclick="setTimedLinkPreset(60)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+1 hour</button>
-                            <button type="button" onclick="setTimedLinkPreset(120)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+2 hours</button>
-                            <button type="button" onclick="setTimedLinkPreset(1440)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+24 hours</button>
-                        </div>
-                    </div>
-                    <input type="datetime-local" id="tlExpiresAt" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-amber-500" />
-                </div>
-            </div>
-
-            <button type="button" onclick="generateTimedAccessLink()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase tracking-widest shadow-sm transition-all flex items-center justify-center gap-2">
-                <i class="fas fa-bolt"></i> Generate & Copy Link (إنشاء ونسخ الرابط)
-            </button>
-
-            <div id="tlGeneratedBox" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex-1 min-w-[200px] space-y-2">
-                    <span class="text-[10px] font-black text-emerald-700 uppercase block">Generated Timed Link</span>
-                    <input type="text" id="tlGeneratedUrl" readonly class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-900 outline-none" />
-                    <button type="button" onclick="copyTimedLinkUrl($('#tlGeneratedUrl').val())" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
-                        <i class="fas fa-copy mr-1"></i> Copy Link
-                    </button>
-                </div>
-                <div class="flex flex-col items-center gap-1.5 bg-white p-2.5 rounded-2xl border border-emerald-200">
-                    <img id="tlQrImg" src="" alt="QR Code" class="w-24 h-24 rounded-lg" />
-                    <a id="tlQrDownload" href="#" download="timed-link-qr.png" target="_blank" class="text-[10px] font-bold text-emerald-700 hover:underline"><i class="fas fa-qrcode mr-1"></i>QR Code</a>
-                </div>
-            </div>
-
-            <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
-                <h4 class="text-xs font-black text-slate-600 dark:text-slate-300 uppercase tracking-wider">Generated Links History (الروابط المنشأة)</h4>
-                <div id="tlLinksList" class="space-y-2 max-h-56 overflow-y-auto"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script>
         let appCategories = [];
@@ -609,7 +578,22 @@
                 processing: true,
                 ajax: {
                     url: '/Admin/GetAssignmentsPaged',
-                    type: 'POST'
+                    type: 'POST',
+                    data: function (d) {
+                        d.waveId = $('#tblFilterWave').val() || '';
+                        d.role = $('#tblFilterRole').val() || '';
+                        const catVal = $('#tblFilterCategory').val() || '';
+                        d.category = catVal;
+                        if (catVal && waveCategoriesTree.length) {
+                            const matchedCat = waveCategoriesTree.find(c => c.categoryName === catVal);
+                            d.categoryTopics = matchedCat && matchedCat.topics
+                                ? matchedCat.topics.map(t => t.topicName).join('||')
+                                : '';
+                        } else {
+                            d.categoryTopics = '';
+                        }
+                        d.topic = $('#tblFilterTopic').val() || '';
+                    }
                 },
                 columns: [
                     { data: 'title', className: 'font-semibold' },
@@ -627,7 +611,6 @@
                             return `
                                 <div class="flex items-center justify-end gap-2">
                                     <button onclick="editAssignment(${data})" class="p-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl transition-all" title="Edit Assignment & Questions"><i class="fas fa-edit"></i></button>
-                                    <button onclick="openTimedLinkModal('Assignment', ${data})" class="p-2 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-xl transition-all" title="Generate Expiring Access Link (رابط مؤقت)"><i class="fas fa-link"></i></button>
                                     <button onclick="viewAttempts(${data})" class="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-xl transition-all" title="View Attempts & Grades"><i class="fas fa-users-cog"></i></button>
                                     <button onclick="deleteAssignment(${data})" class="p-2 bg-rose-50 hover:bg-rose-100 text-rose-500 rounded-xl transition-all" title="Delete Assignment"><i class="fas fa-trash-alt"></i></button>
                                 </div>
@@ -3165,121 +3148,6 @@
             window.location = `/Admin/ExportWaveAssignmentsMatrixExcel?waveId=${waveId}`;
         }
 
-        function openTimedLinkModal(type, targetId) {
-            $('#tlTargetType').val(type || 'Assignment');
-            $('#tlGeneratedBox').addClass('hidden');
-            setTimedLinkPreset(60);
-            $('#timedLinkModal').removeClass('hidden');
-            loadTimedLinkTargets(targetId || 0);
-        }
-
-        function closeTimedLinkModal() {
-            $('#timedLinkModal').addClass('hidden');
-        }
-
-        function setTimedLinkPreset(minutes) {
-            const d = new Date(Date.now() + minutes * 60000);
-            const pad = n => String(n).padStart(2, '0');
-            const val = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-            $('#tlExpiresAt').val(val);
-        }
-
-        function loadTimedLinkTargets(preselectId) {
-            const type = $('#tlTargetType').val();
-            const $sel = $('#tlTargetId').html('<option value="">Loading...</option>');
-            $.get('/Admin/GetTimedLinkTargets', { targetType: type }, function (items) {
-                $sel.empty();
-                (items || []).forEach(it => {
-                    const label = it.waveName ? `${it.title} (${it.waveName})` : it.title;
-                    $sel.append($('<option>').val(it.id).text(label));
-                });
-                if (preselectId && preselectId > 0) {
-                    $sel.val(preselectId);
-                }
-                loadTimedAccessLinksList();
-            });
-        }
-
-        function loadTimedAccessLinksList() {
-            const type = $('#tlTargetType').val();
-            const targetId = parseInt($('#tlTargetId').val() || '0', 10);
-            const $list = $('#tlLinksList').html('<div class="text-xs text-slate-400 text-center py-4">Loading...</div>');
-            $.get('/Admin/GetTimedAccessLinks', { targetType: type, targetId: targetId > 0 ? targetId : null }, function (rows) {
-                $list.empty();
-                if (!rows || rows.length === 0) {
-                    $list.html('<div class="text-xs text-slate-400 text-center py-4">لا توجد روابط مؤقتة منشأة بعد.</div>');
-                    return;
-                }
-                rows.forEach(r => {
-                    const badge = r.isRevoked
-                        ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">REVOKED</span>'
-                        : r.isExpired
-                            ? '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black">EXPIRED</span>'
-                            : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">ACTIVE</span>';
-                    $list.append(`
-                        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    ${badge}
-                                    <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(r.title)}</span>
-                                    <span class="text-[10px] font-mono text-slate-500">Expires: ${r.expiresAt}</span>
-                                </div>
-                                <div class="text-[11px] font-mono text-brand-600 truncate mt-1">${escapeHtml(r.url)}</div>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="copyTimedLinkUrl('${escapeQuote(r.url)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold"><i class="fas fa-copy"></i> Copy</button>
-                                ${!r.isRevoked && !r.isExpired ? `<button type="button" onclick="revokeTimedLink(${r.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold"><i class="fas fa-ban"></i> Revoke</button>` : ''}
-                            </div>
-                        </div>
-                    `);
-                });
-            });
-        }
-
-        function copyTimedLinkUrl(url) {
-            if (!url) return;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url);
-            }
-            if (typeof showToast === 'function') showToast('تم نسخ الرابط بنجاح', 'success');
-        }
-
-        function generateTimedAccessLink() {
-            const targetType = $('#tlTargetType').val();
-            const targetId = parseInt($('#tlTargetId').val() || '0', 10);
-            const expiresAt = $('#tlExpiresAt').val();
-            const title = $('#tlTargetId option:selected').text() || '';
-            if (!targetId || !expiresAt) {
-                Swal.fire('تنبيه', 'يرجى اختيار الهدف وتحديد تاريخ الانتهاء.', 'warning');
-                return;
-            }
-            $.ajax({
-                url: '/Admin/CreateTimedAccessLink',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({ targetType, targetId, expiresAt, title }),
-                success: function (res) {
-                    if (res && res.success) {
-                        $('#tlGeneratedUrl').val(res.url);
-                        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(res.url);
-                        $('#tlQrImg').attr('src', qrUrl);
-                        $('#tlQrDownload').attr('href', qrUrl);
-                        $('#tlGeneratedBox').removeClass('hidden');
-                        copyTimedLinkUrl(res.url);
-                        loadTimedAccessLinksList();
-                    } else {
-                        Swal.fire('خطأ', (res && res.message) || 'تعذر إنشاء الرابط', 'error');
-                    }
-                }
-            });
-        }
-
-        function revokeTimedLink(id) {
-            $.post('/Admin/RevokeTimedAccessLink', { id: id }, function () {
-                loadTimedAccessLinksList();
-            });
-        }
-
         function buildQuestionDetailCardHtml(q, index) {
             const qType = q.questionType || q.QuestionType || '';
             const targetRole = q.targetRole || q.TargetRole || 'All';
@@ -3510,6 +3378,45 @@
             loadWaveTopicOptions(waveId, $('#assignTitle').val());
         }
 
+        function reloadAssignmentsTable() {
+            if ($.fn.DataTable && $.fn.DataTable.isDataTable('#assignmentsTable')) {
+                $('#assignmentsTable').DataTable().ajax.reload();
+            }
+        }
+
+        function populateTableFilterTopics() {
+            const catVal = ($('#tblFilterCategory').val() || '').trim();
+            const $topSel = $('#tblFilterTopic');
+            const prevTop = $topSel.val() || '';
+            $topSel.empty().append('<option value="">All Topics</option>');
+
+            const cats = catVal ? waveCategoriesTree.filter(c => c.categoryName === catVal) : waveCategoriesTree;
+            const seen = new Set();
+            cats.forEach(c => {
+                (c.topics || []).forEach(t => {
+                    if (t.topicName && !seen.has(t.topicName)) {
+                        seen.add(t.topicName);
+                        $topSel.append($('<option>').val(t.topicName).text(t.topicName));
+                    }
+                });
+            });
+            if (prevTop && seen.has(prevTop)) $topSel.val(prevTop);
+        }
+
+        function onTableCategoryFilterChange() {
+            populateTableFilterTopics();
+            reloadAssignmentsTable();
+        }
+
+        function resetAssignmentsFilters() {
+            $('#tblFilterWave').val('');
+            $('#tblFilterRole').val('');
+            $('#tblFilterCategory').val('');
+            populateTableFilterTopics();
+            $('#tblFilterTopic').val('');
+            reloadAssignmentsTable();
+        }
+
         function loadWaveTopicOptions(waveId, existingTitleToMatch) {
             $.get('/Admin/GetWaveAssignmentTopicOptions', { waveId: waveId || 0 }, function (res) {
                 waveCategoriesTree = (res && res.categories) ? res.categories : [];
@@ -3522,6 +3429,15 @@
                 if (prevCat && waveCategoriesTree.some(c => c.categoryName === prevCat)) {
                     $catFilter.val(prevCat);
                 }
+
+                const $tblCat = $('#tblFilterCategory');
+                if ($tblCat.length && $tblCat.find('option').length <= 1) {
+                    waveCategoriesTree.forEach(c => {
+                        $tblCat.append($('<option>').val(c.categoryName).text(c.categoryName));
+                    });
+                    populateTableFilterTopics();
+                }
+
                 renderWaveTopicDropdownOptions(existingTitleToMatch);
             });
         }

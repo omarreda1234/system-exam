@@ -2079,64 +2079,196 @@
             }
         }
 
-        async function openQuizTimedLinkModal(quizId, quizTitle) {
-            const d = new Date(Date.now() + 60 * 60000);
-            const pad = n => String(n).padStart(2, '0');
-            const defaultExp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        <!-- Professional Timed Expiring Link & QR Modal -->
+        <div id="quizTimedLinkModal" class="fixed inset-0 z-[80] hidden overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[95vw] max-w-3xl max-h-[92vh] overflow-hidden flex flex-col">
+                <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-lg shadow-xs"><i class="fas fa-qrcode"></i></div>
+                        <div>
+                            <h3 class="text-base font-black">رابط مؤقت + QR Code للكويز (Expiring Link)</h3>
+                            <p class="text-[11px] text-amber-50">أنشئ رابط دخول مؤقت مع QR Code للمسح المباشر وحدد مدة الصلاحية</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeQuizTimedLinkModal()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"><i class="fas fa-times"></i></button>
+                </div>
 
-            let targetOptionsHtml = '';
+                <div class="p-6 overflow-y-auto flex-1 space-y-5" dir="rtl">
+                    <div>
+                        <label class="block text-xs font-black text-slate-600 dark:text-slate-300 mb-1.5">اختر الكويز (Select Quiz):</label>
+                        <select id="qlTargetId" onchange="loadQuizTimedLinksHistory()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs font-bold outline-none focus:border-amber-500" dir="ltr"></select>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <label class="block text-xs font-black text-slate-600 dark:text-slate-300">مدة صلاحية الرابط (اختر مدة جاهزة أو أدخل التاريخ والوقت يدوياً):</label>
+                        <div class="flex flex-wrap gap-2" dir="ltr">
+                            <button type="button" onclick="setQuizLinkPreset(5, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">5 min</button>
+                            <button type="button" onclick="setQuizLinkPreset(15, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">15 min</button>
+                            <button type="button" onclick="setQuizLinkPreset(30, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">30 min</button>
+                            <button type="button" onclick="setQuizLinkPreset(60, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold border border-amber-500 transition-all">1 hour</button>
+                            <button type="button" onclick="setQuizLinkPreset(120, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">2 hours</button>
+                            <button type="button" onclick="setQuizLinkPreset(300, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">5 hours</button>
+                            <button type="button" onclick="setQuizLinkPreset(1440, this)" class="ql-preset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 text-xs font-bold border border-slate-200 transition-all">24 hours</button>
+                        </div>
+                        <input type="datetime-local" id="qlExpiresAt" oninput="clearQuizPresetHighlight()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs font-mono font-bold outline-none focus:border-amber-500" dir="ltr" />
+                    </div>
+
+                    <button type="button" onclick="generateQuizTimedLink()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fas fa-bolt"></i> إنشاء الرابط وتوليد QR Code
+                    </button>
+
+                    <div id="qlResultCard" class="hidden p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex flex-col items-center gap-2 bg-white p-3 rounded-2xl border border-emerald-200 shadow-xs mx-auto sm:mx-0">
+                            <img id="qlQrImg" src="" alt="QR Code" class="w-36 h-36 rounded-lg" />
+                            <a id="qlQrDownload" href="#" download="quiz-qr.png" target="_blank" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold flex items-center gap-1">
+                                <i class="fas fa-download"></i> تحميل QR Code
+                            </a>
+                        </div>
+                        <div class="flex-1 min-w-[220px] space-y-2.5 text-right">
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">الرابط جاهز للمشاركة والمسح</span>
+                            <input type="text" id="qlGeneratedUrl" readonly class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-950 outline-none select-all" dir="ltr" />
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="qlExpiresLabel" class="text-[11px] font-mono font-bold text-slate-600" dir="ltr"></span>
+                                <button type="button" onclick="copyQuizTimedUrl()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                                    <i class="fas fa-copy"></i> نسخ الرابط
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
+                        <h4 class="text-xs font-black text-slate-600 dark:text-slate-300">الروابط المنشأة لهذا الكويز:</h4>
+                        <div id="qlLinksHistory" class="space-y-2 max-h-48 overflow-y-auto" dir="ltr"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        function clearQuizPresetHighlight() {
+            document.querySelectorAll('.ql-preset-btn').forEach(b => {
+                b.classList.remove('bg-amber-500', 'text-white', 'border-amber-500');
+                b.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+            });
+        }
+
+        function setQuizLinkPreset(minutes, btnEl) {
+            clearQuizPresetHighlight();
+            if (btnEl) {
+                btnEl.classList.remove('bg-slate-100', 'text-slate-700', 'border-slate-200');
+                btnEl.classList.add('bg-amber-500', 'text-white', 'border-amber-500');
+            }
+            const d = new Date(Date.now() + minutes * 60000);
+            const pad = n => String(n).padStart(2, '0');
+            document.getElementById('qlExpiresAt').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function closeQuizTimedLinkModal() {
+            document.getElementById('quizTimedLinkModal').classList.add('hidden');
+        }
+
+        function copyQuizTimedUrl(customUrl) {
+            const url = customUrl || document.getElementById('qlGeneratedUrl').value;
+            if (!url) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'تم نسخ الرابط بنجاح', showConfirmButton: false, timer: 2000 });
+        }
+
+        function showQuizQrCard(url, expiresAt) {
+            const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(url);
+            document.getElementById('qlGeneratedUrl').value = url;
+            document.getElementById('qlQrImg').src = qrUrl;
+            document.getElementById('qlQrDownload').href = qrUrl;
+            document.getElementById('qlExpiresLabel').textContent = 'Expires: ' + (expiresAt || '');
+            document.getElementById('qlResultCard').classList.remove('hidden');
+        }
+
+        async function loadQuizTimedLinksHistory() {
+            const tid = parseInt(document.getElementById('qlTargetId').value || '0', 10);
+            const wrap = document.getElementById('qlLinksHistory');
+            wrap.innerHTML = '<div class="text-center text-xs text-slate-400 py-3">Loading...</div>';
+            try {
+                const res = await fetch(`/Admin/GetTimedAccessLinks?targetType=Quiz&targetId=${tid > 0 ? tid : ''}`);
+                const rows = await res.json();
+                if (!rows || rows.length === 0) {
+                    wrap.innerHTML = '<div class="text-center text-xs text-slate-400 py-3">لا توجد روابط منشأة بعد.</div>';
+                    return;
+                }
+                wrap.innerHTML = rows.map(r => {
+                    const badge = r.isRevoked
+                        ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">REVOKED</span>'
+                        : r.isExpired
+                            ? '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black">EXPIRED</span>'
+                            : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">ACTIVE</span>';
+                    return `
+                        <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">${badge}<span class="font-bold text-slate-800 dark:text-slate-100 truncate">${r.title}</span><span class="text-[10px] font-mono text-slate-500">Exp: ${r.expiresAt}</span></div>
+                                <div class="text-[10px] font-mono text-amber-700 truncate mt-0.5">${r.url}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="showQuizQrCard('${r.url}', '${r.expiresAt}')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-[10px] font-bold"><i class="fas fa-qrcode"></i> QR</button>
+                                <button type="button" onclick="copyQuizTimedUrl('${r.url}')" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold"><i class="fas fa-copy"></i></button>
+                                ${!r.isRevoked && !r.isExpired ? `<button type="button" onclick="revokeQuizTimedLink(${r.id})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold"><i class="fas fa-ban"></i></button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch {
+                wrap.innerHTML = '<div class="text-center text-xs text-rose-500 py-3">تعذر تحميل السجل.</div>';
+            }
+        }
+
+        async function generateQuizTimedLink() {
+            const tid = parseInt(document.getElementById('qlTargetId').value || '0', 10);
+            const exp = document.getElementById('qlExpiresAt').value;
+            const sel = document.getElementById('qlTargetId');
+            const title = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+            if (!tid || !exp) {
+                Swal.fire('تنبيه', 'يرجى اختيار الكويز وتحديد تاريخ الانتهاء.', 'warning');
+                return;
+            }
+            const res = await fetch('/Admin/CreateTimedAccessLink', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targetType: 'Quiz', targetId: tid, expiresAt: exp, title })
+            });
+            const data = await res.json();
+            if (data && data.success) {
+                showQuizQrCard(data.url, data.expiresAt);
+                copyQuizTimedUrl(data.url);
+                loadQuizTimedLinksHistory();
+            } else {
+                Swal.fire('خطأ', (data && data.message) || 'تعذر إنشاء الرابط', 'error');
+            }
+        }
+
+        async function revokeQuizTimedLink(id) {
+            await fetch('/Admin/RevokeTimedAccessLink?id=' + id, { method: 'POST' });
+            loadQuizTimedLinksHistory();
+        }
+
+        async function openQuizTimedLinkModal(quizId, quizTitle) {
+            document.getElementById('qlResultCard').classList.add('hidden');
+            setQuizLinkPreset(60, document.querySelectorAll('.ql-preset-btn')[3]);
+            document.getElementById('quizTimedLinkModal').classList.remove('hidden');
+
+            const sel = document.getElementById('qlTargetId');
+            sel.innerHTML = '<option value="">Loading...</option>';
             try {
                 const res = await fetch('/Admin/GetTimedLinkTargets?targetType=Quiz');
                 const items = await res.json();
-                targetOptionsHtml = (items || []).map(it =>
-                    `<option value="${it.id}" ${it.id === quizId ? 'selected' : ''}>${it.title}${it.waveName ? ' (' + it.waveName + ')' : ''}</option>`
-                ).join('');
-            } catch { }
-
-            await Swal.fire({
-                title: 'رابط مؤقت للكويز (Expiring Link)',
-                html: `
-                    <div class="text-right space-y-3" dir="rtl">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">اختر الكويز:</label>
-                            <select id="qlTargetId" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">${targetOptionsHtml}</select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">تاريخ وساعة انتهاء الصلاحية:</label>
-                            <input type="datetime-local" id="qlExpiresAt" value="${defaultExp}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" dir="ltr" />
-                        </div>
-                    </div>
-                `,
-                confirmButtonText: 'إنشاء ونسخ الرابط',
-                showCancelButton: true,
-                cancelButtonText: 'إلغاء',
-                confirmButtonColor: '#f59e0b',
-                preConfirm: async () => {
-                    const tid = parseInt(document.getElementById('qlTargetId').value || '0', 10);
-                    const exp = document.getElementById('qlExpiresAt').value;
-                    if (!tid || !exp) { Swal.showValidationMessage('يرجى اختيار الكويز وتاريخ الانتهاء'); return false; }
-                    const r = await fetch('/Admin/CreateTimedAccessLink', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ targetType: 'Quiz', targetId: tid, expiresAt: exp, title: quizTitle || '' })
-                    });
-                    const data = await r.json();
-                    if (!data.success) { Swal.showValidationMessage(data.message || 'تعذر إنشاء الرابط'); return false; }
-                    return data;
+                if (!items || items.length === 0) {
+                    sel.innerHTML = '<option value="">لا توجد كويزات مضافة بعد</option>';
+                } else {
+                    sel.innerHTML = items.map(it =>
+                        `<option value="${it.id}" ${it.id === quizId ? 'selected' : ''}>${it.title}${it.waveName ? ' (' + it.waveName + ')' : ''}</option>`
+                    ).join('');
                 }
-            }).then(result => {
-                if (result.isConfirmed && result.value) {
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(result.value.url);
-                    }
-                    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(result.value.url);
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'تم إنشاء ونسخ الرابط المؤقت',
-                        html: `<div class="flex flex-col items-center gap-3"><img src="${qrUrl}" alt="QR" class="w-40 h-40 rounded-xl border border-slate-200 p-1 bg-white" /><div class="text-xs font-mono bg-slate-100 p-3 rounded-xl select-all break-all w-full">${result.value.url}</div><p class="text-xs text-slate-500">ينتهي في: ${result.value.expiresAt}</p></div>`
-                    });
-                }
-            });
+            } catch {
+                sel.innerHTML = '<option value="">تعذر التحميل</option>';
+            }
+            loadQuizTimedLinksHistory();
         }
     </script>
 }

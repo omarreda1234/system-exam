@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "GetTimedLinkTargets", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "GetTimedLinkTargets", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -10901,19 +10901,65 @@ ORDER BY U.UserName ASC";
             var start = Request.Form["start"].FirstOrDefault();
             var length = Request.Form["length"].FirstOrDefault();
             var searchValue = Request.Form["search[value]"].FirstOrDefault();
+            var waveIdStr = Request.Form["waveId"].FirstOrDefault();
+            var roleFilter = (Request.Form["role"].FirstOrDefault() ?? "").Trim();
+            var categoryFilter = (Request.Form["category"].FirstOrDefault() ?? "").Trim();
+            var categoryTopics = (Request.Form["categoryTopics"].FirstOrDefault() ?? "").Trim();
+            var topicFilter = (Request.Form["topic"].FirstOrDefault() ?? "").Trim();
 
             int pageSize = string.IsNullOrEmpty(length) ? 10 : Convert.ToInt32(length);
             int skip = string.IsNullOrEmpty(start) ? 0 : Convert.ToInt32(start);
 
             using var conn = new SqlConnection(_connectionString);
 
-            string searchFilter = "";
+            var whereClauses = new List<string> { "1 = 1" };
             var parameters = new DynamicParameters();
             if (!string.IsNullOrEmpty(searchValue))
             {
-                searchFilter = " WHERE a.Title LIKE @Search";
+                whereClauses.Add("(a.Title LIKE @Search OR w.WaveName LIKE @Search)");
                 parameters.Add("Search", "%" + searchValue + "%");
             }
+            if (int.TryParse(waveIdStr, out var waveIdVal) && waveIdVal > 0)
+            {
+                whereClauses.Add("a.WaveId = @WaveId");
+                parameters.Add("WaveId", waveIdVal);
+            }
+            if (string.Equals(roleFilter, "Pharmacist", StringComparison.OrdinalIgnoreCase))
+            {
+                whereClauses.Add("ISNULL(a.PharmacistMaxScore, 0) > 0");
+            }
+            else if (string.Equals(roleFilter, "Assistant", StringComparison.OrdinalIgnoreCase))
+            {
+                whereClauses.Add("ISNULL(a.AssistantMaxScore, 0) > 0");
+            }
+            else if (string.Equals(roleFilter, "Both", StringComparison.OrdinalIgnoreCase))
+            {
+                whereClauses.Add("ISNULL(a.PharmacistMaxScore, 0) > 0 AND ISNULL(a.AssistantMaxScore, 0) > 0");
+            }
+
+            if (!string.IsNullOrEmpty(topicFilter))
+            {
+                whereClauses.Add("a.Title LIKE @TopicSearch");
+                parameters.Add("TopicSearch", "%" + topicFilter + "%");
+            }
+            else if (!string.IsNullOrEmpty(categoryFilter))
+            {
+                var catConds = new List<string> { "a.Title LIKE @CatSearch" };
+                parameters.Add("CatSearch", "%" + categoryFilter + "%");
+                var tList = categoryTopics.Split("||", StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => s.Trim())
+                    .Where(s => s.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                for (int i = 0; i < tList.Count; i++)
+                {
+                    catConds.Add($"a.Title LIKE @CatTopic{i}");
+                    parameters.Add($"CatTopic{i}", "%" + tList[i] + "%");
+                }
+                whereClauses.Add("(" + string.Join(" OR ", catConds) + ")");
+            }
+
+            string searchFilter = " WHERE " + string.Join(" AND ", whereClauses);
 
             string countQuery = $@"
                 SELECT COUNT(1) 

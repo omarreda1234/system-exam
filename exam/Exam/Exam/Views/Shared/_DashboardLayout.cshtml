@@ -1012,6 +1012,13 @@
                 </div>
 
                 <div class="flex items-center gap-3 sm:gap-6">
+                    <!-- What's New / Platform Updates Notification Button -->
+                    <button type="button" id="btnWhatsNewHeader" onclick="openWhatsNewModal()" class="relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-bold transition-all border border-amber-200/70 dark:border-amber-800/60 shadow-sm" title="أحدث المميزات والتحديثات المضافة على المنصة">
+                        <i class="fas fa-sparkles text-sm text-amber-500"></i>
+                        <span class="hidden sm:inline">What's New</span>
+                        <span id="whatsNewBadge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-600 text-white animate-pulse">NEW</span>
+                    </button>
+
                     @if (HasAccess("Admin", "ChangeRequests"))
                     {
                         <!-- Quick Change Requests (CR) Link -->
@@ -3170,6 +3177,135 @@
     </script>
 
     <partial name="_CustomDropdownPartial" />
+
+    <!-- What's New & GitHub Release Notes Modal -->
+    <div id="whatsNewModal" class="fixed inset-0 z-[90] hidden overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-md"><i class="fas fa-bullhorn"></i></div>
+                    <div>
+                        <h3 class="text-base font-black">ما الجديد في المنصة (Platform Updates & Features)</h3>
+                        <p class="text-[11px] text-slate-300">شرح تفصيلي لكل المميزات الجديدة وآخر التحديثات المرفوعة على GitHub</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeWhatsNewModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="px-6 pt-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                <button type="button" data-wn-tab="features" onclick="switchWhatsNewTab('features')" class="wn-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-amber-500 text-amber-600 flex items-center gap-2">
+                    <i class="fas fa-star"></i> دليل المميزات بالتفصيل
+                </button>
+                <button type="button" data-wn-tab="commits" onclick="switchWhatsNewTab('commits')" class="wn-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+                    <i class="fab fa-github"></i> آخر تحديثات GitHub
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1 space-y-4">
+                <div id="wnTabFeatures" class="wn-tab-panel space-y-4" dir="rtl"></div>
+                <div id="wnTabCommits" class="wn-tab-panel hidden space-y-2.5"></div>
+            </div>
+
+            <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                <button type="button" onclick="closeWhatsNewModal()" class="px-6 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">فهمت، إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let _latestPlatformVersion = '';
+        let _whatsNewData = null;
+
+        function switchWhatsNewTab(tab) {
+            document.querySelectorAll('.wn-tab-btn').forEach(btn => {
+                btn.classList.remove('border-amber-500', 'text-amber-600', 'font-black');
+                btn.classList.add('border-transparent', 'text-slate-500', 'font-bold');
+            });
+            const active = document.querySelector(`.wn-tab-btn[data-wn-tab="${tab}"]`);
+            if (active) {
+                active.classList.remove('border-transparent', 'text-slate-500', 'font-bold');
+                active.classList.add('border-amber-500', 'text-amber-600', 'font-black');
+            }
+            document.getElementById('wnTabFeatures').classList.toggle('hidden', tab !== 'features');
+            document.getElementById('wnTabCommits').classList.toggle('hidden', tab !== 'commits');
+        }
+
+        function openWhatsNewModal() {
+            document.getElementById('whatsNewModal').classList.remove('hidden');
+            if (_latestPlatformVersion) {
+                localStorage.setItem('eltarshoubi_seen_release', _latestPlatformVersion);
+                const badge = document.getElementById('whatsNewBadge');
+                if (badge) badge.classList.add('hidden');
+            }
+            if (!_whatsNewData) loadPlatformUpdates(true);
+        }
+
+        function closeWhatsNewModal() {
+            document.getElementById('whatsNewModal').classList.add('hidden');
+        }
+
+        function renderWhatsNewContent(data) {
+            const fWrap = document.getElementById('wnTabFeatures');
+            const cWrap = document.getElementById('wnTabCommits');
+            if (!fWrap || !cWrap) return;
+
+            const features = data.features || [];
+            fWrap.innerHTML = features.map(f => `
+                <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5 text-right">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">${f.badge || 'جديد'}</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">${f.category}</span>
+                            <span class="text-[10px] font-mono text-slate-400">${f.date}</span>
+                        </div>
+                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200" dir="ltr">${f.whereToFind}</span>
+                    </div>
+                    <h4 class="text-sm font-black text-slate-900 dark:text-white">${f.title}</h4>
+                    <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">${f.summary}</p>
+                    <ul class="space-y-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300">
+                        ${(f.steps || []).map(s => `<li class="flex items-start gap-2"><i class="fas fa-check-circle text-emerald-500 mt-0.5 shrink-0"></i><span>${s}</span></li>`).join('')}
+                    </ul>
+                </div>
+            `).join('');
+
+            const commits = data.commits || [];
+            cWrap.innerHTML = commits.length === 0
+                ? '<div class="py-8 text-center text-xs text-slate-400">تعذر جلب سجل GitHub حالياً.</div>'
+                : commits.map(c => `
+                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-center justify-between gap-3 text-xs">
+                        <div class="min-w-0 flex-1">
+                            <span class="font-mono font-black text-indigo-600 mr-2">${c.sha}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-100">${c.message}</span>
+                        </div>
+                        <div class="text-[10px] font-mono text-slate-400 shrink-0">${c.date}</div>
+                    </div>
+                `).join('');
+        }
+
+        async function loadPlatformUpdates(renderNow) {
+            try {
+                const res = await fetch('/Admin/GetPlatformUpdates');
+                if (!res.ok) return;
+                const data = await res.json();
+                _whatsNewData = data;
+                _latestPlatformVersion = data.latestVersion || '';
+                const seen = localStorage.getItem('eltarshoubi_seen_release');
+                const badge = document.getElementById('whatsNewBadge');
+                if (_latestPlatformVersion && seen !== _latestPlatformVersion) {
+                    if (badge) badge.classList.remove('hidden');
+                    if (typeof showToast === 'function' && !sessionStorage.getItem('wn_toast_shown')) {
+                        sessionStorage.setItem('wn_toast_shown', '1');
+                        showToast('تمت إضافة مميزات وتحديثات جديدة على المنصة! اضغط على "What\'s New" بالأعلى للتفاصيل.', 'info', 'تحديثات جديدة متاحة');
+                    }
+                }
+                if (renderNow) renderWhatsNewContent(data);
+            } catch { }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            loadPlatformUpdates(false);
+        });
+    </script>
 
     @RenderSection("Scripts", required: false)
 </body>

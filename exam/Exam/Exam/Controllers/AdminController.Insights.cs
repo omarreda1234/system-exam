@@ -5,6 +5,8 @@ using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace Exam.Controllers
@@ -684,6 +686,138 @@ namespace Exam.Controllers
             }).ToList();
 
             return Json(list);
+        }
+
+        private static DateTime _githubCommitsCachedAt = DateTime.MinValue;
+        private static List<object> _githubCommitsCache = new();
+
+        [HttpGet("Admin/GetPlatformUpdates")]
+        public async Task<IActionResult> GetPlatformUpdates()
+        {
+            const string latestVersion = "2026.12.27-1";
+
+            var features = new[]
+            {
+                new
+                {
+                    version = "2026.12.27-1",
+                    date = "2026-12-27",
+                    badge = "جديد",
+                    category = "Wave Assignments & Analytics",
+                    title = "فلاتر متقدمة في جدول الـ Assignments",
+                    whereToFind = "Wave Management → Wave Assignments",
+                    summary = "إمكانية فلترة كل التكليفات بسرعة ودقة من أعلى الجدول.",
+                    steps = new[]
+                    {
+                        "اختر الويف (Wave) أو اتركه على All Waves.",
+                        "اختر الدور (Role): صيادلة فقط، مساعدين فقط، أو مشترك (Both).",
+                        "اختر الكاتيجوري (Medical / Cosmo) وسيتم تحديث قائمة التوبيكات تلقائياً.",
+                        "اختر التوبيك أو اضغط Reset Filters لإلغاء كل الفلاتر."
+                    }
+                },
+                new
+                {
+                    version = "2026.12.27-1",
+                    date = "2026-12-27",
+                    badge = "جديد",
+                    category = "Reporting & Excel",
+                    title = "كشف درجات تكليفات الويف وتصدير Excel احترافي (Wave Gradebook)",
+                    whereToFind = "Wave Assignments → زرار Wave Gradebook (تقرير درجات الويف)",
+                    summary = "تقرير مجمّع يعرض درجات كل متدرب في جميع تكليفات الويف في مكان واحد.",
+                    steps = new[]
+                    {
+                        "اضغط على زرار Wave Gradebook واختر الويف المطلوب.",
+                        "شاهد درجة كل متدرب في كل Assignment، عدد التكليفات المكتملة، المجموع، والنسبة المئوية %.",
+                        "اضغط Export Professional Excel لتحميل شيت Excel منسق بالألوان مع تجميد العناوين وملخص المتوسطات."
+                    }
+                },
+                new
+                {
+                    version = "2026.12.27-1",
+                    date = "2026-12-27",
+                    badge = "جديد",
+                    category = "Management Insights",
+                    title = "لوحة أداء الفروع وتنبيهات المتأخرين + تقرير نقاط الضعف",
+                    whereToFind = "Wave Assignments → زرار Insights & Leaderboard",
+                    summary = "متابعة ترتيب الفروع، معرفة المتدربين المتأخرين، واكتشاف أصعب الأسئلة والمواد الفعالة.",
+                    steps = new[]
+                    {
+                        "تاب Branch Leaderboard: يعرض ترتيب الفروع حسب نسبة إنجاز التكليفات ومتوسط الدرجات.",
+                        "قائمة المتأخرين + زرار نسخ رسالة واتساب جاهزة لتذكير الزملاء بتسليم التكليفات المتبقية.",
+                        "تاب Drug & Question Weakness: يوضح أكثر الأسئلة والمواد الفعالة التي يخطئ فيها المتدربون مع نسبة الخطأ."
+                    }
+                },
+                new
+                {
+                    version = "2026.12.27-1",
+                    date = "2026-12-27",
+                    badge = "ميزة",
+                    category = "Timed Access",
+                    title = "الروابط المؤقتة (Expiring Links) + QR Code للكويزات",
+                    whereToFind = "Wave Quizzes → أيقونة الرابط 🔗 أو زرار Expiring Link",
+                    summary = "إنشاء رابط مباشر للكويز يعمل لفترة محددة فقط وينتهي تلقائياً بعد التاريخ والساعة المحددة.",
+                    steps = new[]
+                    {
+                        "اختر الكويز وحدد تاريخ وساعة الانتهاء.",
+                        "اضغط إنشاء ونسخ الرابط ليظهر الرابط المختصر (/go/...) ومعه QR Code جاهز للمشاركة."
+                    }
+                },
+                new
+                {
+                    version = "2026.12.26-1",
+                    date = "2026-12-26",
+                    badge = "ميزة",
+                    category = "Anti-Copying & UX",
+                    title = "منع تكرار الصنف بين الزملاء + كارت Dynamics 365 + تنقل Previous/Next",
+                    whereToFind = "Waves / Wave Assignments / صفحة مراجعة إجابات المتدرب",
+                    summary = "تطوير تجربة المراجعة ومنع نقل نفس الأصناف بين المتدربين.",
+                    steps = new[]
+                    {
+                        "في Type 1 و Type 3: لا يُسمح باختيار صنف سبق اختياره من زميل آخر في نفس الفرع أو أي فرع آخر.",
+                        "اضغط Double-Click على أي صف في Waves أو Assignments لفتح كارت التفاصيل مع أزرار Previous و Next.",
+                        "في صفحة نتيجة المتدرب للأدمن: تظهر بيانات الصنف الكاملة مع أزرار Previous/Next للتنقل بين المتدربين."
+                    }
+                }
+            };
+
+            if ((DateTime.UtcNow - _githubCommitsCachedAt).TotalMinutes > 10 || !_githubCommitsCache.Any())
+            {
+                try
+                {
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("EltarshoubiExamAdmin/1.0");
+                    var jsonStr = await http.GetStringAsync("https://api.github.com/repos/omarreda1234/system-exam/commits?per_page=10");
+                    using var doc = JsonDocument.Parse(jsonStr);
+                    var parsed = new List<object>();
+                    foreach (var el in doc.RootElement.EnumerateArray())
+                    {
+                        string sha = el.GetProperty("sha").GetString() ?? "";
+                        var commitObj = el.GetProperty("commit");
+                        string msg = commitObj.GetProperty("message").GetString() ?? "";
+                        var authorObj = commitObj.GetProperty("author");
+                        string author = authorObj.GetProperty("name").GetString() ?? "";
+                        string dateStr = authorObj.GetProperty("date").GetString() ?? "";
+                        if (DateTime.TryParse(dateStr, out var dt)) dateStr = dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                        parsed.Add(new
+                        {
+                            sha = sha.Length > 7 ? sha.Substring(0, 7) : sha,
+                            message = msg,
+                            author,
+                            date = dateStr
+                        });
+                    }
+                    _githubCommitsCache = parsed;
+                    _githubCommitsCachedAt = DateTime.UtcNow;
+                }
+                catch { }
+            }
+
+            return Json(new
+            {
+                latestVersion,
+                features,
+                commits = _githubCommitsCache
+            });
         }
     }
 
