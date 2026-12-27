@@ -843,12 +843,46 @@ END;");
                 }
             }
 
+            int? prevAttemptId = null;
+            int? nextAttemptId = null;
+            int attemptPos = 0;
+            int totalCompletedAttempts = 0;
+            if (isAdmin)
+            {
+                var orderedAttemptIds = (await conn.QueryAsync<int>(@"
+                    WITH LatestCompleted AS (
+                        SELECT sa.Id, sa.UserId,
+                               ROW_NUMBER() OVER (PARTITION BY sa.UserId ORDER BY sa.Id DESC) AS rn
+                        FROM dbo.StudentAssignmentAttempts sa WITH (NOLOCK)
+                        WHERE sa.AssignmentId = @AssignmentId AND sa.Status = 'Completed'
+                    )
+                    SELECT lc.Id
+                    FROM LatestCompleted lc
+                    INNER JOIN dbo.AspNetUsers u WITH (NOLOCK) ON lc.UserId = u.Id
+                    WHERE lc.rn = 1
+                    ORDER BY u.FullName, lc.Id DESC",
+                    new { AssignmentId = (int)attempt.AssignmentId })).ToList();
+
+                totalCompletedAttempts = orderedAttemptIds.Count;
+                int idx = orderedAttemptIds.IndexOf(id);
+                if (idx >= 0)
+                {
+                    attemptPos = idx + 1;
+                    if (idx > 0) prevAttemptId = orderedAttemptIds[idx - 1];
+                    if (idx < orderedAttemptIds.Count - 1) nextAttemptId = orderedAttemptIds[idx + 1];
+                }
+            }
+
             ViewBag.Attempt = attempt;
             ViewBag.StudentRole = studentRole;
             ViewBag.IsAdmin = isAdmin;
             ViewBag.CurrentUserId = userId;
             ViewBag.ItemMap = itemMap;
             ViewBag.AdminItemDetails = adminItemDetails;
+            ViewBag.PrevAttemptId = prevAttemptId;
+            ViewBag.NextAttemptId = nextAttemptId;
+            ViewBag.AttemptPos = attemptPos;
+            ViewBag.TotalCompletedAttempts = totalCompletedAttempts;
 
             return View(details);
         }

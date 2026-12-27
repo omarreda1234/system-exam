@@ -10619,7 +10619,7 @@ ORDER BY U.UserName ASC";
         {
             ViewBag.Title = "Wave Assignments";
             using var conn = new SqlConnection(_connectionString);
-            var waves = await conn.QueryAsync<dynamic>("SELECT Id, WaveName FROM dbo.TrainingWaves ORDER BY Id DESC");
+            var waves = await conn.QueryAsync<dynamic>("SELECT Id, WaveName FROM dbo.TrainingWaves WITH (NOLOCK) ORDER BY Id DESC");
             ViewBag.Waves = waves;
             return View();
         }
@@ -10917,18 +10917,18 @@ ORDER BY U.UserName ASC";
 
             string countQuery = $@"
                 SELECT COUNT(1) 
-                FROM dbo.Assignments a 
-                INNER JOIN dbo.TrainingWaves w ON a.WaveId = w.Id
+                FROM dbo.Assignments a WITH (NOLOCK)
+                INNER JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
                 {searchFilter}";
 
-            int recordsTotal = await conn.ExecuteScalarAsync<int>("SELECT COUNT(1) FROM dbo.Assignments");
+            int recordsTotal = await conn.ExecuteScalarAsync<int>("SELECT COUNT(1) FROM dbo.Assignments WITH (NOLOCK)");
             int recordsFiltered = await conn.ExecuteScalarAsync<int>(countQuery, parameters);
 
             string dataQuery = $@"
                 SELECT a.Id, a.Title, w.WaveName, a.PharmacistMaxScore, a.AssistantMaxScore, 
                        a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt
-                FROM dbo.Assignments a
-                INNER JOIN dbo.TrainingWaves w ON a.WaveId = w.Id
+                FROM dbo.Assignments a WITH (NOLOCK)
+                INNER JOIN dbo.TrainingWaves w WITH (NOLOCK) ON a.WaveId = w.Id
                 {searchFilter}
                 ORDER BY a.Id DESC
                 OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
@@ -10962,7 +10962,7 @@ ORDER BY U.UserName ASC";
         public async Task<IActionResult> GetAppCategories()
         {
             using var conn = new SqlConnection(_connectionString);
-            var categories = await conn.QueryAsync<dynamic>("SELECT DISTINCT Categories AS categories, Groups AS groups, Subcategories AS subcategories FROM dbo.[App Categories ] ORDER BY categories, groups, subcategories");
+            var categories = await conn.QueryAsync<dynamic>("SELECT DISTINCT Categories AS categories, Groups AS groups, Subcategories AS subcategories FROM dbo.[App Categories ] WITH (NOLOCK) ORDER BY categories, groups, subcategories");
             return Json(categories);
         }
 

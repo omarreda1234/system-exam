@@ -85,14 +85,52 @@
 }
 
 <div class="max-w-4xl mx-auto px-6 py-12">
-    <!-- Header Back Button -->
-    <div class="flex items-center justify-between mb-8">
-        <a href="@(ViewBag.IsAdmin == true ? Url.Action("Assignments", "Admin") : Url.Action("Profile", "Home", new { tab = "assignments" }))" class="text-xs font-black text-slate-400 hover:text-brand-600 transition-colors uppercase tracking-widest flex items-center gap-2">
-            <i class="fas fa-arrow-left"></i> @(ViewBag.IsAdmin == true ? "Back to Admin Assignments" : "العودة إلى تكليفاتي (My Profile)")
+    <!-- Header Back Button & Admin Prev/Next Navigation -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+        <a href="@(ViewBag.IsAdmin == true ? Url.Action("Assignments", "Admin") : Url.Action("Profile", "Home", new { tab = "assignments" }))" class="text-xs font-black text-slate-500 hover:text-brand-600 transition-colors uppercase tracking-widest flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs">
+            <i class="fas fa-arrow-left"></i> @(ViewBag.IsAdmin == true ? "Back to All Assignments" : "العودة إلى تكليفاتي (My Profile)")
         </a>
-        <span class="text-xs font-bold text-slate-500">
-            المتدرب: <strong class="text-slate-800 font-bold">@attempt.StudentName</strong>
-        </span>
+
+        <div class="flex flex-wrap items-center gap-3">
+            @if (ViewBag.IsAdmin == true && (int)(ViewBag.TotalCompletedAttempts ?? 0) > 0)
+            {
+                int? prevId = ViewBag.PrevAttemptId as int?;
+                int? nextId = ViewBag.NextAttemptId as int?;
+                int pos = (int)(ViewBag.AttemptPos ?? 0);
+                int total = (int)(ViewBag.TotalCompletedAttempts ?? 0);
+
+                <div class="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-xs">
+                    @if (prevId.HasValue)
+                    {
+                        <a id="btnPrevTraineeResult" href="@Url.Action("Result", "Assignments", new { id = prevId.Value })" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition-all" title="Previous Trainee (Left Arrow)">
+                            <i class="fas fa-chevron-left text-[10px]"></i> Previous
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 flex items-center gap-1.5 cursor-not-allowed">
+                            <i class="fas fa-chevron-left text-[10px]"></i> Previous
+                        </span>
+                    }
+                    <span class="px-2.5 text-[11px] font-mono font-black text-slate-500 border-x border-slate-200">@pos / @total</span>
+                    @if (nextId.HasValue)
+                    {
+                        <a id="btnNextTraineeResult" href="@Url.Action("Result", "Assignments", new { id = nextId.Value })" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition-all" title="Next Trainee (Right Arrow)">
+                            Next <i class="fas fa-chevron-right text-[10px]"></i>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 flex items-center gap-1.5 cursor-not-allowed">
+                            Next <i class="fas fa-chevron-right text-[10px]"></i>
+                        </span>
+                    }
+                </div>
+            }
+            <span class="text-xs font-bold text-slate-500">
+                المتدرب: <strong class="text-slate-800 font-bold">@attempt.StudentName</strong>
+            </span>
+        </div>
     </div>
 
     <!-- Results Overview Card -->
