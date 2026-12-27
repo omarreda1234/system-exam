@@ -2705,7 +2705,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                 bool requiresFullSync = missingNewFieldsCount > 1000;
 
                 var lastSyncDate = requiresFullSync ? (DateTime?)null : await localConn.QueryFirstOrDefaultAsync<DateTime?>(
-                    "SELECT MAX([Last Date Modified]) FROM dbo.Items WHERE [Block Reason] IS NOT NULL"
+                    "SELECT MAX([Last Date Modified]) FROM dbo.Items WHERE [Block Reason] IS NOT NULL AND [Last Date Modified] <= GETDATE()"
                 );
 
                 // 2. Query data from live database using SqlDataReader (stream directly)
