@@ -638,30 +638,68 @@
                 $('#quickFilterVal').attr('placeholder', ph);
             }
 
-            // Sync Button Action with SweetAlert2 password authorization
+            // Sync Button Action with SweetAlert2 password authorization & date range
             $('#btnSync').on('click', function () {
+                const fmtDate = (daysAgo) => {
+                    const d = new Date();
+                    d.setDate(d.getDate() - daysAgo);
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
+                };
+
                 Swal.fire({
                     title: 'Live Database Sync',
-                    text: 'Enter administrator authorization passcode:',
-                    input: 'password',
-                    inputPlaceholder: '••••••',
-                    inputAttributes: {
-                        autocapitalize: 'off',
-                        autocorrect: 'off',
-                        autocomplete: 'new-password'
-                    },
+                    html: `
+                        <div class="text-right space-y-3" dir="rtl">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1.5">سحب التعديلات بدءاً من تاريخ:</label>
+                                <div class="flex flex-wrap gap-1.5 mb-2">
+                                    <button type="button" class="sync-date-preset px-2.5 py-1 rounded-lg text-[11px] font-bold border border-emerald-500 bg-emerald-50 text-emerald-700" data-val="">تلقائي (آخر Sync)</button>
+                                    <button type="button" class="sync-date-preset px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700" data-val="${fmtDate(0)}">اليوم</button>
+                                    <button type="button" class="sync-date-preset px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700" data-val="${fmtDate(1)}">منذ أمس</button>
+                                    <button type="button" class="sync-date-preset px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700" data-val="${fmtDate(2)}">منذ أول أمس</button>
+                                    <button type="button" class="sync-date-preset px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700" data-val="${fmtDate(7)}">آخر 7 أيام</button>
+                                </div>
+                                <input id="syncFromDateInput" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-600" dir="ltr" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">كلمة مرور التأكيد (Authorization Passcode):</label>
+                                <input id="syncPasscodeInput" type="password" autocomplete="new-password" placeholder="••••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-600" dir="ltr" />
+                            </div>
+                        </div>
+                    `,
                     showCancelButton: true,
                     confirmButtonText: '<i class="fas fa-cloud-download-alt mr-2"></i> Authorize & Sync',
                     confirmButtonColor: '#2a766f',
                     cancelButtonColor: '#64748b',
                     showLoaderOnConfirm: true,
-                    preConfirm: (password) => {
+                    didOpen: () => {
+                        const $dateInput = $('#syncFromDateInput');
+                        $('.sync-date-preset').on('click', function () {
+                            $('.sync-date-preset').removeClass('border-emerald-500 bg-emerald-50 text-emerald-700').addClass('border-slate-200 bg-slate-50 text-slate-700');
+                            $(this).removeClass('border-slate-200 bg-slate-50 text-slate-700').addClass('border-emerald-500 bg-emerald-50 text-emerald-700');
+                            $dateInput.val($(this).data('val') || '');
+                        });
+                        $dateInput.on('change', function () {
+                            $('.sync-date-preset').removeClass('border-emerald-500 bg-emerald-50 text-emerald-700').addClass('border-slate-200 bg-slate-50 text-slate-700');
+                        });
+                        $('#syncPasscodeInput').focus();
+                    },
+                    preConfirm: () => {
+                        const password = ($('#syncPasscodeInput').val() || '').trim();
+                        const fromDate = ($('#syncFromDateInput').val() || '').trim();
+                        if (!password) {
+                            Swal.showValidationMessage('يرجى إدخال كلمة المرور');
+                            return false;
+                        }
                         return fetch('/Admin/SyncItems', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json'
                             },
-                            body: JSON.stringify({ password: password })
+                            body: JSON.stringify({ password: password, fromDate: fromDate || null })
                         })
                         .then(response => {
                             if (!response.ok) {

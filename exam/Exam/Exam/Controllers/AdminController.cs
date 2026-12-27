@@ -2681,9 +2681,15 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
         }
 
 
+        public class SyncItemsRequest
+        {
+            public string Password { get; set; } = "";
+            public string? FromDate { get; set; }
+        }
+
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> SyncItems([FromBody] SyncRequest request)
+        public async Task<IActionResult> SyncItems([FromBody] SyncItemsRequest request)
         {
             if (request == null || request.Password != "123456")
             {
@@ -2704,9 +2710,21 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
 
                 bool requiresFullSync = missingNewFieldsCount > 1000;
 
-                var lastSyncDate = requiresFullSync ? (DateTime?)null : await localConn.QueryFirstOrDefaultAsync<DateTime?>(
-                    "SELECT MAX([Last Date Modified]) FROM dbo.Items WHERE [Block Reason] IS NOT NULL AND [Last Date Modified] <= GETDATE()"
-                );
+                DateTime? lastSyncDate = null;
+                if (!requiresFullSync)
+                {
+                    if (!string.IsNullOrWhiteSpace(request.FromDate) &&
+                        DateTime.TryParse(request.FromDate.Trim(), out var customFromDate))
+                    {
+                        lastSyncDate = customFromDate.Date;
+                    }
+                    else
+                    {
+                        lastSyncDate = await localConn.QueryFirstOrDefaultAsync<DateTime?>(
+                            "SELECT MAX([Last Date Modified]) FROM dbo.Items WHERE [Block Reason] IS NOT NULL AND [Last Date Modified] <= GETDATE()"
+                        );
+                    }
+                }
 
                 // 2. Query data from live database using SqlDataReader (stream directly)
                 string selectQuery = @"
