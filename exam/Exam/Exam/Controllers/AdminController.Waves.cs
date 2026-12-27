@@ -2563,8 +2563,6 @@ Eltarshoubi Training Academy Team";
             if (wave == null) return NotFound(new { message = "Wave not found." });
 
             var users = (await _examService.GetUsersByWaveIdAsync(waveId))
-                .Where(u => !string.Equals(u.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase)
-                         && !string.Equals(u.ApprovalStatus, "Replaced", StringComparison.OrdinalIgnoreCase))
                 .Select(u => new
                 {
                     id = u.Id,

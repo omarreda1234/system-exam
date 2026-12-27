@@ -2710,9 +2710,12 @@ Eltarshoubi Training Academy Team`
                 }
                 filtered.forEach(t => {
                     const st = (t.approvalStatus || 'Approved');
-                    const stClass = st.toLowerCase() === 'approved'
+                    const stLower = st.toLowerCase();
+                    const stClass = stLower === 'approved'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-amber-50 text-amber-700 border-amber-200';
+                        : (stLower === 'rejected' || stLower === 'replaced')
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200';
                     const $tr = $(`
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td class="py-2.5 px-4 font-mono font-bold text-brand-600"></td>
