@@ -349,8 +349,56 @@ END;");
             return View(list);
         }
 
+        [HttpGet("go/{token}")]
+        public async Task<IActionResult> TimedAccessEntry(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                ViewBag.Reason = "الرابط غير صالح.";
+                return View("~/Views/Home/LinkExpired.cshtml");
+            }
+
+            using var conn = new SqlConnection(_connectionString);
+            var link = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                IF OBJECT_ID('dbo.TimedAccessLinks', 'U') IS NOT NULL
+                BEGIN
+                    SELECT TOP 1 Id, Token, TargetType, TargetId, Title, ExpiresAt, IsRevoked
+                    FROM dbo.TimedAccessLinks WITH (NOLOCK)
+                    WHERE Token = @Token
+                END", new { Token = token.Trim() });
+
+            if (link == null)
+            {
+                ViewBag.Reason = "هذا الرابط غير موجود أو غير صالح.";
+                return View("~/Views/Home/LinkExpired.cshtml");
+            }
+
+            DateTime expiresAt = (DateTime)link.ExpiresAt;
+            bool isRevoked = link.IsRevoked != null && (bool)link.IsRevoked;
+
+            if (isRevoked || DateTime.Now > expiresAt)
+            {
+                ViewBag.Reason = isRevoked
+                    ? "تم إلغاء هذا الرابط من قبل الإدارة."
+                    : "انتهت صلاحية هذا الرابط ولا يمكن استخدامه بعد الموعد المحدد.";
+                ViewBag.ExpiresAtText = expiresAt.ToString("yyyy-MM-dd HH:mm");
+                return View("~/Views/Home/LinkExpired.cshtml");
+            }
+
+            string targetType = ((string)(link.TargetType ?? "")).Trim();
+            int targetId = (int)link.TargetId;
+
+            if (string.Equals(targetType, "Quiz", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(targetType, "Exam", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("Start", "Exams", new { id = targetId, accessToken = token.Trim() });
+            }
+
+            return RedirectToAction("Take", "Assignments", new { id = targetId, accessToken = token.Trim() });
+        }
+
         [HttpGet("Assignments/Take/{id}")]
-        public async Task<IActionResult> Take(int id)
+        public async Task<IActionResult> Take(int id, string? accessToken = null)
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return Challenge();
@@ -383,8 +431,24 @@ END;");
                 }
             }
 
+            DateTime? validLinkExpiresAt = null;
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                validLinkExpiresAt = await conn.QueryFirstOrDefaultAsync<DateTime?>(@"
+                    IF OBJECT_ID('dbo.TimedAccessLinks', 'U') IS NOT NULL
+                    BEGIN
+                        SELECT TOP 1 ExpiresAt
+                        FROM dbo.TimedAccessLinks WITH (NOLOCK)
+                        WHERE Token = @Token
+                          AND TargetType = 'Assignment'
+                          AND TargetId = @TargetId
+                          AND ISNULL(IsRevoked, 0) = 0
+                          AND ExpiresAt >= GETDATE()
+                    END", new { Token = accessToken.Trim(), TargetId = id });
+            }
+
             var now = DateTime.Now;
-            if (now < (DateTime)assignment.ScheduledStartTime || now > (DateTime)assignment.ScheduledEndTime)
+            if (!validLinkExpiresAt.HasValue && (now < (DateTime)assignment.ScheduledStartTime || now > (DateTime)assignment.ScheduledEndTime))
             {
                 TempData["ErrorMessage"] = "Sorry, this assignment is currently unavailable.";
                 return RedirectToAction("Index");

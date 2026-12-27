@@ -1,0 +1,30 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Link Expired";
+    string reason = ViewBag.Reason as string ?? "انتهت صلاحية هذا الرابط أو تم إلغاؤه.";
+    string? expiresAtText = ViewBag.ExpiresAtText as string;
+}
+
+<div class="min-h-[70vh] flex items-center justify-center px-6 py-16">
+    <div class="max-w-lg w-full bg-white border border-slate-200 rounded-[32px] p-10 shadow-xl text-center space-y-6">
+        <div class="w-20 h-20 rounded-3xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto text-3xl shadow-sm">
+            <i class="fas fa-hourglass-end"></i>
+        </div>
+
+        <div class="space-y-2">
+            <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase tracking-widest">Access Link Unavailable</span>
+            <h1 class="text-2xl font-black text-slate-900 mt-2">انتهت صلاحية الرابط</h1>
+            <p class="text-sm font-semibold text-slate-600 leading-relaxed" dir="rtl">@reason</p>
+            @if (!string.IsNullOrWhiteSpace(expiresAtText))
+            {
+                <p class="text-xs font-mono font-bold text-slate-400">Expiration Time: @expiresAtText</p>
+            }
+        </div>
+
+        <div class="pt-2">
+            <a href="@Url.Action("Profile", "Home")" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-widest transition-all shadow-md">
+                <i class="fas fa-home"></i> العودة إلى حسابي (My Profile)
+            </a>
+        </div>
+    </div>
+</div>

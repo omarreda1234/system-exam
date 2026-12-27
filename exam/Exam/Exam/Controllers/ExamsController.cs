@@ -281,7 +281,7 @@ namespace Exam.Controllers
 
         [HttpGet]
         [Authorize]
-        public async Task<IActionResult> Start(int id, int? examId = null)
+        public async Task<IActionResult> Start(int id, int? examId = null, string? accessToken = null)
         {
             if (id <= 0 && examId.HasValue)
             {
@@ -323,9 +323,11 @@ namespace Exam.Controllers
             }
 
             var now = DateTime.Now;
+            bool hasValidTimedLink = !string.IsNullOrWhiteSpace(accessToken)
+                && await _examService.IsValidTimedAccessTokenAsync(accessToken, "Quiz", id);
             
             // التحقق من تاريخ الامتحان
-            if (now < allowedStart || now > allowedEnd)
+            if (!hasValidTimedLink && (now < allowedStart || now > allowedEnd))
             {
                 TempData["ErrorMessage"] = $"عذراً، هذا الامتحان غير متاح حالياً. الموعد المسموح: من {allowedStart:yyyy/MM/dd HH:mm} إلى {allowedEnd:yyyy/MM/dd HH:mm}";
                 return RedirectToAction("Index", "Home");

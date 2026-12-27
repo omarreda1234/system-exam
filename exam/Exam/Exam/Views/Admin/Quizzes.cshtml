@@ -48,6 +48,11 @@
                 <i class="fas fa-file-excel"></i>
                 <span>Upload Questions Sheet (رفع شيت أسئلة)</span>
             </button>
+            <button type="button" onclick="openQuizTimedLinkModal(0, '')"
+                    class="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer">
+                <i class="fas fa-link"></i>
+                <span>Expiring Link (رابط مؤقت)</span>
+            </button>
             <button type="button" onclick="switchMainTab('automation')"
                     class="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/20 transition-all flex items-center gap-2 cursor-pointer">
                 <i class="fas fa-bolt"></i>
@@ -270,7 +275,12 @@
                                                 <span>@q.AssignedStudentsCount Assigned</span>
                                             </button>
                                             <div class="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
-                                                <button type="button" onclick="openAttemptsModal(@q.Id, '@q.Title')"
+                                                <button type="button" onclick="openQuizTimedLinkModal(@q.Id, '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode((string)q.Title))')"
+                                                    title="Generate Expiring Access Link (رابط مؤقت)"
+                                                    class="p-2 rounded-xl text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-all cursor-pointer">
+                                                <i class="fas fa-link text-xs"></i>
+                                            </button>
+                                            <button type="button" onclick="openAttemptsModal(@q.Id, '@q.Title')"
                                                         class="text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline cursor-pointer">
                                                     @q.CompletedAttemptsCount Completed
                                                 </button>
@@ -306,6 +316,11 @@
                                                     title="View Assigned Trainees"
                                                     class="p-2 rounded-xl text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-all cursor-pointer">
                                                 <i class="fas fa-users text-xs"></i>
+                                            </button>
+                                            <button type="button" onclick="openQuizTimedLinkModal(@q.Id, '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode((string)q.Title))')"
+                                                    title="Generate Expiring Access Link (رابط مؤقت)"
+                                                    class="p-2 rounded-xl text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-all cursor-pointer">
+                                                <i class="fas fa-link text-xs"></i>
                                             </button>
                                             <button type="button" onclick="openAttemptsModal(@q.Id, '@q.Title')"
                                                     title="View Trainee Results"
@@ -2062,6 +2077,66 @@
             } catch (err) {
                 Swal.fire({ icon: 'error', title: 'Connection Error', text: err.message });
             }
+        }
+
+        async function openQuizTimedLinkModal(quizId, quizTitle) {
+            const d = new Date(Date.now() + 60 * 60000);
+            const pad = n => String(n).padStart(2, '0');
+            const defaultExp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+            let targetOptionsHtml = '';
+            try {
+                const res = await fetch('/Admin/GetTimedLinkTargets?targetType=Quiz');
+                const items = await res.json();
+                targetOptionsHtml = (items || []).map(it =>
+                    `<option value="${it.id}" ${it.id === quizId ? 'selected' : ''}>${it.title}${it.waveName ? ' (' + it.waveName + ')' : ''}</option>`
+                ).join('');
+            } catch { }
+
+            await Swal.fire({
+                title: 'رابط مؤقت للكويز (Expiring Link)',
+                html: `
+                    <div class="text-right space-y-3" dir="rtl">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">اختر الكويز:</label>
+                            <select id="qlTargetId" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">${targetOptionsHtml}</select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">تاريخ وساعة انتهاء الصلاحية:</label>
+                            <input type="datetime-local" id="qlExpiresAt" value="${defaultExp}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" dir="ltr" />
+                        </div>
+                    </div>
+                `,
+                confirmButtonText: 'إنشاء ونسخ الرابط',
+                showCancelButton: true,
+                cancelButtonText: 'إلغاء',
+                confirmButtonColor: '#f59e0b',
+                preConfirm: async () => {
+                    const tid = parseInt(document.getElementById('qlTargetId').value || '0', 10);
+                    const exp = document.getElementById('qlExpiresAt').value;
+                    if (!tid || !exp) { Swal.showValidationMessage('يرجى اختيار الكويز وتاريخ الانتهاء'); return false; }
+                    const r = await fetch('/Admin/CreateTimedAccessLink', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ targetType: 'Quiz', targetId: tid, expiresAt: exp, title: quizTitle || '' })
+                    });
+                    const data = await r.json();
+                    if (!data.success) { Swal.showValidationMessage(data.message || 'تعذر إنشاء الرابط'); return false; }
+                    return data;
+                }
+            }).then(result => {
+                if (result.isConfirmed && result.value) {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(result.value.url);
+                    }
+                    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(result.value.url);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'تم إنشاء ونسخ الرابط المؤقت',
+                        html: `<div class="flex flex-col items-center gap-3"><img src="${qrUrl}" alt="QR" class="w-40 h-40 rounded-xl border border-slate-200 p-1 bg-white" /><div class="text-xs font-mono bg-slate-100 p-3 rounded-xl select-all break-all w-full">${result.value.url}</div><p class="text-xs text-slate-500">ينتهي في: ${result.value.expiresAt}</p></div>`
+                    });
+                }
+            });
         }
     </script>
 }

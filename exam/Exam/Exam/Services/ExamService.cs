@@ -850,6 +850,24 @@ namespace Exam.Services
             return await GetWaveAggregateResultsBatchAsync(new[] { waveId });
         }
 
+        public async Task<bool> IsValidTimedAccessTokenAsync(string token, string targetType, int targetId)
+        {
+            if (string.IsNullOrWhiteSpace(token) || targetId <= 0) return false;
+            using var conn = new SqlConnection(_connectionString);
+            var exp = await conn.QueryFirstOrDefaultAsync<DateTime?>(@"
+                IF OBJECT_ID('dbo.TimedAccessLinks', 'U') IS NOT NULL
+                BEGIN
+                    SELECT TOP 1 ExpiresAt
+                    FROM dbo.TimedAccessLinks WITH (NOLOCK)
+                    WHERE Token = @Token
+                      AND TargetType IN (@TargetType, 'Exam')
+                      AND TargetId = @TargetId
+                      AND ISNULL(IsRevoked, 0) = 0
+                      AND ExpiresAt >= GETDATE()
+                END", new { Token = token.Trim(), TargetType = targetType, TargetId = targetId });
+            return exp.HasValue;
+        }
+
         public async Task<IEnumerable<Exam.DTOs.WaveStudentResultDto>> GetWaveAggregateResultsBatchAsync(IEnumerable<int> waveIds)
         {
             var wIds = waveIds?.Distinct().Where(id => id > 0).ToList() ?? new List<int>();

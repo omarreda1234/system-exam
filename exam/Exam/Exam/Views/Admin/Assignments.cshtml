@@ -17,7 +17,16 @@
             </div>
         </div>
         
-        <div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="openWaveInsightsModal()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-5 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
+                <i class="fas fa-chart-line"></i> Insights & Leaderboard
+            </button>
+            <button type="button" onclick="openWaveGradebookModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-5 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
+                <i class="fas fa-table"></i> Wave Gradebook (تقرير درجات الويف)
+            </button>
+            <button type="button" onclick="openTimedLinkModal('Assignment', 0)" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-5 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
+                <i class="fas fa-link"></i> Expiring Link (رابط مؤقت)
+            </button>
             <button id="btnCreateAssignment" class="bg-brand-600 hover:bg-brand-700 dark:bg-brand-500/20 dark:hover:bg-brand-500/30 text-white dark:text-brand-400 px-6 py-3 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-2">
                 <i class="fas fa-plus"></i> New Assignment
             </button>
@@ -413,6 +422,178 @@
     </div>
 </div>
 
+<!-- Academy Insights: Branch Leaderboard & Weakness Analytics Modal -->
+<div id="waveInsightsModal" class="fixed inset-0 z-[75] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-6xl max-h-[92vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm"><i class="fas fa-chart-line"></i></div>
+                <div>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Branch Leaderboard & Training Weakness Analytics</h3>
+                    <p class="text-xs text-slate-500">ترتيب الفروع، تنبيهات المتأخرين، وأكثر الأسئلة والمواد الفعالة التي يخطئ فيها المتدربون</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <select id="wiWaveSelect" onchange="loadWaveInsights()" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold outline-none focus:border-indigo-500">
+                    @foreach (var w in waves)
+                    {
+                        <option value="@w.Id">@w.WaveName</option>
+                    }
+                </select>
+                <button type="button" onclick="closeWaveInsightsModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+
+        <div class="px-6 pt-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+            <button type="button" data-wi-tab="branches" onclick="switchWaveInsightsTab('branches')" class="wi-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-indigo-600 text-indigo-600 flex items-center gap-2">
+                <i class="fas fa-trophy"></i> Branch Leaderboard & Overdue Alerts
+            </button>
+            <button type="button" data-wi-tab="weakness" onclick="switchWaveInsightsTab('weakness')" class="wi-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+                <i class="fas fa-exclamation-triangle"></i> Drug & Question Weakness Report
+            </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-1 space-y-5">
+            <div id="wiTabBranches" class="wi-tab-panel space-y-5">
+                <div id="wiLeaderboardContainer" class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"></div>
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-black text-rose-600 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-bell"></i> متدربين لم يتموا جميع التكليفات (<span id="wiOverdueCount">0</span>)
+                        </h4>
+                        <button type="button" onclick="copyOverdueWhatsAppMessage()" class="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                            <i class="fab fa-whatsapp"></i> نسخ رسالة تذكير واتساب
+                        </button>
+                    </div>
+                    <div id="wiOverdueContainer" class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-auto max-h-64"></div>
+                </div>
+            </div>
+
+            <div id="wiTabWeakness" class="wi-tab-panel hidden space-y-3">
+                <div id="wiWeaknessContainer" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Wave Assignments Gradebook & Export Modal -->
+<div id="waveGradebookModal" class="fixed inset-0 z-[75] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[96vw] max-w-7xl max-h-[92vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm"><i class="fas fa-table"></i></div>
+                <div>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Wave Assignments Gradebook (كشف درجات تكليفات الويف)</h3>
+                    <p class="text-xs text-slate-500">عرض درجات كل متدرب في جميع تكليفات الويف وتصدير شيت Excel احترافي</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="exportWaveGradebookExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-2 shadow-sm transition-all">
+                    <i class="fas fa-file-excel"></i> Export Professional Excel
+                </button>
+                <button type="button" onclick="closeWaveGradebookModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+
+        <div class="px-6 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
+            <div class="min-w-[220px]">
+                <select id="wgWaveSelect" onchange="loadWaveGradebook()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-emerald-500">
+                    @foreach (var w in waves)
+                    {
+                        <option value="@w.Id">@w.WaveName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <select id="wgRoleFilter" onchange="renderWaveGradebookTable()" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold outline-none focus:border-emerald-500">
+                    <option value="">All Roles</option>
+                    <option value="Pharmacist">Pharmacist</option>
+                    <option value="Assistant">Assistant</option>
+                </select>
+            </div>
+            <div class="relative flex-1 min-w-[220px]">
+                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="wgSearchInput" oninput="renderWaveGradebookTable()" placeholder="ابحث بالاسم أو الكود أو الفرع..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none focus:border-emerald-500" />
+            </div>
+            <span id="wgSummaryLabel" class="text-xs font-bold text-slate-500 ml-auto"></span>
+        </div>
+
+        <div class="p-4 overflow-auto flex-1">
+            <div id="wgTableWrap" class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-auto max-h-[64vh]">
+                <div class="py-12 text-center text-slate-400 text-xs">اختر الويف لعرض الدرجات...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Timed Expiring Access Link Modal -->
+<div id="timedLinkModal" class="fixed inset-0 z-[75] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-800 shadow-2xl w-[95vw] max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center"><i class="fas fa-link"></i></div>
+                <div>
+                    <h3 class="text-sm font-black text-slate-900 dark:text-white">Expiring Access Link Generator (رابط مؤقت)</h3>
+                    <p class="text-[11px] text-slate-500">أنشئ رابطاً مؤقتاً للـ Assignment أو Quiz بتاريخ وساعة انتهاء محددة</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeTimedLinkModal()" class="w-9 h-9 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"><i class="fas fa-times"></i></button>
+        </div>
+
+        <div class="p-6 overflow-y-auto space-y-5 flex-1">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Target Type (النوع)</label>
+                    <select id="tlTargetType" onchange="loadTimedLinkTargets()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-bold outline-none focus:border-amber-500">
+                        <option value="Assignment">Assignment (تكليف)</option>
+                        <option value="Quiz">Quiz (كويز)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Select Target (اختر التكليف / الكويز)</label>
+                    <select id="tlTargetId" onchange="loadTimedAccessLinksList()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-bold outline-none focus:border-amber-500"></select>
+                </div>
+                <div class="md:col-span-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider">Expiration Date & Time (تاريخ وساعة الانتهاء)</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="setTimedLinkPreset(15)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-[10px] font-bold text-slate-700">+15 min</button>
+                            <button type="button" onclick="setTimedLinkPreset(30)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-[10px] font-bold text-slate-700">+30 min</button>
+                            <button type="button" onclick="setTimedLinkPreset(60)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+1 hour</button>
+                            <button type="button" onclick="setTimedLinkPreset(120)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+2 hours</button>
+                            <button type="button" onclick="setTimedLinkPreset(1440)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 text-[10px] font-bold">+24 hours</button>
+                        </div>
+                    </div>
+                    <input type="datetime-local" id="tlExpiresAt" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-amber-500" />
+                </div>
+            </div>
+
+            <button type="button" onclick="generateTimedAccessLink()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase tracking-widest shadow-sm transition-all flex items-center justify-center gap-2">
+                <i class="fas fa-bolt"></i> Generate & Copy Link (إنشاء ونسخ الرابط)
+            </button>
+
+            <div id="tlGeneratedBox" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex-1 min-w-[200px] space-y-2">
+                    <span class="text-[10px] font-black text-emerald-700 uppercase block">Generated Timed Link</span>
+                    <input type="text" id="tlGeneratedUrl" readonly class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-900 outline-none" />
+                    <button type="button" onclick="copyTimedLinkUrl($('#tlGeneratedUrl').val())" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+                        <i class="fas fa-copy mr-1"></i> Copy Link
+                    </button>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 bg-white p-2.5 rounded-2xl border border-emerald-200">
+                    <img id="tlQrImg" src="" alt="QR Code" class="w-24 h-24 rounded-lg" />
+                    <a id="tlQrDownload" href="#" download="timed-link-qr.png" target="_blank" class="text-[10px] font-bold text-emerald-700 hover:underline"><i class="fas fa-qrcode mr-1"></i>QR Code</a>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
+                <h4 class="text-xs font-black text-slate-600 dark:text-slate-300 uppercase tracking-wider">Generated Links History (الروابط المنشأة)</h4>
+                <div id="tlLinksList" class="space-y-2 max-h-56 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         let appCategories = [];
@@ -446,7 +627,7 @@
                             return `
                                 <div class="flex items-center justify-end gap-2">
                                     <button onclick="editAssignment(${data})" class="p-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl transition-all" title="Edit Assignment & Questions"><i class="fas fa-edit"></i></button>
-                                    <button onclick="viewQuestions(${data})" class="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-xl transition-all" title="View Assignment Questions"><i class="fas fa-list-ol"></i></button>
+                                    <button onclick="openTimedLinkModal('Assignment', ${data})" class="p-2 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-xl transition-all" title="Generate Expiring Access Link (رابط مؤقت)"><i class="fas fa-link"></i></button>
                                     <button onclick="viewAttempts(${data})" class="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-xl transition-all" title="View Attempts & Grades"><i class="fas fa-users-cog"></i></button>
                                     <button onclick="deleteAssignment(${data})" class="p-2 bg-rose-50 hover:bg-rose-100 text-rose-500 rounded-xl transition-all" title="Delete Assignment"><i class="fas fa-trash-alt"></i></button>
                                 </div>
@@ -2785,6 +2966,318 @@
             setTimeout(() => {
                 $modal.removeClass('flex').addClass('hidden');
             }, 300);
+        }
+
+        let wiOverdueList = [];
+
+        function openWaveInsightsModal() {
+            $('#waveInsightsModal').removeClass('hidden');
+            switchWaveInsightsTab('branches');
+            loadWaveInsights();
+        }
+
+        function closeWaveInsightsModal() {
+            $('#waveInsightsModal').addClass('hidden');
+        }
+
+        function switchWaveInsightsTab(tab) {
+            $('.wi-tab-btn').removeClass('border-indigo-600 text-indigo-600 font-black').addClass('border-transparent text-slate-500 font-bold');
+            $(`.wi-tab-btn[data-wi-tab="${tab}"]`).removeClass('border-transparent text-slate-500 font-bold').addClass('border-indigo-600 text-indigo-600 font-black');
+            $('.wi-tab-panel').addClass('hidden');
+            if (tab === 'branches') $('#wiTabBranches').removeClass('hidden');
+            else $('#wiTabWeakness').removeClass('hidden');
+        }
+
+        function loadWaveInsights() {
+            const waveId = parseInt($('#wiWaveSelect').val() || '0', 10);
+            if (!waveId) return;
+            $('#wiLeaderboardContainer').html('<div class="py-8 text-center text-xs text-slate-400"><i class="fas fa-sync fa-spin mr-1"></i> Loading leaderboard...</div>');
+            $('#wiOverdueContainer').html('<div class="py-6 text-center text-xs text-slate-400">Loading...</div>');
+            $('#wiWeaknessContainer').html('<div class="py-8 text-center text-xs text-slate-400"><i class="fas fa-sync fa-spin mr-1"></i> Analyzing answers...</div>');
+
+            $.get('/Admin/GetBranchLeaderboardAndAlerts', { waveId: waveId }, function (res) {
+                const lb = res.leaderboard || [];
+                wiOverdueList = res.overdueTrainees || [];
+                $('#wiOverdueCount').text(wiOverdueList.length);
+
+                if (lb.length === 0) {
+                    $('#wiLeaderboardContainer').html('<div class="py-8 text-center text-xs text-slate-400">لا توجد بيانات فروع.</div>');
+                } else {
+                    let html = '<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-950 text-[10px] font-black uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800"><tr><th class="py-3 px-4">#</th><th class="py-3 px-4">Branch</th><th class="py-3 px-4 text-center">Trainees</th><th class="py-3 px-4 text-center">Completed / Expected</th><th class="py-3 px-4 text-center">Completion %</th><th class="py-3 px-4 text-center">Avg Score %</th><th class="py-3 px-4 text-center">Overdue</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">';
+                    lb.forEach((b, idx) => {
+                        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                        html += `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="py-2.5 px-4 font-black">${medal}</td>
+                            <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-slate-100">${escapeHtml(b.branchName)}</td>
+                            <td class="py-2.5 px-4 text-center font-mono">${b.traineesCount}</td>
+                            <td class="py-2.5 px-4 text-center font-mono font-bold">${b.completedCount} / ${b.expectedCount}</td>
+                            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full font-mono font-black text-[10px] ${b.completionPct >= 75 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${b.completionPct}%</span></td>
+                            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full font-mono font-black text-[10px] bg-indigo-50 text-indigo-700">${b.avgScorePct}%</span></td>
+                            <td class="py-2.5 px-4 text-center font-mono font-bold ${b.overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600'}">${b.overdueCount}</td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table>';
+                    $('#wiLeaderboardContainer').html(html);
+                }
+
+                if (wiOverdueList.length === 0) {
+                    $('#wiOverdueContainer').html('<div class="py-6 text-center text-xs text-emerald-600 font-bold">كل المتدربين أتموا تكليفاتهم!</div>');
+                } else {
+                    let oHtml = '<table class="w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400 border-b"><tr><th class="py-2.5 px-4">Code</th><th class="py-2.5 px-4">Trainee</th><th class="py-2.5 px-4">Branch</th><th class="py-2.5 px-4">Missing Assignments</th></tr></thead><tbody class="divide-y divide-slate-100">';
+                    wiOverdueList.forEach(o => {
+                        oHtml += `<tr><td class="py-2 px-4 font-mono font-bold text-brand-600">${escapeHtml(o.userCode || '-')}</td><td class="py-2 px-4 font-bold">${escapeHtml(o.fullName)}</td><td class="py-2 px-4">${escapeHtml(o.branchName)}</td><td class="py-2 px-4 text-rose-600 font-semibold">${escapeHtml(o.missingTitles)}</td></tr>`;
+                    });
+                    oHtml += '</tbody></table>';
+                    $('#wiOverdueContainer').html(oHtml);
+                }
+            });
+
+            $.get('/Admin/GetAssignmentWeaknessAnalytics', { waveId: waveId }, function (rows) {
+                const $wrap = $('#wiWeaknessContainer').empty();
+                if (!rows || rows.length === 0) {
+                    $wrap.html('<div class="py-8 text-center text-xs text-slate-400 font-bold">لا توجد إجابات مصححة لهذه الدفعة بعد.</div>');
+                    return;
+                }
+                rows.forEach((r, idx) => {
+                    const cls = r.wrongPct >= 50 ? 'border-rose-200 bg-rose-50/40' : r.wrongPct >= 25 ? 'border-amber-200 bg-amber-50/40' : 'border-emerald-200 bg-emerald-50/30';
+                    $wrap.append(`
+                        <div class="p-4 rounded-2xl border ${cls} flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded bg-slate-900 text-white">#${idx + 1}</span>
+                                    <span class="text-xs font-black text-slate-800">${escapeHtml(r.assignmentTitle)}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">${escapeHtml(r.topicTag)}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(r.targetRole)}</span>
+                                </div>
+                                ${r.prompt ? `<p class="text-xs font-semibold text-slate-700" dir="auto">${escapeHtml(r.prompt)}</p>` : ''}
+                            </div>
+                            <div class="flex items-center gap-3 shrink-0 text-center">
+                                <div>
+                                    <span class="text-[9px] font-black text-slate-400 uppercase block">Wrong Rate</span>
+                                    <span class="text-sm font-black font-mono ${r.wrongPct >= 50 ? 'text-rose-600' : 'text-amber-600'}">${r.wrongPct}% (${r.wrongAnswers}/${r.totalAnswers})</span>
+                                </div>
+                                <div>
+                                    <span class="text-[9px] font-black text-slate-400 uppercase block">Avg Pts</span>
+                                    <span class="text-sm font-black font-mono text-slate-800">${r.avgEarnedPoints} / ${r.points}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                });
+            });
+        }
+
+        function copyOverdueWhatsAppMessage() {
+            if (!wiOverdueList || wiOverdueList.length === 0) return;
+            const lines = ['*تذكير بمواعيد تسليم التكليفات المتبقية:*', ''];
+            wiOverdueList.slice(0, 40).forEach(o => {
+                lines.push(`• ${o.fullName} (${o.branchName}) - المتبقي: ${o.missingTitles}`);
+            });
+            if (wiOverdueList.length > 40) lines.push(`...وعدد ${wiOverdueList.length - 40} متدرب آخر.`);
+            const text = lines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+            if (typeof showToast === 'function') showToast('تم نسخ رسالة التذكير للواتساب', 'success');
+        }
+
+        let wgData = null;
+
+        function openWaveGradebookModal() {
+            $('#waveGradebookModal').removeClass('hidden');
+            loadWaveGradebook();
+        }
+
+        function closeWaveGradebookModal() {
+            $('#waveGradebookModal').addClass('hidden');
+        }
+
+        function loadWaveGradebook() {
+            const waveId = parseInt($('#wgWaveSelect').val() || '0', 10);
+            if (!waveId) return;
+            $('#wgTableWrap').html('<div class="py-12 text-center text-slate-400 text-xs"><i class="fas fa-sync fa-spin mr-1"></i> جاري تحميل درجات الويف...</div>');
+            $.get('/Admin/GetWaveAssignmentsMatrix', { waveId: waveId }, function (res) {
+                wgData = res;
+                renderWaveGradebookTable();
+            }).fail(function () {
+                $('#wgTableWrap').html('<div class="py-12 text-center text-rose-500 text-xs font-bold">تعذر تحميل البيانات.</div>');
+            });
+        }
+
+        function renderWaveGradebookTable() {
+            if (!wgData) return;
+            const q = ($('#wgSearchInput').val() || '').trim().toLowerCase();
+            const roleF = ($('#wgRoleFilter').val() || '').trim().toLowerCase();
+            const assigns = wgData.assignments || [];
+            const filtered = (wgData.rows || []).filter(r => {
+                if (roleF && !(r.roleName || '').toLowerCase().includes(roleF)) return false;
+                if (q && !`${r.userCode || ''} ${r.fullName || ''} ${r.branchName || ''} ${r.roleName || ''}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            $('#wgSummaryLabel').text(`${filtered.length} trainees · ${assigns.length} assignments`);
+
+            if (filtered.length === 0) {
+                $('#wgTableWrap').html('<div class="py-12 text-center text-slate-400 text-xs font-bold">لا توجد بيانات مطابقة.</div>');
+                return;
+            }
+
+            let html = '<table class="w-full text-left text-xs border-collapse"><thead class="bg-slate-900 text-white text-[10px] font-black uppercase sticky top-0 z-10"><tr>';
+            html += '<th class="py-3 px-3 border-r border-slate-700 whitespace-nowrap">Code</th>';
+            html += '<th class="py-3 px-3 border-r border-slate-700 whitespace-nowrap min-w-[200px]">Trainee</th>';
+            html += '<th class="py-3 px-3 border-r border-slate-700 text-center whitespace-nowrap">Role</th>';
+            html += '<th class="py-3 px-3 border-r border-slate-700 text-center whitespace-nowrap">Branch</th>';
+            assigns.forEach(a => {
+                html += `<th class="py-3 px-3 border-r border-slate-700 text-center min-w-[120px]">${escapeHtml(a.title)}</th>`;
+            });
+            html += '<th class="py-3 px-3 border-r border-slate-700 text-center whitespace-nowrap">Done</th>';
+            html += '<th class="py-3 px-3 border-r border-slate-700 text-center whitespace-nowrap">Total</th>';
+            html += '<th class="py-3 px-3 text-center whitespace-nowrap">%</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">';
+
+            filtered.forEach(r => {
+                html += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">';
+                html += `<td class="py-2.5 px-3 font-mono font-bold text-brand-600 whitespace-nowrap">${escapeHtml(r.userCode || '-')}</td>`;
+                html += `<td class="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${escapeHtml(r.fullName)}</td>`;
+                html += `<td class="py-2.5 px-3 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">${escapeHtml(r.roleName)}</span></td>`;
+                html += `<td class="py-2.5 px-3 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">${escapeHtml(r.branchName)}</td>`;
+                (r.scores || []).forEach(s => {
+                    if (!s.applicable) {
+                        html += '<td class="py-2.5 px-3 text-center text-slate-300 bg-slate-50/50">N/A</td>';
+                    } else if (s.status === 'Completed') {
+                        html += `<td class="py-2.5 px-3 text-center font-mono font-black text-emerald-700 bg-emerald-50/60">${s.score} <span class="text-[9px] font-normal text-slate-400">/ ${s.maxScore}</span></td>`;
+                    } else if (s.status === 'InProgress') {
+                        html += '<td class="py-2.5 px-3 text-center text-[10px] font-bold text-amber-600 bg-amber-50/50">In Prog</td>';
+                    } else {
+                        html += '<td class="py-2.5 px-3 text-center text-[10px] font-bold text-rose-500 bg-rose-50/40">0 / -</td>';
+                    }
+                });
+                const pctCls = r.percentage >= 75 ? 'bg-emerald-100 text-emerald-800' : r.percentage >= 50 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800';
+                html += `<td class="py-2.5 px-3 text-center font-mono font-bold">${r.completedCount}/${r.applicableCount}</td>`;
+                html += `<td class="py-2.5 px-3 text-center font-mono font-black text-slate-900 dark:text-white">${r.totalScore} / ${r.totalMax}</td>`;
+                html += `<td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded-full font-mono font-black text-[10px] ${pctCls}">${r.percentage}%</span></td>`;
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            $('#wgTableWrap').html(html);
+        }
+
+        function exportWaveGradebookExcel() {
+            const waveId = parseInt($('#wgWaveSelect').val() || '0', 10);
+            if (!waveId) return;
+            window.location = `/Admin/ExportWaveAssignmentsMatrixExcel?waveId=${waveId}`;
+        }
+
+        function openTimedLinkModal(type, targetId) {
+            $('#tlTargetType').val(type || 'Assignment');
+            $('#tlGeneratedBox').addClass('hidden');
+            setTimedLinkPreset(60);
+            $('#timedLinkModal').removeClass('hidden');
+            loadTimedLinkTargets(targetId || 0);
+        }
+
+        function closeTimedLinkModal() {
+            $('#timedLinkModal').addClass('hidden');
+        }
+
+        function setTimedLinkPreset(minutes) {
+            const d = new Date(Date.now() + minutes * 60000);
+            const pad = n => String(n).padStart(2, '0');
+            const val = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            $('#tlExpiresAt').val(val);
+        }
+
+        function loadTimedLinkTargets(preselectId) {
+            const type = $('#tlTargetType').val();
+            const $sel = $('#tlTargetId').html('<option value="">Loading...</option>');
+            $.get('/Admin/GetTimedLinkTargets', { targetType: type }, function (items) {
+                $sel.empty();
+                (items || []).forEach(it => {
+                    const label = it.waveName ? `${it.title} (${it.waveName})` : it.title;
+                    $sel.append($('<option>').val(it.id).text(label));
+                });
+                if (preselectId && preselectId > 0) {
+                    $sel.val(preselectId);
+                }
+                loadTimedAccessLinksList();
+            });
+        }
+
+        function loadTimedAccessLinksList() {
+            const type = $('#tlTargetType').val();
+            const targetId = parseInt($('#tlTargetId').val() || '0', 10);
+            const $list = $('#tlLinksList').html('<div class="text-xs text-slate-400 text-center py-4">Loading...</div>');
+            $.get('/Admin/GetTimedAccessLinks', { targetType: type, targetId: targetId > 0 ? targetId : null }, function (rows) {
+                $list.empty();
+                if (!rows || rows.length === 0) {
+                    $list.html('<div class="text-xs text-slate-400 text-center py-4">لا توجد روابط مؤقتة منشأة بعد.</div>');
+                    return;
+                }
+                rows.forEach(r => {
+                    const badge = r.isRevoked
+                        ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">REVOKED</span>'
+                        : r.isExpired
+                            ? '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black">EXPIRED</span>'
+                            : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">ACTIVE</span>';
+                    $list.append(`
+                        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${badge}
+                                    <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(r.title)}</span>
+                                    <span class="text-[10px] font-mono text-slate-500">Expires: ${r.expiresAt}</span>
+                                </div>
+                                <div class="text-[11px] font-mono text-brand-600 truncate mt-1">${escapeHtml(r.url)}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="copyTimedLinkUrl('${escapeQuote(r.url)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold"><i class="fas fa-copy"></i> Copy</button>
+                                ${!r.isRevoked && !r.isExpired ? `<button type="button" onclick="revokeTimedLink(${r.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold"><i class="fas fa-ban"></i> Revoke</button>` : ''}
+                            </div>
+                        </div>
+                    `);
+                });
+            });
+        }
+
+        function copyTimedLinkUrl(url) {
+            if (!url) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url);
+            }
+            if (typeof showToast === 'function') showToast('تم نسخ الرابط بنجاح', 'success');
+        }
+
+        function generateTimedAccessLink() {
+            const targetType = $('#tlTargetType').val();
+            const targetId = parseInt($('#tlTargetId').val() || '0', 10);
+            const expiresAt = $('#tlExpiresAt').val();
+            const title = $('#tlTargetId option:selected').text() || '';
+            if (!targetId || !expiresAt) {
+                Swal.fire('تنبيه', 'يرجى اختيار الهدف وتحديد تاريخ الانتهاء.', 'warning');
+                return;
+            }
+            $.ajax({
+                url: '/Admin/CreateTimedAccessLink',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ targetType, targetId, expiresAt, title }),
+                success: function (res) {
+                    if (res && res.success) {
+                        $('#tlGeneratedUrl').val(res.url);
+                        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(res.url);
+                        $('#tlQrImg').attr('src', qrUrl);
+                        $('#tlQrDownload').attr('href', qrUrl);
+                        $('#tlGeneratedBox').removeClass('hidden');
+                        copyTimedLinkUrl(res.url);
+                        loadTimedAccessLinksList();
+                    } else {
+                        Swal.fire('خطأ', (res && res.message) || 'تعذر إنشاء الرابط', 'error');
+                    }
+                }
+            });
+        }
+
+        function revokeTimedLink(id) {
+            $.post('/Admin/RevokeTimedAccessLink', { id: id }, function () {
+                loadTimedAccessLinksList();
+            });
         }
 
         function buildQuestionDetailCardHtml(q, index) {
