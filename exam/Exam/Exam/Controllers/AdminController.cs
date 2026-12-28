@@ -2710,6 +2710,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
 
                 bool requiresFullSync = missingNewFieldsCount > 1000;
 
+                bool isCustomFromDate = false;
                 DateTime? lastSyncDate = null;
                 if (!requiresFullSync)
                 {
@@ -2717,6 +2718,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                         DateTime.TryParse(request.FromDate.Trim(), out var customFromDate))
                     {
                         lastSyncDate = customFromDate.Date;
+                        isCustomFromDate = true;
                     }
                     else
                     {
@@ -2726,8 +2728,13 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                     }
                 }
 
+                const string combinedModifiedExpr = @"CASE
+                            WHEN [Last Date Modified] IS NULL OR [Last Date Modified] <= '1754-01-01' THEN [Last Date Modified]
+                            ELSE CAST(CAST([Last Date Modified] AS DATE) AS DATETIME) + CAST(CAST(ISNULL([Last Time Modified], '1754-01-01') AS TIME) AS DATETIME)
+                        END";
+
                 // 2. Query data from live database using SqlDataReader (stream directly)
-                string selectQuery = @"
+                string selectQuery = $@"
                     SELECT 
                         No_ AS No_, 
                         Description AS Description, 
@@ -2737,7 +2744,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                         Color AS Color, 
                         [Item Definition] AS [Item Definition], 
                         [Date Created] AS [Date Created], 
-                        [Last Date Modified] AS [Last Date Modified],
+                        {combinedModifiedExpr} AS [Last Date Modified],
                         [Active Ingredient] AS [Active Ingredient],
                         [Manufacturer Name] AS [Manufacturer Name],
                         [Form Type] AS [Form Type],
@@ -2749,7 +2756,14 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
 
                 if (lastSyncDate.HasValue)
                 {
-                    selectQuery += " WHERE [Last Date Modified] >= @LastSyncDate OR [Date Created] >= @LastSyncDate";
+                    if (isCustomFromDate)
+                    {
+                        selectQuery += $" WHERE ({combinedModifiedExpr}) >= @LastSyncDate OR [Date Created] >= @LastSyncDate";
+                    }
+                    else
+                    {
+                        selectQuery += $" WHERE ({combinedModifiedExpr}) > @LastSyncDate OR [Date Created] > @LastSyncDate";
+                    }
                 }
 
                 await liveConn.OpenAsync();
@@ -2757,7 +2771,7 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
                 liveCmd.CommandTimeout = 300;
                 if (lastSyncDate.HasValue)
                 {
-                    liveCmd.Parameters.AddWithValue("@LastSyncDate", lastSyncDate.Value.Date);
+                    liveCmd.Parameters.AddWithValue("@LastSyncDate", isCustomFromDate ? lastSyncDate.Value.Date : lastSyncDate.Value);
                 }
 
                 using var reader = await liveCmd.ExecuteReaderAsync();

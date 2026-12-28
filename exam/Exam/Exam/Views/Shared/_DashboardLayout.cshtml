@@ -3230,12 +3230,16 @@
             document.getElementById('wnTabCommits').classList.toggle('hidden', tab !== 'commits');
         }
 
-        function openWhatsNewModal() {
+        function openWhatsNewModal(initialTab) {
             document.getElementById('whatsNewModal').classList.remove('hidden');
+            if (initialTab) switchWhatsNewTab(initialTab);
             if (_latestPlatformVersion) {
                 localStorage.setItem('eltarshoubi_seen_release', _latestPlatformVersion);
                 const badge = document.getElementById('whatsNewBadge');
                 if (badge) badge.classList.add('hidden');
+                if (typeof window.syncBellPlatformUpdates === 'function') {
+                    window.syncBellPlatformUpdates(_whatsNewData, true);
+                }
             }
             if (_whatsNewData) {
                 renderWhatsNewContent(_whatsNewData);
@@ -3246,6 +3250,73 @@
 
         function closeWhatsNewModal() {
             document.getElementById('whatsNewModal').classList.add('hidden');
+        }
+
+        function showTelegramUpdateToast(title, body, badgeText, targetTab, delayMs) {
+            let container = document.getElementById('tgToastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'tgToastContainer';
+                container.className = 'fixed bottom-5 right-5 z-[99999] flex flex-col gap-2.5 max-w-sm w-[92vw] pointer-events-none';
+                document.body.appendChild(container);
+            }
+
+            setTimeout(() => {
+                const toast = document.createElement('div');
+                toast.dir = 'rtl';
+                toast.className = 'pointer-events-auto relative overflow-hidden rounded-2xl bg-slate-900/95 dark:bg-slate-950/95 text-white border border-slate-700/80 shadow-2xl backdrop-blur-md p-3.5 transition-all duration-300 translate-y-4 opacity-0 cursor-pointer hover:border-amber-400/60';
+                toast.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shrink-0 shadow-md">
+                            <i class="fas fa-bell text-sm"></i>
+                        </div>
+                        <div class="flex-1 min-w-0 text-right">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[9px] font-black">${badgeText || 'تحديث جديد'}</span>
+                                <span class="text-[10px] text-slate-400 font-bold">Eltarshoubi Updates</span>
+                            </div>
+                            <div class="text-xs font-black text-white truncate"></div>
+                            <div class="text-[11px] text-slate-300 mt-0.5 line-clamp-2 leading-relaxed"></div>
+                        </div>
+                        <button type="button" class="tg-toast-close w-6 h-6 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 transition-colors" title="إغلاق">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2.5 h-0.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                        <div class="tg-toast-bar h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-[5000ms] ease-linear" style="width:100%"></div>
+                    </div>
+                `;
+                toast.querySelector('.text-xs.font-black').textContent = title || '';
+                toast.querySelector('.text-\\[11px\\]').textContent = body || '';
+
+                const dismiss = () => {
+                    toast.classList.add('translate-y-4', 'opacity-0');
+                    setTimeout(() => toast.remove(), 260);
+                };
+
+                toast.querySelector('.tg-toast-close').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    dismiss();
+                });
+
+                toast.addEventListener('click', () => {
+                    dismiss();
+                    openWhatsNewModal(targetTab || 'features');
+                });
+
+                container.appendChild(toast);
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-4', 'opacity-0');
+                    const bar = toast.querySelector('.tg-toast-bar');
+                    if (bar) {
+                        requestAnimationFrame(() => { bar.style.width = '0%'; });
+                    }
+                });
+
+                let timer = setTimeout(dismiss, 5000);
+                toast.addEventListener('mouseenter', () => clearTimeout(timer));
+                toast.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 2500); });
+            }, delayMs || 0);
         }
 
         function renderWhatsNewContent(data) {
@@ -3293,13 +3364,42 @@
                 const data = await res.json();
                 _whatsNewData = data;
                 _latestPlatformVersion = data.latestVersion || '';
+                const latestSha = (data.commits && data.commits[0] && data.commits[0].sha) || '';
+                const updateKey = `${_latestPlatformVersion}|${latestSha}`;
                 const seen = localStorage.getItem('eltarshoubi_seen_release');
+                const seenToastKey = localStorage.getItem('eltarshoubi_seen_toast_version');
                 const badge = document.getElementById('whatsNewBadge');
-                if (_latestPlatformVersion && seen !== _latestPlatformVersion) {
+                const isUnseen = !!(_latestPlatformVersion && seen !== _latestPlatformVersion);
+
+                if (isUnseen) {
                     if (badge) badge.classList.remove('hidden');
-                    if (typeof showToast === 'function' && !sessionStorage.getItem('wn_toast_shown')) {
-                        sessionStorage.setItem('wn_toast_shown', '1');
-                        showToast('تمت إضافة مميزات وتحديثات جديدة على المنصة! اضغط على "What\'s New" بالأعلى للتفاصيل.', 'info', 'تحديثات جديدة متاحة');
+                }
+
+                if (typeof window.syncBellPlatformUpdates === 'function') {
+                    window.syncBellPlatformUpdates(data, !isUnseen);
+                }
+
+                if (updateKey !== '|' && seenToastKey !== updateKey) {
+                    localStorage.setItem('eltarshoubi_seen_toast_version', updateKey);
+                    const topFeature = data.features && data.features[0];
+                    if (topFeature) {
+                        showTelegramUpdateToast(
+                            topFeature.title,
+                            topFeature.summary,
+                            topFeature.badge || 'ميزة جديدة',
+                            'features',
+                            200
+                        );
+                    }
+                    const topCommit = data.commits && data.commits[0];
+                    if (topCommit) {
+                        showTelegramUpdateToast(
+                            `تحديث جديد على GitHub (${topCommit.sha})`,
+                            topCommit.message,
+                            'GitHub',
+                            'commits',
+                            900
+                        );
                     }
                 }
                 if (renderNow) renderWhatsNewContent(data);

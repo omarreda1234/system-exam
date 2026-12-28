@@ -47,6 +47,22 @@
             </button>
         </div>
 
+        <!-- Platform Updates (What's New) Banner inside Bell Dropdown -->
+        <div id="bellPlatformUpdateBanner" class="hidden m-3 p-3 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-transparent border border-amber-500/30 rounded-xl cursor-pointer hover:border-amber-400 transition-all" onclick="if(typeof openWhatsNewModal==='function'){openWhatsNewModal('features');}">
+            <div class="flex items-start gap-2.5" dir="rtl">
+                <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <i class="fas fa-bullhorn text-xs"></i>
+                </div>
+                <div class="flex-1 min-w-0 text-right">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs font-black text-amber-900 dark:text-amber-200 truncate" id="bellPlatformUpdateTitle">تحديثات ومميزات جديدة</span>
+                        <span id="bellPlatformUpdateUnreadDot" class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                    </div>
+                    <p class="text-[10px] text-amber-700 dark:text-amber-300 font-medium mt-0.5 line-clamp-2" id="bellPlatformUpdateSummary">اضغط لعرض دليل المميزات الجديدة وآخر تحديثات GitHub</p>
+                </div>
+            </div>
+        </div>
+
         <!-- Notification List -->
         <div id="notifListContainer" class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 custom-scrollbar">
             <div class="p-6 text-center text-xs text-slate-400">
@@ -405,6 +421,32 @@
         });
 
         // Fetch Header Notifications & Badges
+        window.syncBellPlatformUpdates = function (data, isRead) {
+            const banner = document.getElementById('bellPlatformUpdateBanner');
+            if (!banner || !data) return;
+            const topFeature = data.features && data.features[0];
+            if (!topFeature) return;
+
+            banner.classList.remove('hidden');
+            const titleEl = document.getElementById('bellPlatformUpdateTitle');
+            const sumEl = document.getElementById('bellPlatformUpdateSummary');
+            const dotEl = document.getElementById('bellPlatformUpdateUnreadDot');
+            if (titleEl) titleEl.textContent = topFeature.title || 'تحديثات ومميزات جديدة';
+            if (sumEl) sumEl.textContent = topFeature.summary || '';
+            if (dotEl) dotEl.classList.toggle('hidden', !!isRead);
+
+            const unreadBase = notifState.unreadCount || 0;
+            const totalUnread = unreadBase + (isRead ? 0 : 1);
+            if (totalUnread > 0) {
+                notifBadge.textContent = totalUnread > 99 ? '99+' : totalUnread;
+                notifBadge.classList.remove('hidden');
+                notifBadge.classList.add('flex');
+            } else {
+                notifBadge.classList.add('hidden');
+                notifBadge.classList.remove('flex');
+            }
+        };
+
         window.loadHeaderNotifications = async function () {
             try {
                 const res = await fetch('/Notification/GetHeaderNotifications');

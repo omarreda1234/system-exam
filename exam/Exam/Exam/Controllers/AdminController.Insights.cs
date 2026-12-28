@@ -694,10 +694,26 @@ namespace Exam.Controllers
         [HttpGet("Admin/GetPlatformUpdates")]
         public async Task<IActionResult> GetPlatformUpdates()
         {
-            const string latestVersion = "2026.12.27-1";
+            const string latestVersion = "2026.12.28-1";
 
             var features = new[]
             {
+                new
+                {
+                    version = "2026.12.28-1",
+                    date = "2026-12-28",
+                    badge = "جديد",
+                    category = "Live ERP Sync & Items",
+                    title = "مزامنة الأصناف بالوقت الدقيق + اختيار التاريخ + مزامنة Product Forms تلقائياً",
+                    whereToFind = "Items → Sync Items / إدارة القوائم الثابتة",
+                    summary = "دمج التاريخ والوقت من NAV مع إمكانية اختيار تاريخ البدء ومزامنة أشكال المستحضر تلقائياً.",
+                    steps = new[]
+                    {
+                        "في Sync Items: اختر تلقائي، اليوم، منذ أمس، منذ أول أمس، آخر 7 أيام، أو أي تاريخ محدد.",
+                        "يتم دمج Last Date Modified مع Last Time Modified لسحب أي تعديل تم في نفس اليوم فوراً.",
+                        "قائمة Product Forms تتحدث تلقائياً من القيم الفريدة في جدول الأصناف بدون تكرار."
+                    }
+                },
                 new
                 {
                     version = "2026.12.27-1",
