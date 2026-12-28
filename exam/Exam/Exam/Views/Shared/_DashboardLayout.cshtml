@@ -3192,13 +3192,22 @@
                 <button type="button" onclick="closeWhatsNewModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"><i class="fas fa-times"></i></button>
             </div>
 
-            <div class="px-6 pt-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-                <button type="button" data-wn-tab="features" onclick="switchWhatsNewTab('features')" class="wn-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-amber-500 text-amber-600 flex items-center gap-2">
-                    <i class="fas fa-star"></i> دليل المميزات بالتفصيل
-                </button>
-                <button type="button" data-wn-tab="commits" onclick="switchWhatsNewTab('commits')" class="wn-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
-                    <i class="fab fa-github"></i> آخر تحديثات GitHub
-                </button>
+            <div class="px-6 pt-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <button type="button" data-wn-tab="features" onclick="switchWhatsNewTab('features')" class="wn-tab-btn px-4 py-2.5 text-xs font-black border-b-2 border-amber-500 text-amber-600 flex items-center gap-2">
+                        <i class="fas fa-star"></i> دليل المميزات بالتفصيل
+                    </button>
+                    <button type="button" data-wn-tab="commits" onclick="switchWhatsNewTab('commits')" class="wn-tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+                        <i class="fab fa-github"></i> آخر تحديثات GitHub
+                    </button>
+                </div>
+                <div class="relative w-full sm:w-72 mb-2 sm:mb-1" dir="rtl">
+                    <i class="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="wnSearchInput" oninput="filterWhatsNewContent()" placeholder="ابحث في المميزات أو التحديثات..." class="w-full pr-8 pl-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-amber-500 transition-all" />
+                    <button type="button" id="wnSearchClearBtn" onclick="clearWhatsNewSearch()" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs" title="مسح البحث">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="p-6 overflow-y-auto flex-1 space-y-4">
@@ -3319,13 +3328,34 @@
             }, delayMs || 0);
         }
 
+        function filterWhatsNewContent() {
+            const inp = document.getElementById('wnSearchInput');
+            const clr = document.getElementById('wnSearchClearBtn');
+            if (clr && inp) clr.classList.toggle('hidden', !inp.value.trim());
+            if (_whatsNewData) renderWhatsNewContent(_whatsNewData);
+        }
+
+        function clearWhatsNewSearch() {
+            const inp = document.getElementById('wnSearchInput');
+            if (inp) inp.value = '';
+            filterWhatsNewContent();
+        }
+
         function renderWhatsNewContent(data) {
             const fWrap = document.getElementById('wnTabFeatures');
             const cWrap = document.getElementById('wnTabCommits');
             if (!fWrap || !cWrap) return;
 
-            const features = data.features || [];
-            fWrap.innerHTML = features.map(f => `
+            const q = (document.getElementById('wnSearchInput')?.value || '').trim().toLowerCase();
+
+            const features = (data.features || []).filter(f => {
+                if (!q) return true;
+                const hay = [f.title, f.summary, f.category, f.whereToFind, f.date, ...(f.steps || [])].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
+            fWrap.innerHTML = features.length === 0
+                ? '<div class="py-10 text-center text-xs font-bold text-slate-400">لا توجد مميزات مطابقة لبحثك.</div>'
+                : features.map(f => `
                 <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2.5 text-right">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
@@ -3343,9 +3373,13 @@
                 </div>
             `).join('');
 
-            const commits = data.commits || [];
+            const commits = (data.commits || []).filter(c => {
+                if (!q) return true;
+                const hay = [c.sha, c.message, c.author, c.date].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
             cWrap.innerHTML = commits.length === 0
-                ? '<div class="py-8 text-center text-xs text-slate-400">تعذر جلب سجل GitHub حالياً.</div>'
+                ? `<div class="py-8 text-center text-xs text-slate-400">${q ? 'لا توجد تحديثات مطابقة لبحثك.' : 'تعذر جلب سجل GitHub حالياً.'}</div>`
                 : commits.map(c => `
                     <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-center justify-between gap-3 text-xs">
                         <div class="min-w-0 flex-1">
