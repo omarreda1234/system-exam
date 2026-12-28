@@ -6818,13 +6818,13 @@ ORDER BY U.UserName ASC";
 
             using (var conn = new SqlConnection(_connectionString))
             {
-                var topics = (await conn.QueryAsync<(int Id, string Name)>(
-                    "SELECT Id, Name FROM dbo.Topics WITH (NOLOCK) ORDER BY Id ASC")).ToList();
+                var topics = (await conn.QueryAsync<(int Id, string TopicName)>(
+                    "SELECT Id, TopicName FROM dbo.Topics WITH (NOLOCK) ORDER BY Id ASC")).ToList();
                 int tr = 2;
                 foreach (var t in topics)
                 {
                     refWs.Cell(tr, 5).Value = t.Id;
-                    refWs.Cell(tr, 6).Value = t.Name;
+                    refWs.Cell(tr, 6).Value = t.TopicName;
                     tr++;
                 }
             }
