@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "GetTimedLinkTargets", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6110,7 +6110,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "GetTimedLinkTargets", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -6726,6 +6726,113 @@ ORDER BY U.UserName ASC";
             {
                 return Json(new { success = false, message = ex.Message });
             }
+        }
+
+        [HttpGet("Admin/DownloadExamQuestionsTemplate")]
+        public async Task<IActionResult> DownloadExamQuestionsTemplate(int examId = 0)
+        {
+            using var workbook = new XLWorkbook();
+            var ws = workbook.Worksheets.Add("Questions");
+
+            var headers = new[]
+            {
+                "QuestionText", "CategoryId", "Points", "Difficulty",
+                "Choice1", "IsCorrect1", "Choice2", "IsCorrect2",
+                "Choice3", "IsCorrect3", "Choice4", "IsCorrect4",
+                "TopicId"
+            };
+
+            for (int i = 0; i < headers.Length; i++)
+            {
+                var cell = ws.Cell(1, i + 1);
+                cell.Value = headers[i];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontColor = XLColor.White;
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0F766E");
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            }
+
+            var allCategories = (await _examService.GetAllCategoriesAsync()).ToList();
+            int? examTypeId = null;
+            if (examId > 0)
+            {
+                var exam = await _examService.GetExamByIdAsync(examId);
+                examTypeId = exam?.ExamTypeId;
+            }
+
+            var filteredCategories = examTypeId.HasValue
+                ? allCategories.Where(c => c.ExamTypeId == examTypeId.Value).ToList()
+                : allCategories;
+            int sampleCatId = filteredCategories.FirstOrDefault()?.Id ?? allCategories.FirstOrDefault()?.Id ?? 1;
+
+            // Sample Row 1
+            ws.Cell(2, 1).Value = "Example: What is the recommended first step in a skincare routine?";
+            ws.Cell(2, 2).Value = sampleCatId;
+            ws.Cell(2, 3).Value = 5;
+            ws.Cell(2, 4).Value = 1;
+            ws.Cell(2, 5).Value = "Gentle Cleanser";
+            ws.Cell(2, 6).Value = "TRUE";
+            ws.Cell(2, 7).Value = "Sunscreen only";
+            ws.Cell(2, 8).Value = "FALSE";
+            ws.Cell(2, 9).Value = "Chemical Peel";
+            ws.Cell(2, 10).Value = "FALSE";
+            ws.Cell(2, 11).Value = "Heavy Night Cream";
+            ws.Cell(2, 12).Value = "FALSE";
+            ws.Cell(2, 13).Value = "";
+
+            // Sample Row 2
+            ws.Cell(3, 1).Value = "Example: Which active ingredient is primarily used for hydration?";
+            ws.Cell(3, 2).Value = sampleCatId;
+            ws.Cell(3, 3).Value = 5;
+            ws.Cell(3, 4).Value = 2;
+            ws.Cell(3, 5).Value = "Hyaluronic Acid";
+            ws.Cell(3, 6).Value = "TRUE";
+            ws.Cell(3, 7).Value = "Salicylic Acid";
+            ws.Cell(3, 8).Value = "FALSE";
+            ws.Cell(3, 9).Value = "Benzoyl Peroxide";
+            ws.Cell(3, 10).Value = "FALSE";
+            ws.Cell(3, 11).Value = "Alcohol";
+            ws.Cell(3, 12).Value = "FALSE";
+            ws.Cell(3, 13).Value = "";
+
+            ws.Columns().AdjustToContents();
+
+            // Reference Sheet: Categories & Topics
+            var refWs = workbook.Worksheets.Add("Categories_Topics_Guide");
+            refWs.Cell(1, 1).Value = "CategoryId";
+            refWs.Cell(1, 2).Value = "CategoryName";
+            refWs.Cell(1, 3).Value = "ExamTypeId";
+            refWs.Cell(1, 5).Value = "TopicId";
+            refWs.Cell(1, 6).Value = "TopicName";
+            refWs.Range("A1:C1").Style.Font.Bold = true;
+            refWs.Range("E1:F1").Style.Font.Bold = true;
+
+            int r = 2;
+            foreach (var c in filteredCategories)
+            {
+                refWs.Cell(r, 1).Value = c.Id;
+                refWs.Cell(r, 2).Value = c.CategoryName;
+                refWs.Cell(r, 3).Value = c.ExamTypeId;
+                r++;
+            }
+
+            using (var conn = new SqlConnection(_connectionString))
+            {
+                var topics = (await conn.QueryAsync<(int Id, string Name)>(
+                    "SELECT Id, Name FROM dbo.Topics WITH (NOLOCK) ORDER BY Id ASC")).ToList();
+                int tr = 2;
+                foreach (var t in topics)
+                {
+                    refWs.Cell(tr, 5).Value = t.Id;
+                    refWs.Cell(tr, 6).Value = t.Name;
+                    tr++;
+                }
+            }
+            refWs.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "ExamQuestionsTemplate.xlsx");
         }
 
         [HttpPost]
@@ -10716,7 +10823,7 @@ ORDER BY U.UserName ASC";
                         WHERE WaveId = @WaveId
                           AND ISNULL(IsDeactivated, 0) = 0
                           AND ISNULL(IsActive, 1) = 1
-                          AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                          AND ISNULL(ApprovalStatus, 'Approved') = 'Approved'
                     ) uw
                     INNER JOIN dbo.AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
                     LEFT JOIN dbo.Branches b WITH (NOLOCK) ON b.Id = u.BranchId
@@ -10859,7 +10966,7 @@ ORDER BY U.UserName ASC";
                         WHERE WaveId = @WaveId
                           AND ISNULL(IsDeactivated, 0) = 0
                           AND ISNULL(IsActive, 1) = 1
-                          AND ISNULL(ApprovalStatus, 'Approved') NOT IN ('Rejected', 'Replaced')
+                          AND ISNULL(ApprovalStatus, 'Approved') = 'Approved'
                     ) uw
                     INNER JOIN dbo.AspNetUsers u ON uw.UserId = u.Id
                     LEFT JOIN dbo.Branches b ON b.Id = u.BranchId

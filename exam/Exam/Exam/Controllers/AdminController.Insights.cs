@@ -135,6 +135,15 @@ namespace Exam.Controllers
             return Json(new { success = true });
         }
 
+        [HttpPost("Admin/DeleteTimedAccessLink")]
+        public async Task<IActionResult> DeleteTimedAccessLink(int id)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsureTimedAccessLinksTableAsync(conn);
+            await conn.ExecuteAsync("DELETE FROM dbo.TimedAccessLinks WHERE Id = @Id", new { Id = id });
+            return Json(new { success = true });
+        }
+
         private async Task<(string WaveName, List<dynamic> Assignments, List<dynamic> Trainees, Dictionary<(string UserId, int AssignmentId), (string Status, decimal? Score)> AttemptMap)>
             BuildWaveAssignmentsMatrixDataAsync(SqlConnection conn, int waveId)
         {
