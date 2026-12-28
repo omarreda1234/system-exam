@@ -2458,6 +2458,41 @@ namespace Exam.Controllers
             }
         }
 
+        [HttpGet("Admin/DownloadCertificatesTemplate")]
+        public IActionResult DownloadCertificatesTemplate()
+        {
+            using var workbook = new ClosedXML.Excel.XLWorkbook();
+            var ws = workbook.Worksheets.Add("Certificates");
+
+            var headers = new[] { "UserCode", "WaveName", "Score", "FullName" };
+            for (int i = 0; i < headers.Length; i++)
+            {
+                var cell = ws.Cell(1, i + 1);
+                cell.Value = headers[i];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontColor = ClosedXML.Excel.XLColor.White;
+                cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml("#059669");
+                cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center;
+            }
+
+            // Sample rows
+            ws.Cell(2, 1).Value = "5671";
+            ws.Cell(2, 2).Value = "WAVE 17";
+            ws.Cell(2, 3).Value = 92.5;
+            ws.Cell(2, 4).Value = "أحمد محمد علي";
+
+            ws.Cell(3, 1).Value = "6538";
+            ws.Cell(3, 2).Value = "WAVE 17";
+            ws.Cell(3, 3).Value = 88;
+            ws.Cell(3, 4).Value = "إيمان مجدي";
+
+            ws.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "CertificatesImportTemplate.xlsx");
+        }
+
         private static void CalculateRolePassRate(RoleAnalyticsDto r)
         {
             int examined = r.Certified + r.PassedNoCert + r.Failed;

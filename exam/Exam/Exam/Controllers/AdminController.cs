@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -3697,8 +3697,13 @@ LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId";
             // Base SQL query
             string sqlBase = @"
 FROM dbo.AspNetUsers U WITH(NOLOCK)
-LEFT JOIN dbo.AspNetUserRoles UR ON U.Id = UR.UserId
-LEFT JOIN dbo.AspNetRoles R WITH(NOLOCK) ON UR.RoleId = R.Id
+OUTER APPLY (
+    SELECT TOP 1 R2.Id, R2.Name
+    FROM dbo.AspNetUserRoles UR2 WITH(NOLOCK)
+    INNER JOIN dbo.AspNetRoles R2 WITH(NOLOCK) ON UR2.RoleId = R2.Id
+    WHERE UR2.UserId = U.Id
+    ORDER BY CASE WHEN R2.Name IN ('Pharmacist', 'Assistant') THEN 0 ELSE 1 END, R2.Name DESC
+) R
 LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId
 LEFT JOIN dbo.Branches B WITH(NOLOCK) ON U.BranchId = B.Id
 LEFT JOIN dbo.Departments D WITH(NOLOCK) ON U.DepartmentId = D.Id
@@ -3734,7 +3739,7 @@ WHERE 1 = 1";
                                                .ToList();
                 if (classList.Any())
                 {
-                    sqlBase += " AND UPPER(R.Name) IN @Classifications";
+                    sqlBase += " AND EXISTS (SELECT 1 FROM dbo.AspNetUserRoles UR3 WITH(NOLOCK) INNER JOIN dbo.AspNetRoles R3 WITH(NOLOCK) ON UR3.RoleId = R3.Id WHERE UR3.UserId = U.Id AND UPPER(R3.Name) IN @Classifications)";
                     parameters.Add("Classifications", classList);
                 }
             }
@@ -4328,8 +4333,13 @@ OFFSET @Start ROWS FETCH NEXT @Length ROWS ONLY";
 
             string sqlBase = @"
 FROM dbo.AspNetUsers U WITH(NOLOCK)
-LEFT JOIN dbo.AspNetUserRoles UR ON U.Id = UR.UserId
-LEFT JOIN dbo.AspNetRoles R WITH(NOLOCK) ON UR.RoleId = R.Id
+OUTER APPLY (
+    SELECT TOP 1 R2.Id, R2.Name
+    FROM dbo.AspNetUserRoles UR2 WITH(NOLOCK)
+    INNER JOIN dbo.AspNetRoles R2 WITH(NOLOCK) ON UR2.RoleId = R2.Id
+    WHERE UR2.UserId = U.Id
+    ORDER BY CASE WHEN R2.Name IN ('Pharmacist', 'Assistant') THEN 0 ELSE 1 END, R2.Name DESC
+) R
 LEFT JOIN dbo.Shifts S WITH(NOLOCK) ON S.Id = U.ShiftId
 LEFT JOIN dbo.Branches B WITH(NOLOCK) ON U.BranchId = B.Id
 LEFT JOIN dbo.Departments D WITH(NOLOCK) ON U.DepartmentId = D.Id
@@ -4364,7 +4374,7 @@ WHERE 1 = 1";
                                                .ToList();
                 if (classList.Any())
                 {
-                    sqlBase += " AND UPPER(R.Name) IN @Classifications";
+                    sqlBase += " AND EXISTS (SELECT 1 FROM dbo.AspNetUserRoles UR3 WITH(NOLOCK) INNER JOIN dbo.AspNetRoles R3 WITH(NOLOCK) ON UR3.RoleId = R3.Id WHERE UR3.UserId = U.Id AND UPPER(R3.Name) IN @Classifications)";
                     parameters.Add("Classifications", classList);
                 }
             }
@@ -6110,7 +6120,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),

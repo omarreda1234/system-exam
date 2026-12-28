@@ -980,6 +980,13 @@
 
                     // Refresh table data in background
                     loadTickets();
+
+                    // Auto-close ticket modal right after notification finishes
+                    setTimeout(() => {
+                        if (!$('#ticketDetailsModal').hasClass('hidden')) {
+                            closeDetailsModal();
+                        }
+                    }, 4000);
                 } else {
                     Swal.fire({
                         toast: true,
