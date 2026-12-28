@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6120,7 +6120,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -6736,6 +6736,142 @@ ORDER BY U.UserName ASC";
             {
                 return Json(new { success = false, message = ex.Message });
             }
+        }
+
+        public class MergeDuplicateCodeUsersDto
+        {
+            public string UserCode { get; set; } = "";
+            public string KeepUserId { get; set; } = "";
+            public string KeepRole { get; set; } = "";
+        }
+
+        [HttpGet("Admin/GetDuplicateCodeUsers")]
+        public async Task<IActionResult> GetDuplicateCodeUsers()
+        {
+            using var conn = new SqlConnection(_connectionString);
+            var rows = (await conn.QueryAsync<dynamic>(@"
+                WITH DupCodes AS (
+                    SELECT LTRIM(RTRIM(U.UserCode)) AS CleanCode
+                    FROM dbo.AspNetUsers U WITH (NOLOCK)
+                    LEFT JOIN dbo.AspNetUserRoles UR WITH (NOLOCK) ON U.Id = UR.UserId
+                    WHERE U.UserCode IS NOT NULL AND LTRIM(RTRIM(U.UserCode)) <> ''
+                    GROUP BY LTRIM(RTRIM(U.UserCode))
+                    HAVING COUNT(DISTINCT U.Id) > 1 OR COUNT(DISTINCT UR.RoleId) > 1
+                )
+                SELECT U.Id AS UserId,
+                       ISNULL(U.FullName, U.UserName) AS FullName,
+                       ISNULL(U.Email, N'') AS Email,
+                       LTRIM(RTRIM(U.UserCode)) AS UserCode,
+                       ISNULL(B.BranchName, N'-') AS BranchName,
+                       ISNULL(U.IsDeactivated, 0) AS IsDeactivated,
+                       R.Name AS RoleName
+                FROM dbo.AspNetUsers U WITH (NOLOCK)
+                INNER JOIN DupCodes DC ON LTRIM(RTRIM(U.UserCode)) = DC.CleanCode
+                LEFT JOIN dbo.Branches B WITH (NOLOCK) ON U.BranchId = B.Id
+                LEFT JOIN dbo.AspNetUserRoles UR WITH (NOLOCK) ON U.Id = UR.UserId
+                LEFT JOIN dbo.AspNetRoles R WITH (NOLOCK) ON UR.RoleId = R.Id
+                ORDER BY LTRIM(RTRIM(U.UserCode)) ASC, U.Id ASC")).ToList();
+
+            var groups = rows
+                .GroupBy(r => (string)r.UserCode, StringComparer.OrdinalIgnoreCase)
+                .Select(g =>
+                {
+                    var accounts = g.GroupBy(x => (string)x.UserId).Select(ag =>
+                    {
+                        var first = ag.First();
+                        var roles = ag.Select(x => (string?)x.RoleName).Where(rn => !string.IsNullOrWhiteSpace(rn)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                        return new
+                        {
+                            userId = (string)first.UserId,
+                            fullName = (string)first.FullName,
+                            email = (string)first.Email,
+                            branchName = (string)first.BranchName,
+                            isDeactivated = Convert.ToBoolean(first.IsDeactivated),
+                            roles
+                        };
+                    }).ToList();
+
+                    var distinctRoles = accounts.SelectMany(a => a.roles).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    return new
+                    {
+                        userCode = g.Key,
+                        fullName = accounts.FirstOrDefault()?.fullName ?? "",
+                        accountCount = accounts.Count,
+                        roleCount = distinctRoles.Count,
+                        distinctRoles,
+                        accounts
+                    };
+                })
+                .ToList();
+
+            return Json(new { success = true, groups });
+        }
+
+        [HttpPost("Admin/MergeDuplicateCodeUsers")]
+        public async Task<IActionResult> MergeDuplicateCodeUsers([FromBody] MergeDuplicateCodeUsersDto req)
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.UserCode) || string.IsNullOrWhiteSpace(req.KeepUserId) || string.IsNullOrWhiteSpace(req.KeepRole))
+                return Json(new { success = false, message = "يرجى تحديد الكود والحساب والرول المطلوب الإبقاء عليه." });
+
+            string cleanCode = req.UserCode.Trim();
+            string keepUserId = req.KeepUserId.Trim();
+            string keepRole = req.KeepRole.Trim();
+
+            using var conn = new SqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            var allUsersWithCode = (await conn.QueryAsync<string>(@"
+                SELECT Id FROM dbo.AspNetUsers WITH (NOLOCK)
+                WHERE LTRIM(RTRIM(UserCode)) = @Code", new { Code = cleanCode })).ToList();
+
+            if (!allUsersWithCode.Contains(keepUserId))
+                return Json(new { success = false, message = "الحساب المختار غير موجود لهذا الكود." });
+
+            var roleId = await conn.QueryFirstOrDefaultAsync<string>(
+                "SELECT Id FROM dbo.AspNetRoles WITH (NOLOCK) WHERE Name = @RoleName",
+                new { RoleName = keepRole });
+
+            if (string.IsNullOrEmpty(roleId))
+                return Json(new { success = false, message = "الرول المختار غير موجود." });
+
+            var dupUserIds = allUsersWithCode.Where(id => !string.Equals(id, keepUserId, StringComparison.Ordinal)).ToList();
+
+            foreach (var dupId in dupUserIds)
+            {
+                // Move UserWaves without violating duplicates
+                await conn.ExecuteAsync(@"
+                    IF OBJECT_ID('dbo.UserWaves', 'U') IS NOT NULL
+                    BEGIN
+                        UPDATE uw SET UserId = @KeepId
+                        FROM dbo.UserWaves uw
+                        WHERE uw.UserId = @DupId
+                          AND NOT EXISTS (SELECT 1 FROM dbo.UserWaves k WHERE k.UserId = @KeepId AND k.WaveId = uw.WaveId);
+                    END", new { KeepId = keepUserId, DupId = dupId });
+
+                // Move exam attempts, assignment attempts, certificates, notifications
+                await conn.ExecuteAsync(@"
+                    IF OBJECT_ID('dbo.UserExamAttempts', 'U') IS NOT NULL
+                        UPDATE dbo.UserExamAttempts SET UserId = @KeepId WHERE UserId = @DupId;
+                    IF OBJECT_ID('dbo.StudentAssignmentAttempts', 'U') IS NOT NULL
+                        UPDATE dbo.StudentAssignmentAttempts SET UserId = @KeepId WHERE UserId = @DupId;
+                    IF OBJECT_ID('dbo.Certificates', 'U') IS NOT NULL
+                        UPDATE dbo.Certificates SET UserId = @KeepId WHERE UserId = @DupId;
+                    IF OBJECT_ID('dbo.Notifications', 'U') IS NOT NULL
+                        UPDATE dbo.Notifications SET UserId = @KeepId WHERE UserId = @DupId;",
+                    new { KeepId = keepUserId, DupId = dupId });
+
+                await _examService.DeleteUserCascadeAsync(dupId);
+            }
+
+            // Ensure keepUserId has ONLY the chosen role
+            await conn.ExecuteAsync("DELETE FROM dbo.AspNetUserRoles WHERE UserId = @KeepId", new { KeepId = keepUserId });
+            await conn.ExecuteAsync("INSERT INTO dbo.AspNetUserRoles (UserId, RoleId) VALUES (@KeepId, @RoleId)", new { KeepId = keepUserId, RoleId = roleId });
+
+            return Json(new
+            {
+                success = true,
+                message = $"تم دمج الكود ({cleanCode}) في سجل واحد بنجاح والإبقاء على رول ({keepRole})."
+            });
         }
 
         [HttpGet("Admin/DownloadExamQuestionsTemplate")]
