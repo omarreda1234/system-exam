@@ -143,43 +143,18 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <label class="block text-xs font-black uppercase text-slate-700 dark:text-slate-200">Target Roles & Max Scores (تحديد الرولز المستهدفة والدرجات)</label>
-                            <p class="text-[11px] text-slate-400">اختر الرولز التي سيظهر لها هذا التكليف (إلغاء تحديد أي رول يجعل درجته 0 ولا يظهر له التكليف)</p>
+                            <p class="text-[11px] text-slate-400">اختر أي رول أو أكثر من الرولز الموجودة في السيستم (إلغاء تحديد أي رول يجعل درجته 0 ولا يظهر له التكليف)</p>
                         </div>
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold">
-                            <button type="button" onclick="setAssignmentTargetRoles(true, true)" class="px-2.5 py-1 rounded-lg bg-slate-200/70 hover:bg-brand-100 text-slate-700 hover:text-brand-700 transition-all">Both</button>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                            <button type="button" onclick="setAllDynamicAssignmentRoles(true)" class="px-2.5 py-1 rounded-lg bg-slate-200/70 hover:bg-brand-100 text-slate-700 hover:text-brand-700 transition-all">All Roles</button>
                             <button type="button" onclick="setAssignmentTargetRoles(true, false)" class="px-2.5 py-1 rounded-lg bg-slate-200/70 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 transition-all">Pharmacist Only</button>
                             <button type="button" onclick="setAssignmentTargetRoles(false, true)" class="px-2.5 py-1 rounded-lg bg-slate-200/70 hover:bg-purple-100 text-slate-700 hover:text-purple-700 transition-all">Assistant Only</button>
+                            <a href="/Admin/Roles" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-all" title="إدارة أو إضافة رول جديد في السيستم">+ Manage Roles</a>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div id="pharmScoreWrap" class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-900/60 space-y-2 transition-all">
-                            <label class="flex items-center justify-between cursor-pointer select-none">
-                                <span class="flex items-center gap-2 text-xs font-black uppercase text-indigo-700 dark:text-indigo-300">
-                                    <input type="checkbox" id="chkRolePharm" checked onchange="onTargetRoleToggle()" class="w-4 h-4 accent-indigo-600 rounded" />
-                                    <span>Pharmacist (الصيادلة)</span>
-                                </span>
-                                <span id="pharmRoleStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700">Enabled</span>
-                            </label>
-                            <div id="pharmScoreInputBox">
-                                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Max Score</label>
-                                <input type="number" step="0.01" id="assignPharmScore" required value="10" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
-                            </div>
-                        </div>
-
-                        <div id="assistScoreWrap" class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-purple-200 dark:border-purple-900/60 space-y-2 transition-all">
-                            <label class="flex items-center justify-between cursor-pointer select-none">
-                                <span class="flex items-center gap-2 text-xs font-black uppercase text-purple-700 dark:text-purple-300">
-                                    <input type="checkbox" id="chkRoleAssist" checked onchange="onTargetRoleToggle()" class="w-4 h-4 accent-purple-600 rounded" />
-                                    <span>Assistant (المساعدين)</span>
-                                </span>
-                                <span id="assistRoleStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700">Enabled</span>
-                            </label>
-                            <div id="assistScoreInputBox">
-                                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Max Score</label>
-                                <input type="number" step="0.01" id="assignAssistScore" required value="10" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
-                            </div>
-                        </div>
-                    </div>
+                    <input type="hidden" id="assignPharmScore" value="10" />
+                    <input type="hidden" id="assignAssistScore" value="10" />
+                    <div id="dynamicTargetRolesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
                 </div>
 
                 <div class="space-y-2">
@@ -840,7 +815,9 @@
                 $('#assignWaveTopicSelect').val('');
                 $('#topicTitleQuickFormats').addClass('hidden').empty();
                 loadWaveTopicOptions(0);
-                setAssignmentTargetRoles(true, true, false);
+                ensureAssignmentRolesLoaded().then(() => {
+                    setAssignmentTargetRoles(true, true, false);
+                });
 
                 // Initialize start/end defaults
                 const now = new Date();
@@ -1005,11 +982,13 @@
 
                 const isUpdate = editingAssignmentId > 0;
                 const targetUrl = isUpdate ? '/Admin/UpdateAssignment' : '/Admin/CreateAssignment';
+                const targetRoleScoresJson = buildTargetRoleScoresJson();
                 const payload = {
                     Title: title,
                     WaveId: parseInt(waveId),
                     PharmacistMaxScore: pharmScore,
                     AssistantMaxScore: assistScore,
+                    TargetRoleScoresJson: targetRoleScoresJson,
                     ScheduledStartTime: start,
                     ScheduledEndTime: end,
                     Questions: questions
@@ -1068,11 +1047,9 @@
                         loadWaveTopicOptions(a.waveId || 0, a.title);
                         $('#assignPharmScore').val(a.pharmacistMaxScore);
                         $('#assignAssistScore').val(a.assistantMaxScore);
-                        const hasPharm = (parseFloat(a.pharmacistMaxScore) || 0) > 0;
-                        const hasAssist = (parseFloat(a.assistantMaxScore) || 0) > 0;
-                        $('#chkRolePharm').prop('checked', hasPharm);
-                        $('#chkRoleAssist').prop('checked', hasAssist);
-                        syncTargetRoleCardVisuals(false);
+                        ensureAssignmentRolesLoaded().then(() => {
+                            applyAssignmentRoleScoresFromModel(a);
+                        });
                         $('#assignStart').val(a.scheduledStartTime);
                         $('#assignEnd').val(a.scheduledEndTime);
 
@@ -1174,8 +1151,7 @@
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Target Role</label>
                             <select class="q-role bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-bold w-full outline-none focus:border-brand-500 transition-all">
                                 <option value="All">All Roles</option>
-                                <option value="Pharmacist">Pharmacist</option>
-                                <option value="Assistant">Assistant</option>
+                                ${(window._assignmentAvailableRoles || ['Pharmacist', 'Assistant']).map(r => `<option value="${r}">${r}</option>`).join('')}
                             </select>
                         </div>
 
@@ -3476,64 +3452,175 @@
             return topic.includes('paramedical');
         }
 
+        window._assignmentAvailableRoles = ['Pharmacist', 'Assistant'];
+        window._assignmentRolesLoaded = false;
+
+        async function ensureAssignmentRolesLoaded() {
+            if (window._assignmentRolesLoaded && $('#dynamicTargetRolesGrid').children().length > 0) return;
+            try {
+                const res = await fetch('/Admin/GetAssignmentRoles');
+                if (res.ok) {
+                    const roles = await res.json();
+                    if (Array.isArray(roles) && roles.length > 0) {
+                        window._assignmentAvailableRoles = roles;
+                    }
+                }
+            } catch { }
+            window._assignmentRolesLoaded = true;
+            renderDynamicTargetRolesGrid();
+            refreshQuestionRoleDropdowns();
+        }
+
+        function refreshQuestionRoleDropdowns() {
+            const roles = window._assignmentAvailableRoles || ['Pharmacist', 'Assistant'];
+            $('.question-block .q-role').each(function () {
+                const cur = $(this).val() || 'All';
+                $(this).html(`<option value="All">All Roles</option>` + roles.map(r => `<option value="${r}">${r}</option>`).join(''));
+                $(this).val(cur);
+            });
+        }
+
+        function renderDynamicTargetRolesGrid() {
+            const $grid = $('#dynamicTargetRolesGrid');
+            if (!$grid.length) return;
+            const roles = window._assignmentAvailableRoles || ['Pharmacist', 'Assistant'];
+            $grid.empty();
+            roles.forEach((roleName) => {
+                const lower = roleName.toLowerCase();
+                const isPharm = lower === 'pharmacist';
+                const isAssist = lower === 'assistant';
+                const label = isPharm ? 'Pharmacist (الصيادلة)' : isAssist ? 'Assistant (المساعدين)' : roleName;
+                const defaultChecked = isPharm || isAssist;
+                const $card = $(`
+                    <div class="dyn-role-card p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 ${defaultChecked ? 'border-indigo-200 dark:border-indigo-900/60' : 'border-slate-200 dark:border-slate-800 opacity-75'} space-y-2 transition-all" data-role-name="${roleName}">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <span class="flex items-center gap-2 text-xs font-black uppercase text-slate-700 dark:text-slate-200 truncate">
+                                <input type="checkbox" class="dyn-role-chk w-4 h-4 accent-indigo-600 rounded shrink-0" ${defaultChecked ? 'checked' : ''} />
+                                <span class="truncate">${label}</span>
+                            </span>
+                            <span class="dyn-role-badge px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${defaultChecked ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${defaultChecked ? 'Enabled' : 'Excluded (0)'}</span>
+                        </label>
+                        <div class="dyn-role-input-box ${defaultChecked ? '' : 'opacity-40 pointer-events-none'}">
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Max Score</label>
+                            <input type="number" step="0.01" value="${defaultChecked ? '10' : '0'}" ${defaultChecked ? '' : 'disabled'} class="dyn-role-score w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm font-bold focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all" />
+                        </div>
+                    </div>
+                `);
+                $card.find('.dyn-role-chk').on('change', function () {
+                    if ($('.dyn-role-chk:checked').length === 0) {
+                        if (typeof showToast === 'function') showToast('يجب اختيار رول واحد على الأقل للتكليف.', 'warning');
+                        $(this).prop('checked', true);
+                    }
+                    syncTargetRoleCardVisuals(true);
+                });
+                $card.find('.dyn-role-score').on('input change', function () {
+                    syncHiddenPharmAssistScores();
+                });
+                $grid.append($card);
+            });
+            syncHiddenPharmAssistScores();
+        }
+
+        function syncHiddenPharmAssistScores() {
+            let pScore = 0;
+            let aScore = 0;
+            $('.dyn-role-card').each(function () {
+                const r = ($(this).attr('data-role-name') || '').toLowerCase();
+                const checked = $(this).find('.dyn-role-chk').is(':checked');
+                const val = checked ? (parseFloat($(this).find('.dyn-role-score').val()) || 0) : 0;
+                if (r === 'pharmacist') pScore = val;
+                if (r === 'assistant') aScore = val;
+            });
+            $('#assignPharmScore').val(pScore);
+            $('#assignAssistScore').val(aScore);
+        }
+
+        function buildTargetRoleScoresJson() {
+            const map = {};
+            $('.dyn-role-card').each(function () {
+                const r = $(this).attr('data-role-name') || '';
+                const checked = $(this).find('.dyn-role-chk').is(':checked');
+                const val = checked ? (parseFloat($(this).find('.dyn-role-score').val()) || 0) : 0;
+                if (r && val > 0) map[r] = val;
+            });
+            return JSON.stringify(map);
+        }
+
+        function applyAssignmentRoleScoresFromModel(a) {
+            let map = null;
+            if (a && a.targetRoleScoresJson) {
+                try { map = JSON.parse(a.targetRoleScoresJson); } catch { }
+            }
+            $('.dyn-role-card').each(function () {
+                const r = $(this).attr('data-role-name') || '';
+                const lower = r.toLowerCase();
+                let score = 0;
+                if (map) {
+                    const foundKey = Object.keys(map).find(k => k.toLowerCase() === lower);
+                    score = foundKey ? (parseFloat(map[foundKey]) || 0) : 0;
+                } else {
+                    if (lower === 'pharmacist') score = parseFloat(a.pharmacistMaxScore) || 0;
+                    else if (lower === 'assistant') score = parseFloat(a.assistantMaxScore) || 0;
+                }
+                $(this).find('.dyn-role-chk').prop('checked', score > 0);
+                $(this).find('.dyn-role-score').val(score);
+            });
+            syncTargetRoleCardVisuals(false);
+        }
+
         function syncTargetRoleCardVisuals(updateQuestions) {
-            const pOn = $('#chkRolePharm').is(':checked');
-            const aOn = $('#chkRoleAssist').is(':checked');
-
-            if (pOn) {
-                if ((parseFloat($('#assignPharmScore').val()) || 0) <= 0) $('#assignPharmScore').val('10');
-                $('#assignPharmScore').prop('disabled', false);
-                $('#pharmScoreInputBox').removeClass('opacity-40 pointer-events-none');
-                $('#pharmScoreWrap').removeClass('border-slate-200 dark:border-slate-800 opacity-75').addClass('border-indigo-200 dark:border-indigo-900/60');
-                $('#pharmRoleStatusBadge').text('Enabled').removeClass('bg-slate-100 text-slate-500').addClass('bg-emerald-50 text-emerald-700');
-            } else {
-                $('#assignPharmScore').val('0').prop('disabled', true);
-                $('#pharmScoreInputBox').addClass('opacity-40 pointer-events-none');
-                $('#pharmScoreWrap').removeClass('border-indigo-200 dark:border-indigo-900/60').addClass('border-slate-200 dark:border-slate-800 opacity-75');
-                $('#pharmRoleStatusBadge').text('Excluded (0)').removeClass('bg-emerald-50 text-emerald-700').addClass('bg-slate-100 text-slate-500');
-            }
-
-            if (aOn) {
-                if ((parseFloat($('#assignAssistScore').val()) || 0) <= 0) $('#assignAssistScore').val('10');
-                $('#assignAssistScore').prop('disabled', false);
-                $('#assistScoreInputBox').removeClass('opacity-40 pointer-events-none');
-                $('#assistScoreWrap').removeClass('border-slate-200 dark:border-slate-800 opacity-75').addClass('border-purple-200 dark:border-purple-900/60');
-                $('#assistRoleStatusBadge').text('Enabled').removeClass('bg-slate-100 text-slate-500').addClass('bg-emerald-50 text-emerald-700');
-            } else {
-                $('#assignAssistScore').val('0').prop('disabled', true);
-                $('#assistScoreInputBox').addClass('opacity-40 pointer-events-none');
-                $('#assistScoreWrap').removeClass('border-purple-200 dark:border-purple-900/60').addClass('border-slate-200 dark:border-slate-800 opacity-75');
-                $('#assistRoleStatusBadge').text('Excluded (0)').removeClass('bg-emerald-50 text-emerald-700').addClass('bg-slate-100 text-slate-500');
-            }
+            const enabledRoles = [];
+            $('.dyn-role-card').each(function () {
+                const $card = $(this);
+                const r = $card.attr('data-role-name') || '';
+                const on = $card.find('.dyn-role-chk').is(':checked');
+                const $inp = $card.find('.dyn-role-score');
+                const $box = $card.find('.dyn-role-input-box');
+                const $badge = $card.find('.dyn-role-badge');
+                if (on) {
+                    enabledRoles.push(r);
+                    if ((parseFloat($inp.val()) || 0) <= 0) $inp.val('10');
+                    $inp.prop('disabled', false);
+                    $box.removeClass('opacity-40 pointer-events-none');
+                    $card.removeClass('border-slate-200 dark:border-slate-800 opacity-75').addClass('border-indigo-200 dark:border-indigo-900/60');
+                    $badge.text('Enabled').removeClass('bg-slate-100 text-slate-500').addClass('bg-emerald-50 text-emerald-700');
+                } else {
+                    $inp.val('0').prop('disabled', true);
+                    $box.addClass('opacity-40 pointer-events-none');
+                    $card.removeClass('border-indigo-200 dark:border-indigo-900/60').addClass('border-slate-200 dark:border-slate-800 opacity-75');
+                    $badge.text('Excluded (0)').removeClass('bg-emerald-50 text-emerald-700').addClass('bg-slate-100 text-slate-500');
+                }
+            });
+            syncHiddenPharmAssistScores();
 
             if (updateQuestions) {
-                const targetRole = (pOn && aOn) ? 'All' : (pOn ? 'Pharmacist' : 'Assistant');
+                const targetRole = enabledRoles.length === 1 ? enabledRoles[0] : 'All';
                 $('.question-block .q-role').val(targetRole);
             }
         }
 
-        function setAssignmentTargetRoles(pharmOn, assistOn, updateQuestions = true) {
-            $('#chkRolePharm').prop('checked', !!pharmOn);
-            $('#chkRoleAssist').prop('checked', !!assistOn);
-            syncTargetRoleCardVisuals(updateQuestions);
-        }
-
-        function onTargetRoleToggle() {
-            const pOn = $('#chkRolePharm').is(':checked');
-            const aOn = $('#chkRoleAssist').is(':checked');
-            if (!pOn && !aOn) {
-                if (typeof showToast === 'function') showToast('يجب اختيار رول واحد على الأقل للتكليف.', 'warning');
-                $('#chkRolePharm').prop('checked', true);
-            }
+        function setAllDynamicAssignmentRoles(on) {
+            $('.dyn-role-chk').prop('checked', !!on);
             syncTargetRoleCardVisuals(true);
         }
 
+        function setAssignmentTargetRoles(pharmOn, assistOn, updateQuestions = true) {
+            $('.dyn-role-card').each(function () {
+                const r = ($(this).attr('data-role-name') || '').toLowerCase();
+                if (r === 'pharmacist') $(this).find('.dyn-role-chk').prop('checked', !!pharmOn);
+                else if (r === 'assistant') $(this).find('.dyn-role-chk').prop('checked', !!assistOn);
+                else $(this).find('.dyn-role-chk').prop('checked', false);
+            });
+            syncTargetRoleCardVisuals(updateQuestions);
+        }
+
         function getDefaultRoleForSelectedCategory() {
-            const pOn = $('#chkRolePharm').is(':checked');
-            const aOn = $('#chkRoleAssist').is(':checked');
-            if (pOn && !aOn) return 'Pharmacist';
-            if (aOn && !pOn) return 'Assistant';
-            if (pOn && aOn) return 'All';
+            const enabled = [];
+            $('.dyn-role-card').each(function () {
+                if ($(this).find('.dyn-role-chk').is(':checked')) enabled.push($(this).attr('data-role-name'));
+            });
+            if (enabled.length === 1) return enabled[0];
+            if (enabled.length > 1) return 'All';
             if (isParamedicalTopicSelected()) return 'All';
             const cat = ($('#assignWaveCatFilter').val() || '').trim().toLowerCase();
             if (cat.includes('medical')) return 'Pharmacist';

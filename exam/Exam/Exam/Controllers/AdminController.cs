@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6120,7 +6120,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -11858,6 +11858,19 @@ ORDER BY U.UserName ASC";
             }
         }
 
+        [HttpGet("Admin/GetAssignmentRoles")]
+        public async Task<IActionResult> GetAssignmentRoles()
+        {
+            using var conn = new SqlConnection(_connectionString);
+            var roles = (await conn.QueryAsync<string>(@"
+                SELECT Name
+                FROM dbo.AspNetRoles WITH (NOLOCK)
+                WHERE LOWER(Name) <> 'admin'
+                ORDER BY CASE WHEN LOWER(Name) = 'pharmacist' THEN 0 WHEN LOWER(Name) = 'assistant' THEN 1 ELSE 2 END, Name ASC"))
+                .ToList();
+            return Json(roles);
+        }
+
         [HttpPost("Admin/CreateAssignment")]
         public async Task<IActionResult> CreateAssignment([FromBody] CreateAssignmentDto model)
         {
@@ -11871,11 +11884,16 @@ ORDER BY U.UserName ASC";
             using var transaction = conn.BeginTransaction();
             try
             {
+                await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'TargetRoleScoresJson')
+                        ALTER TABLE dbo.Assignments ADD TargetRoleScoresJson NVARCHAR(MAX) NULL;
+                ", transaction: transaction);
+
                 // Insert Assignment
                 string insertAssignSql = @"
-                    INSERT INTO dbo.Assignments (Title, WaveId, PharmacistMaxScore, AssistantMaxScore, ScheduledStartTime, ScheduledEndTime, CreatedAt)
+                    INSERT INTO dbo.Assignments (Title, WaveId, PharmacistMaxScore, AssistantMaxScore, TargetRoleScoresJson, ScheduledStartTime, ScheduledEndTime, CreatedAt)
                     OUTPUT INSERTED.Id
-                    VALUES (@Title, @WaveId, @PharmacistMaxScore, @AssistantMaxScore, @ScheduledStartTime, @ScheduledEndTime, GETDATE());";
+                    VALUES (@Title, @WaveId, @PharmacistMaxScore, @AssistantMaxScore, @TargetRoleScoresJson, @ScheduledStartTime, @ScheduledEndTime, GETDATE());";
 
                 int assignmentId = await conn.QuerySingleAsync<int>(insertAssignSql, new
                 {
@@ -11883,11 +11901,14 @@ ORDER BY U.UserName ASC";
                     model.WaveId,
                     model.PharmacistMaxScore,
                     model.AssistantMaxScore,
+                    model.TargetRoleScoresJson,
                     model.ScheduledStartTime,
                     model.ScheduledEndTime
                 }, transaction: transaction);
 
                 await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'TargetRoleScoresJson')
+                        ALTER TABLE dbo.Assignments ADD TargetRoleScoresJson NVARCHAR(MAX) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
                     ALTER TABLE dbo.AssignmentQuestions ALTER COLUMN CorrectItemNo NVARCHAR(MAX) NULL;
@@ -12019,6 +12040,7 @@ ORDER BY U.UserName ASC";
                         waveId = assignment.WaveId,
                         pharmacistMaxScore = assignment.PharmacistMaxScore,
                         assistantMaxScore = assignment.AssistantMaxScore,
+                        targetRoleScoresJson = ((IDictionary<string, object>)assignment).ContainsKey("TargetRoleScoresJson") ? assignment.TargetRoleScoresJson : null,
                         scheduledStartTime = assignment.ScheduledStartTime != null ? ((DateTime)assignment.ScheduledStartTime).ToString("yyyy-MM-ddTHH:mm") : null,
                         scheduledEndTime = assignment.ScheduledEndTime != null ? ((DateTime)assignment.ScheduledEndTime).ToString("yyyy-MM-ddTHH:mm") : null
                     },
@@ -12045,6 +12067,8 @@ ORDER BY U.UserName ASC";
             try
             {
                 await conn.ExecuteAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assignments') AND name = 'TargetRoleScoresJson')
+                        ALTER TABLE dbo.Assignments ADD TargetRoleScoresJson NVARCHAR(MAX) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CustomPrompt')
                         ALTER TABLE dbo.AssignmentQuestions ADD CustomPrompt NVARCHAR(MAX) NULL;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.AssignmentQuestions') AND name = 'CriteriaDescription')
@@ -12061,6 +12085,7 @@ ORDER BY U.UserName ASC";
                         WaveId = @WaveId,
                         PharmacistMaxScore = @PharmacistMaxScore,
                         AssistantMaxScore = @AssistantMaxScore,
+                        TargetRoleScoresJson = @TargetRoleScoresJson,
                         ScheduledStartTime = @ScheduledStartTime,
                         ScheduledEndTime = @ScheduledEndTime
                     WHERE Id = @Id;";
@@ -12072,6 +12097,7 @@ ORDER BY U.UserName ASC";
                     model.WaveId,
                     model.PharmacistMaxScore,
                     model.AssistantMaxScore,
+                    model.TargetRoleScoresJson,
                     model.ScheduledStartTime,
                     model.ScheduledEndTime
                 }, transaction: transaction);
@@ -13154,6 +13180,7 @@ ORDER BY U.UserName ASC";
         public int WaveId { get; set; }
         public decimal PharmacistMaxScore { get; set; }
         public decimal AssistantMaxScore { get; set; }
+        public string? TargetRoleScoresJson { get; set; }
         public DateTime ScheduledStartTime { get; set; }
         public DateTime ScheduledEndTime { get; set; }
         public List<CreateAssignmentQuestionDto> Questions { get; set; } = new();

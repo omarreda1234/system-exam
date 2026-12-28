@@ -318,8 +318,20 @@ END;");
             ViewBag.WaveName = waveNames.Any() ? (waveNames.Count == 1 ? waveNames.First() : string.Join(" | ", waveNames)) : "All Batches";
             ViewBag.StudentRole = studentRole;
 
+            // Ensure TargetRoleScoresJson column exists
+            await conn.ExecuteAsync(@"
+                IF COL_LENGTH('dbo.Assignments', 'TargetRoleScoresJson') IS NULL
+                    ALTER TABLE dbo.Assignments ADD TargetRoleScoresJson NVARCHAR(MAX) NULL;");
+
+            var userRolesList = User.Claims
+                .Where(c => c.Type == ClaimTypes.Role)
+                .Select(c => c.Value)
+                .Where(v => !string.IsNullOrWhiteSpace(v))
+                .ToList();
+            bool isAdminUser = userRolesList.Any(r => string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase));
+
             // List assignments for student across all enrolled waves, plus any with existing attempts
-            var list = await conn.QueryAsync<dynamic>(@"
+            var rawList = (await conn.QueryAsync<dynamic>(@"
                 WITH RankedAttempts AS (
                     SELECT Id, AssignmentId, UserId, Status, Score, 
                            TrainerComment, TrainerCommentUpdatedAt, TrainerCommentBy,
@@ -328,7 +340,7 @@ END;");
                     WHERE UserId = @UserId
                 )
                 SELECT a.Id, a.Title, ISNULL(a.Description, N'') AS Description, a.ScheduledStartTime, a.ScheduledEndTime, a.CreatedAt,
-                       a.PharmacistMaxScore, a.AssistantMaxScore, a.WaveId,
+                       a.PharmacistMaxScore, a.AssistantMaxScore, a.TargetRoleScoresJson, a.WaveId,
                        ISNULL(w.WaveName, N'غير محدد') AS WaveName,
                        att.Status AS AttemptStatus, att.Score AS AttemptScore, att.Id AS AttemptId,
                        ISNULL(att.TrainerComment, N'') AS TrainerComment,
@@ -338,13 +350,30 @@ END;");
                 LEFT JOIN dbo.TrainingWaves w ON a.WaveId = w.Id
                 LEFT JOIN RankedAttempts att ON a.Id = att.AssignmentId AND att.rn = 1
                 WHERE (a.WaveId IN @WaveIds OR a.Id IN (SELECT AssignmentId FROM dbo.StudentAssignmentAttempts WHERE UserId = @UserId))
-                  AND (
-                      @StudentRole = 'All'
-                      OR (@StudentRole = 'Pharmacist' AND ISNULL(a.PharmacistMaxScore, 0) > 0)
-                      OR (@StudentRole = 'Assistant' AND ISNULL(a.AssistantMaxScore, 0) > 0)
-                  )
                 ORDER BY a.ScheduledStartTime DESC, a.Id DESC",
-                new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId, StudentRole = studentRole });
+                new { WaveIds = waveIds.Any() ? waveIds : new List<int> { -1 }, UserId = userId })).ToList();
+
+            var list = rawList.Where(a =>
+            {
+                if (isAdminUser || a.AttemptId != null) return true;
+                string? json = a.TargetRoleScoresJson as string;
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    try
+                    {
+                        var map = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, decimal>>(json);
+                        if (map != null && map.Count > 0)
+                        {
+                            return map.Any(kv => kv.Value > 0 && userRolesList.Any(ur => string.Equals(ur, kv.Key, StringComparison.OrdinalIgnoreCase)));
+                        }
+                    }
+                    catch { }
+                }
+                if (studentRole == "All") return true;
+                if (studentRole == "Pharmacist") return Convert.ToDecimal(a.PharmacistMaxScore ?? 0) > 0;
+                if (studentRole == "Assistant") return Convert.ToDecimal(a.AssistantMaxScore ?? 0) > 0;
+                return true;
+            }).ToList();
 
             return View(list);
         }
@@ -480,15 +509,23 @@ END;");
                     new { AssignmentId = id, UserId = userId });
             }
 
-            // Get questions for assignment matching student's role or 'All'
+            var userRolesForQ = User.Claims
+                .Where(c => c.Type == ClaimTypes.Role)
+                .Select(c => c.Value)
+                .Where(v => !string.IsNullOrWhiteSpace(v))
+                .ToList();
+            if (!string.IsNullOrWhiteSpace(studentRole) && !userRolesForQ.Contains(studentRole))
+                userRolesForQ.Add(studentRole);
+
+            // Get questions for assignment matching student's role(s) or 'All'
             var questions = (await conn.QueryAsync<dynamic>(@"
                 SELECT Id, QuestionType, Points, CategoryName, GroupName, SubcategoryName, RequiredItemsCount, ItemDefinition,
                        CriteriaActiveIngredient, CriteriaDescription, CriteriaManufacturer, CriteriaProductForm, 
                        CriteriaPriceMin, CriteriaPriceMax, CriteriaPriceOp, CriteriaKeyFeature, CriteriaHowToUse,
                        ISNULL(CustomPrompt, N'') AS CustomPrompt
                 FROM dbo.AssignmentQuestions
-                WHERE AssignmentId = @AssignmentId AND (TargetRole = @Role OR TargetRole = 'All')",
-                new { AssignmentId = id, Role = studentRole })).ToList();
+                WHERE AssignmentId = @AssignmentId AND (TargetRole = 'All' OR TargetRole IN @UserRoles)",
+                new { AssignmentId = id, UserRoles = userRolesForQ })).ToList();
 
             // Get any already saved answers for this attempt
             var savedAnswers = (await conn.QueryAsync<dynamic>(@"
