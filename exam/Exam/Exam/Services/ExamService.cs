@@ -1691,9 +1691,10 @@ WHERE U.Id = @UserId;";
             using var transaction = conn.BeginTransaction();
             try
             {
+                int? waveParam = newWaveId > 0 ? newWaveId : (int?)null;
                 var newExamId = await conn.ExecuteScalarAsync<int>(
                     "sp_Admin_CloneExam",
-                    new { OldExamId = oldExamId, NewWaveId = newWaveId, NewStartTime = newStartTime, NewEndTime = newEndTime, NewTitle = newTitle },
+                    new { OldExamId = oldExamId, NewWaveId = waveParam, NewStartTime = newStartTime, NewEndTime = newEndTime, NewTitle = newTitle },
                     transaction,
                     commandType: CommandType.StoredProcedure);
 

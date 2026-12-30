@@ -5723,9 +5723,9 @@ ORDER BY U.UserName ASC";
         [HttpPost]
         public async Task<IActionResult> CloneExam([FromBody] CloneExamRequest request)
         {
-            if (request.OldExamId <= 0 || request.NewWaveId <= 0)
+            if (request == null || request.OldExamId <= 0)
             {
-                return Json(new { success = false, message = "Invalid exam or wave." });
+                return Json(new { success = false, message = "Invalid exam." });
             }
 
             if (request.NewEndTime <= request.NewStartTime)
@@ -5735,7 +5735,7 @@ ORDER BY U.UserName ASC";
 
             try
             {
-                var newId = await _examService.CloneExamAsync(request.OldExamId, request.NewWaveId, request.NewStartTime, request.NewEndTime, request.NewTitle);
+                var newId = await _examService.CloneExamAsync(request.OldExamId, request.NewWaveId ?? 0, request.NewStartTime, request.NewEndTime, request.NewTitle);
                 return Json(new { success = true, newExamId = newId });
             }
             catch (Exception ex)
@@ -5747,10 +5747,10 @@ ORDER BY U.UserName ASC";
         public class CloneExamRequest
         {
             public int OldExamId { get; set; }
-            public int NewWaveId { get; set; }
+            public int? NewWaveId { get; set; }
             public DateTime NewStartTime { get; set; }
             public DateTime NewEndTime { get; set; }
-            public string NewTitle { get; set; }
+            public string? NewTitle { get; set; }
         }
 
         [HttpGet]

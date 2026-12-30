@@ -987,78 +987,66 @@
                 }
             });
 
-            // MODAL LOGIC FOR CLONE
-            $(document).on('click', '.clone-btn', async function() {
+            // MODAL LOGIC FOR CLONE (Weekly Exam - no Wave/Batch required)
+            $(document).on('click', '.clone-btn', function() {
                 const oldExamId = $(this).data('examid');
-                Swal.fire({ title: 'Loading...', didOpen: () => Swal.showLoading() });
-                
-                try {
-                    const waves = await $.getJSON('@Url.Action("GetWaves", "Admin")');
-                    let wavesHtml = '<option value="">-- SELECT TARGET BATCH --</option>';
-                    waves.forEach(w => wavesHtml += `<option value="${w.id ?? w.Id}">${escapeHtml((w.waveName ?? w.WaveName).toUpperCase())}</option>`);
 
-                    Swal.fire({
-                        title: `<div class="text-left border-b border-slate-100 pb-4"><p class="text-[10px] font-bold text-amber-600 uppercase tracking-[0.2em] mb-1">Create a copy of this exam with new dates</p><p class="text-2xl font-black uppercase text-slate-900">CLONE EXAM INSTANCE</p></div>`,
-                        html: `
-                            <div class="mt-8 text-left space-y-4">
-                                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New Title (Optional)</label><input id="clone-title" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold" placeholder="Leave empty to use original"></div>
-                                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">Target Batch</label><select id="clone-wave" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold">${wavesHtml}</select></div>
-                                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New Start Time</label><input type="datetime-local" id="clone-start" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold"></div>
-                                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New End Time</label><input type="datetime-local" id="clone-end" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold"></div>
-                            </div>
-                        `,
-                        width: '800px',
-                        showCancelButton: true,
-                        confirmButtonText: 'Confirm Clone',
-                        cancelButtonText: 'Cancel',
-                        customClass: {
-                           confirmButton: 'bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-xl font-bold uppercase text-xs tracking-widest',
-                           cancelButton: 'text-slate-500 font-bold uppercase text-xs tracking-widest px-8 py-3'
-                        },
-                        buttonsStyling: false,
-                        preConfirm: () => {
-                            const newTitle = document.getElementById('clone-title').value;
-                            const newWaveId = document.getElementById('clone-wave').value;
-                            const newStart = document.getElementById('clone-start').value;
-                            const newEnd = document.getElementById('clone-end').value;
+                Swal.fire({
+                    title: `<div class="text-left border-b border-slate-100 pb-4"><p class="text-[10px] font-bold text-amber-600 uppercase tracking-[0.2em] mb-1">Create a copy of this weekly exam with new dates</p><p class="text-2xl font-black uppercase text-slate-900">CLONE WEEKLY EXAM</p></div>`,
+                    html: `
+                        <div class="mt-8 text-left space-y-4">
+                            <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New Title (Optional)</label><input id="clone-title" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold" placeholder="Leave empty to use original"></div>
+                            <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New Start Time</label><input type="datetime-local" id="clone-start" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold"></div>
+                            <div><label class="block text-xs font-bold text-slate-500 uppercase mb-2">New End Time</label><input type="datetime-local" id="clone-end" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 rounded-xl outline-none focus:border-amber-500 font-bold"></div>
+                        </div>
+                    `,
+                    width: '800px',
+                    showCancelButton: true,
+                    confirmButtonText: 'Confirm Clone',
+                    cancelButtonText: 'Cancel',
+                    customClass: {
+                       confirmButton: 'bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-xl font-bold uppercase text-xs tracking-widest',
+                       cancelButton: 'text-slate-500 font-bold uppercase text-xs tracking-widest px-8 py-3'
+                    },
+                    buttonsStyling: false,
+                    preConfirm: () => {
+                        const newTitle = document.getElementById('clone-title').value;
+                        const newStart = document.getElementById('clone-start').value;
+                        const newEnd = document.getElementById('clone-end').value;
 
-                            if (!newWaveId) { Swal.showValidationMessage('Please select a target batch'); return false; }
-                            if (!newStart || !newEnd) { Swal.showValidationMessage('Start and End times are required'); return false; }
-                            if (new Date(newEnd) <= new Date(newStart)) { Swal.showValidationMessage('End time must be after start time'); return false; }
+                        if (!newStart || !newEnd) { Swal.showValidationMessage('Start and End times are required'); return false; }
+                        if (new Date(newEnd) <= new Date(newStart)) { Swal.showValidationMessage('End time must be after start time'); return false; }
 
-                            return {
-                                OldExamId: oldExamId,
-                                NewWaveId: parseInt(newWaveId),
-                                NewStartTime: newStart,
-                                NewEndTime: newEnd,
-                                NewTitle: newTitle || null
-                            };
-                        }
-                    }).then(result => {
-                        if (result.isConfirmed) {
-                            Swal.fire({ title: 'Cloning...', didOpen: () => Swal.showLoading() });
-                            $.ajax({
-                                url: '/Admin/CloneExam',
-                                type: 'POST',
-                                contentType: 'application/json',
-                                data: JSON.stringify(result.value),
-                                success: function(r) {
-                                    if(r.success) {
-                                        Swal.fire({ icon: 'success', title: 'Exam Cloned', text: 'New Exam ID: ' + r.newExamId, timer: 1500, showConfirmButton: false });
-                                        setTimeout(() => location.reload(), 1500);
-                                    } else {
-                                        Swal.fire({ icon: 'error', title: 'Error', text: r.message });
-                                    }
-                                },
-                                error: function() {
-                                    Swal.fire({ icon: 'error', title: 'Error', text: 'Network request failed' });
+                        return {
+                            OldExamId: oldExamId,
+                            NewWaveId: null,
+                            NewStartTime: newStart,
+                            NewEndTime: newEnd,
+                            NewTitle: newTitle || null
+                        };
+                    }
+                }).then(result => {
+                    if (result.isConfirmed) {
+                        Swal.fire({ title: 'Cloning...', didOpen: () => Swal.showLoading() });
+                        $.ajax({
+                            url: '/Admin/CloneExam',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify(result.value),
+                            success: function(r) {
+                                if(r.success) {
+                                    Swal.fire({ icon: 'success', title: 'Exam Cloned', text: 'New Exam ID: ' + r.newExamId, timer: 1500, showConfirmButton: false });
+                                    setTimeout(() => location.reload(), 1500);
+                                } else {
+                                    Swal.fire({ icon: 'error', title: 'Error', text: r.message });
                                 }
-                            });
-                        }
-                    });
-                } catch(e) {
-                    Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to fetch batches data.' });
-                }
+                            },
+                            error: function() {
+                                Swal.fire({ icon: 'error', title: 'Error', text: 'Network request failed' });
+                            }
+                        });
+                    }
+                });
             });
             // --- EXCEL IMPORT LOGIC ---
             let currentExamIdForImport = 0;
