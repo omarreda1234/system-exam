@@ -810,6 +810,133 @@ namespace Exam.Controllers
             return Content($"Sentry Test Event Sent Successfully! EventId: {eventId}. Please check Sentry Dashboard (Issues & Performance / Traces).");
         }
 
+        private static async Task EnsurePasswordChangeRequestsTableAsync(SqlConnection conn)
+        {
+            await conn.ExecuteAsync(@"
+                IF OBJECT_ID('dbo.PasswordChangeRequests', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.PasswordChangeRequests (
+                        Id INT IDENTITY(1,1) PRIMARY KEY,
+                        UserId NVARCHAR(450) NOT NULL,
+                        UserCode NVARCHAR(100) NULL,
+                        FullName NVARCHAR(250) NULL,
+                        Email NVARCHAR(256) NULL,
+                        NewPasswordHash NVARCHAR(MAX) NOT NULL,
+                        NewPlainPassword NVARCHAR(256) NULL,
+                        Status NVARCHAR(30) NOT NULL DEFAULT 'Pending',
+                        RequestedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+                        ReviewedAt DATETIME2 NULL,
+                        ReviewedBy NVARCHAR(256) NULL,
+                        ReviewNote NVARCHAR(500) NULL
+                    );
+                END");
+        }
+
+        [Authorize]
+        [HttpGet("Home/GetMyPasswordChangeStatus")]
+        public async Task<IActionResult> GetMyPasswordChangeStatus()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            var connStr = _configuration.GetConnectionString("DefaultConnection") ?? "";
+            using var conn = new SqlConnection(connStr);
+            await EnsurePasswordChangeRequestsTableAsync(conn);
+
+            var latest = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT TOP 1 Id, Status, RequestedAt, ReviewedAt, ReviewNote
+                FROM dbo.PasswordChangeRequests WITH (NOLOCK)
+                WHERE UserId = @UserId
+                ORDER BY Id DESC", new { UserId = userId });
+
+            return Json(new
+            {
+                hasPending = latest != null && string.Equals((string)latest.Status, "Pending", StringComparison.OrdinalIgnoreCase),
+                status = latest != null ? (string)latest.Status : null,
+                requestedAt = latest?.RequestedAt != null ? ((DateTime)latest.RequestedAt).ToString("yyyy-MM-dd HH:mm") : null,
+                reviewNote = latest != null ? (string?)latest.ReviewNote : null
+            });
+        }
+
+        public class RequestPasswordChangeDto
+        {
+            public string NewPassword { get; set; } = "";
+            public string ConfirmPassword { get; set; } = "";
+        }
+
+        [Authorize]
+        [HttpPost("Home/RequestPasswordChange")]
+        public async Task<IActionResult> RequestPasswordChange(
+            [FromBody] RequestPasswordChangeDto req,
+            [FromServices] Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> userManager)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            if (req == null || string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
+                return Json(new { success = false, message = "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل." });
+
+            if (req.NewPassword != req.ConfirmPassword)
+                return Json(new { success = false, message = "كلمة المرور وتأكيدها غير متطابقين." });
+
+            var user = await userManager.FindByIdAsync(userId);
+            if (user == null)
+                return Json(new { success = false, message = "المستخدم غير موجود." });
+
+            var connStr = _configuration.GetConnectionString("DefaultConnection") ?? "";
+            using var conn = new SqlConnection(connStr);
+            await EnsurePasswordChangeRequestsTableAsync(conn);
+
+            int pendingCount = await conn.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM dbo.PasswordChangeRequests WHERE UserId = @UserId AND Status = 'Pending'",
+                new { UserId = userId });
+            if (pendingCount > 0)
+                return Json(new { success = false, message = "لديك طلب تغيير كلمة مرور قيد المراجعة بالفعل لدى الإدارة." });
+
+            string hashed = userManager.PasswordHasher.HashPassword(user, req.NewPassword);
+
+            await conn.ExecuteAsync(@"
+                INSERT INTO dbo.PasswordChangeRequests (UserId, UserCode, FullName, Email, NewPasswordHash, NewPlainPassword, Status, RequestedAt)
+                VALUES (@UserId, @UserCode, @FullName, @Email, @NewPasswordHash, @NewPlainPassword, 'Pending', GETDATE())",
+                new
+                {
+                    UserId = user.Id,
+                    UserCode = user.UserCode ?? "",
+                    FullName = user.FullName ?? user.UserName ?? "",
+                    Email = user.Email ?? "",
+                    NewPasswordHash = hashed,
+                    NewPlainPassword = req.NewPassword
+                });
+
+            // Notify Admins
+            try
+            {
+                await conn.ExecuteAsync(@"
+                    IF OBJECT_ID('dbo.Notifications', 'U') IS NOT NULL
+                    BEGIN
+                        INSERT INTO dbo.Notifications (UserId, Title, Message, Type, LinkUrl, IsRead, CreatedAt)
+                        SELECT DISTINCT ur.UserId,
+                               N'طلب تغيير كلمة مرور جديد',
+                               @Msg,
+                               'PasswordChange',
+                               '/Admin/AllUsers',
+                               0,
+                               GETDATE()
+                        FROM dbo.AspNetUserRoles ur
+                        INNER JOIN dbo.AspNetRoles r ON ur.RoleId = r.Id
+                        WHERE LOWER(r.Name) = 'admin';
+                    END",
+                    new { Msg = $"طلب {(user.FullName ?? user.UserName)} ({user.UserCode}) تغيير كلمة المرور الخاصة به وبانتظار موافقتك." });
+            }
+            catch { }
+
+            return Json(new
+            {
+                success = true,
+                message = "تم إرسال طلب تغيير كلمة المرور بنجاح، وسيتم تفعيله فور موافقة الإدارة (Admin)."
+            });
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error(string message = null, string trace = null)
         {

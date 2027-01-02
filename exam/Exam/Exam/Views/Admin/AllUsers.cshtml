@@ -538,8 +538,13 @@
             </div>
         </div>
 
-        <!-- Export Filtered Excel & Merge Duplicate Codes Buttons -->
+        <!-- Export Filtered Excel & Merge Duplicate Codes & Password Requests Buttons -->
         <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openPasswordChangeRequestsModal()" class="relative bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl transition-all text-xs font-bold uppercase shadow-md shadow-indigo-600/20 flex items-center gap-2">
+                <i class="fas fa-key text-sm"></i>
+                Password Requests (طلبات الباسورد)
+                <span id="pwdReqPendingBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
+            </button>
             <button type="button" onclick="openMergeDuplicateUsersModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2.5 rounded-xl transition-all text-xs font-bold uppercase shadow-md shadow-amber-500/20 flex items-center gap-2">
                 <i class="fas fa-compress-alt text-sm"></i>
                 Merge Duplicate Codes (دمج المكررين)
@@ -2343,6 +2348,93 @@
                 });
                 $wrap.append($card);
             });
+        }
+
+        async function loadPasswordChangeRequestsBadge() {
+            try {
+                const res = await fetch('/Admin/GetPasswordChangeRequests');
+                if (!res.ok) return;
+                const data = await res.json();
+                const badge = document.getElementById('pwdReqPendingBadge');
+                if (badge && data && data.pendingCount > 0) {
+                    badge.textContent = data.pendingCount;
+                    badge.classList.remove('hidden');
+                } else if (badge) {
+                    badge.classList.add('hidden');
+                }
+            } catch { }
+        }
+        $(document).ready(function () { loadPasswordChangeRequestsBadge(); });
+
+        async function openPasswordChangeRequestsModal() {
+            Swal.fire({
+                title: '<span class="text-base font-black">طلبات تغيير كلمة المرور (Password Change Requests)</span>',
+                html: `<div id="pwdReqModalList" class="space-y-3 max-h-[60vh] overflow-y-auto text-right" dir="rtl"><div class="py-8 text-center text-xs text-slate-400">جاري التحميل...</div></div>`,
+                width: 720,
+                showConfirmButton: false,
+                showCloseButton: true,
+                didOpen: () => refreshPasswordChangeRequestsModal()
+            });
+        }
+
+        async function refreshPasswordChangeRequestsModal() {
+            const $wrap = $('#pwdReqModalList');
+            if (!$wrap.length) return;
+            try {
+                const res = await fetch('/Admin/GetPasswordChangeRequests');
+                const data = await res.json();
+                const list = (data && data.requests) || [];
+                loadPasswordChangeRequestsBadge();
+                if (list.length === 0) {
+                    $wrap.html('<div class="py-8 text-center text-xs font-bold text-slate-400">لا توجد طلبات تغيير كلمة مرور حالياً.</div>');
+                    return;
+                }
+                $wrap.empty();
+                list.forEach(r => {
+                    const isPending = r.status === 'Pending';
+                    const badge = isPending
+                        ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">Pending</span>'
+                        : r.status === 'Approved'
+                            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">Approved</span>'
+                            : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">Rejected</span>';
+                    const $row = $(`
+                        <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <div class="space-y-1 text-right">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${badge}
+                                    <span class="font-black text-slate-800">${r.fullName}</span>
+                                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px] font-bold">#${r.userCode}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 font-mono" dir="ltr">${r.email} • ${r.branchName} • ${r.requestedAt}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${isPending ? `
+                                    <button type="button" onclick="reviewPwdReq(${r.id}, 'approve')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs"><i class="fas fa-check mr-1"></i> اعتماد</button>
+                                    <button type="button" onclick="reviewPwdReq(${r.id}, 'reject')" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs"><i class="fas fa-times mr-1"></i> رفض</button>
+                                ` : `<span class="text-[10px] font-bold text-slate-400">بواسطة ${r.reviewedBy || '-'}</span>`}
+                            </div>
+                        </div>
+                    `);
+                    $wrap.append($row);
+                });
+            } catch {
+                $wrap.html('<div class="py-6 text-center text-xs text-rose-500">تعذر تحميل الطلبات.</div>');
+            }
+        }
+
+        async function reviewPwdReq(id, action) {
+            const res = await fetch('/Admin/ReviewPasswordChangeRequest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id, action })
+            });
+            const data = await res.json();
+            if (data && data.success) {
+                if (typeof showToast === 'function') showToast(data.message, 'success');
+                refreshPasswordChangeRequestsModal();
+            } else {
+                alert((data && data.message) || 'Error');
+            }
         }
     </script>
 }

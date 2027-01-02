@@ -64,7 +64,7 @@ namespace Exam.Controllers
                     al.ActionByUserId,
                     al.ActionByUserName,
                     al.ActionByUserRole,
-                    al.ActionDate
+                    CAST(al.ActionDate AS DATETIME2) AS ActionDate
                 FROM dbo.NominationAuditLogs al WITH (NOLOCK)
                 WHERE (al.EntityType = 'Wave' AND (@MinWaveId = 0 OR al.EntityId >= @MinWaveId))
                    OR (al.EntityType = 'CompanySession' AND al.ActionDate >= @CutoffDate)
@@ -110,7 +110,12 @@ namespace Exam.Controllers
                         WHEN ISNULL(NULLIF(LTRIM(RTRIM(uw.ApprovalStatus)), ''), 'Approved') = 'Pending' THEN 'Pending Confirmation'
                         ELSE 'System / Admin'
                     END AS ActionByUserRole,
-                    COALESCE(uw.ActionedAt, uw.JoinDate, tw.StartDate, GETDATE()) AS ActionDate
+                    COALESCE(
+                        CASE WHEN uw.ActionedAt >= '1753-01-01' THEN CAST(uw.ActionedAt AS DATETIME2) END,
+                        CASE WHEN uw.JoinDate >= '1753-01-01' THEN CAST(uw.JoinDate AS DATETIME2) END,
+                        CASE WHEN tw.StartDate >= '1753-01-01' THEN CAST(tw.StartDate AS DATETIME2) END,
+                        CAST(GETDATE() AS DATETIME2)
+                    ) AS ActionDate
                 FROM dbo.UserWaves uw WITH (NOLOCK)
                 INNER JOIN dbo.TrainingWaves tw WITH (NOLOCK) ON uw.WaveId = tw.Id
                 INNER JOIN dbo.AspNetUsers u WITH (NOLOCK) ON uw.UserId = u.Id
@@ -161,7 +166,12 @@ namespace Exam.Controllers
                         WHEN ISNULL(NULLIF(LTRIM(RTRIM(cst.ApprovalStatus)), ''), 'Approved') = 'Pending' THEN 'Pending Confirmation'
                         ELSE 'System / Admin'
                     END AS ActionByUserRole,
-                    COALESCE(cst.ActionedAt, cst.AssignedAt, CAST(s.SessionDate AS DATETIME), GETDATE()) AS ActionDate
+                    COALESCE(
+                        CASE WHEN cst.ActionedAt >= '1753-01-01' THEN CAST(cst.ActionedAt AS DATETIME2) END,
+                        CASE WHEN cst.AssignedAt >= '1753-01-01' THEN CAST(cst.AssignedAt AS DATETIME2) END,
+                        CASE WHEN s.SessionDate >= '1753-01-01' THEN CAST(s.SessionDate AS DATETIME2) END,
+                        CAST(GETDATE() AS DATETIME2)
+                    ) AS ActionDate
                 FROM dbo.CompanySessionTrainees cst WITH (NOLOCK)
                 INNER JOIN dbo.CompanyTrainees ct WITH (NOLOCK) ON cst.CompanyTraineeId = ct.Id
                 INNER JOIN dbo.AttendanceSessions s WITH (NOLOCK) ON cst.SessionId = s.Id
@@ -394,19 +404,19 @@ namespace Exam.Controllers
                 }
             }
 
-            if (date.HasValue)
+            if (date.HasValue && date.Value.Year >= 1753)
             {
                 conditions.Add("CAST(ActionDate AS DATE) = @SpecificDate");
                 p.Add("SpecificDate", date.Value.Date);
             }
             else
             {
-                if (fromDate.HasValue)
+                if (fromDate.HasValue && fromDate.Value.Year >= 1753)
                 {
                     conditions.Add("CAST(ActionDate AS DATE) >= @FromDate");
                     p.Add("FromDate", fromDate.Value.Date);
                 }
-                if (toDate.HasValue)
+                if (toDate.HasValue && toDate.Value.Year >= 1753)
                 {
                     conditions.Add("CAST(ActionDate AS DATE) <= @ToDate");
                     p.Add("ToDate", toDate.Value.Date);
@@ -537,19 +547,19 @@ namespace Exam.Controllers
                 }
             }
 
-            if (date.HasValue)
+            if (date.HasValue && date.Value.Year >= 1753)
             {
                 conditions.Add("CAST(ActionDate AS DATE) = @SpecificDate");
                 p.Add("SpecificDate", date.Value.Date);
             }
             else
             {
-                if (fromDate.HasValue)
+                if (fromDate.HasValue && fromDate.Value.Year >= 1753)
                 {
                     conditions.Add("CAST(ActionDate AS DATE) >= @FromDate");
                     p.Add("FromDate", fromDate.Value.Date);
                 }
-                if (toDate.HasValue)
+                if (toDate.HasValue && toDate.Value.Year >= 1753)
                 {
                     conditions.Add("CAST(ActionDate AS DATE) <= @ToDate");
                     p.Add("ToDate", toDate.Value.Date);

@@ -86,7 +86,7 @@ namespace Exam.Controllers
             "GetDepartmentPersonnel", "ExportDepartmentPersonnelToExcel", "ImportUsersFromExcel", "DownloadPersonnelTemplate",
             "Quizzes", "CreateQuiz", "UpdateQuiz", "DeleteQuiz", "ToggleQuizStatus", "GetQuizQuestions", "SaveQuizQuestions", "GetQuizAttempts", "GetTopicsByCategory", "GetWaveGradingSummary", "SaveWaveScoreWeights", "RunWaveCertificationAutomation",
             "ExportNominationHistoryExcel",
-            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
+            "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetPasswordChangeRequests", "ReviewPasswordChangeRequest", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics", "GetPlatformUpdates"
         };
 
         public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
@@ -6120,7 +6120,7 @@ ORDER BY U.UserName ASC";
             ("WeeklyExams", "Weekly Exams Matrix", "Admin", "WeeklyExams", new[] { "GetWeeklyExamsForFilter", "GetGenerationRules", "GetExamsForFilter" }),
             ("WaveExams", "Wave Exams Matrix", "Admin", "WaveExams", new[] { "GetWaveExamsForFilter", "GetExamsForFilter" }),
             ("AllExams", "All Exams Matrix (Custom & Varieties)", "Admin", "Exams", new[] { "GetExamsForFilter", "ImportQuestionsFromExcel" }),
-            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
+            ("Assignments", "Wave Assignments", "Admin", "Assignments", new[] { "GetEligibleUsersForExam", "AssignExamToStudents", "ReassignExamToStudents", "RemoveStudentFromExam", "RemoveAllStudentsFromExam", "WipeStudentData", "GetAssignmentsPaged", "GetAppCategories", "SearchItems", "SearchActiveIngredients", "GetActiveIngredientList", "SaveActiveIngredientList", "UpdateActiveIngredientOption", "DeleteActiveIngredientOption", "SearchProductForms", "GetProductFormList", "SaveProductFormList", "UpdateProductFormOption", "DeleteProductFormOption", "SearchManufacturers", "GetManufacturerList", "SaveManufacturerList", "UpdateManufacturerOption", "DeleteManufacturerOption", "SearchDescriptionKeywords", "SearchItemColumnValues", "GetAssignmentDetails", "GetAssignmentQuestions", "CreateAssignment", "UpdateAssignment", "DeleteAssignment", "GetAssignmentAttempts", "SaveAssignmentAttemptFeedback", "DeleteAssignmentAttempt", "ExportAssignmentAttemptsToExcel", "GetWaveAssignmentTopicOptions", "CreateTimedAccessLink", "GetTimedAccessLinks", "RevokeTimedAccessLink", "DeleteTimedAccessLink", "GetTimedLinkTargets", "DownloadExamQuestionsTemplate", "DownloadCertificatesTemplate", "GetAssignmentRoles", "GetDuplicateCodeUsers", "MergeDuplicateCodeUsers", "GetPasswordChangeRequests", "ReviewPasswordChangeRequest", "GetWaveAssignmentsMatrix", "ExportWaveAssignmentsMatrixExcel", "GetBranchLeaderboardAndAlerts", "GetAssignmentWeaknessAnalytics" }),
             ("WeeklyAnalytics", "Weekly Analytics", "Admin", "WeeklyResults", new[] { "GetWeeklyResultsPaged", "ExportAllStudentsToExcel", "SendFailEmails" }),
             ("WaveAnalytics", "Wave Analytics", "Admin", "WaveyResults", new string[] { }),
             ("GeneralAnalytics", "General Analytics", "Admin", "Students", new[] { "ExportStudentsToExcel", "GetStudentExamReview" }),
@@ -6872,6 +6872,157 @@ ORDER BY U.UserName ASC";
                 success = true,
                 message = $"تم دمج الكود ({cleanCode}) في سجل واحد بنجاح والإبقاء على رول ({keepRole})."
             });
+        }
+
+        public class ReviewPasswordChangeDto
+        {
+            public int Id { get; set; }
+            public string Action { get; set; } = ""; // "approve" or "reject"
+            public string? Note { get; set; }
+        }
+
+        private static async Task EnsurePasswordChangeRequestsTableAdminAsync(SqlConnection conn)
+        {
+            await conn.ExecuteAsync(@"
+                IF OBJECT_ID('dbo.PasswordChangeRequests', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.PasswordChangeRequests (
+                        Id INT IDENTITY(1,1) PRIMARY KEY,
+                        UserId NVARCHAR(450) NOT NULL,
+                        UserCode NVARCHAR(100) NULL,
+                        FullName NVARCHAR(250) NULL,
+                        Email NVARCHAR(256) NULL,
+                        NewPasswordHash NVARCHAR(MAX) NOT NULL,
+                        NewPlainPassword NVARCHAR(256) NULL,
+                        Status NVARCHAR(30) NOT NULL DEFAULT 'Pending',
+                        RequestedAt DATETIME2 NOT NULL DEFAULT GETDATE(),
+                        ReviewedAt DATETIME2 NULL,
+                        ReviewedBy NVARCHAR(256) NULL,
+                        ReviewNote NVARCHAR(500) NULL
+                    );
+                END");
+        }
+
+        [HttpGet("Admin/GetPasswordChangeRequests")]
+        public async Task<IActionResult> GetPasswordChangeRequests()
+        {
+            using var conn = new SqlConnection(_connectionString);
+            await EnsurePasswordChangeRequestsTableAdminAsync(conn);
+
+            var rows = (await conn.QueryAsync<dynamic>(@"
+                SELECT TOP 100 r.Id, r.UserId, r.UserCode, r.FullName, r.Email, r.Status,
+                       r.RequestedAt, r.ReviewedAt, r.ReviewedBy, r.ReviewNote,
+                       ISNULL(b.BranchName, N'-') AS BranchName
+                FROM dbo.PasswordChangeRequests r WITH (NOLOCK)
+                LEFT JOIN dbo.AspNetUsers u WITH (NOLOCK) ON r.UserId = u.Id
+                LEFT JOIN dbo.Branches b WITH (NOLOCK) ON u.BranchId = b.Id
+                ORDER BY CASE WHEN r.Status = 'Pending' THEN 0 ELSE 1 END, r.Id DESC")).ToList();
+
+            var list = rows.Select(x => new
+            {
+                id = (int)x.Id,
+                userId = (string)x.UserId,
+                userCode = (string)(x.UserCode ?? ""),
+                fullName = (string)(x.FullName ?? ""),
+                email = (string)(x.Email ?? ""),
+                branchName = (string)(x.BranchName ?? "-"),
+                status = (string)(x.Status ?? "Pending"),
+                requestedAt = x.RequestedAt != null ? ((DateTime)x.RequestedAt).ToString("yyyy-MM-dd HH:mm") : "",
+                reviewedAt = x.ReviewedAt != null ? ((DateTime)x.ReviewedAt).ToString("yyyy-MM-dd HH:mm") : "",
+                reviewedBy = (string)(x.ReviewedBy ?? ""),
+                reviewNote = (string)(x.ReviewNote ?? "")
+            }).ToList();
+
+            int pendingCount = list.Count(x => string.Equals(x.status, "Pending", StringComparison.OrdinalIgnoreCase));
+            return Json(new { success = true, pendingCount, requests = list });
+        }
+
+        [HttpPost("Admin/ReviewPasswordChangeRequest")]
+        public async Task<IActionResult> ReviewPasswordChangeRequest([FromBody] ReviewPasswordChangeDto req)
+        {
+            if (req == null || req.Id <= 0 || string.IsNullOrWhiteSpace(req.Action))
+                return Json(new { success = false, message = "طلب غير صالح." });
+
+            using var conn = new SqlConnection(_connectionString);
+            await EnsurePasswordChangeRequestsTableAdminAsync(conn);
+
+            var item = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                "SELECT TOP 1 * FROM dbo.PasswordChangeRequests WHERE Id = @Id",
+                new { Id = req.Id });
+
+            if (item == null)
+                return Json(new { success = false, message = "الطلب غير موجود." });
+
+            if (!string.Equals((string)item.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                return Json(new { success = false, message = "تمت مراجعة هذا الطلب مسبقاً." });
+
+            string adminName = User?.Identity?.Name ?? "Admin";
+            bool isApprove = string.Equals(req.Action.Trim(), "approve", StringComparison.OrdinalIgnoreCase);
+
+            if (isApprove)
+            {
+                string userId = (string)item.UserId;
+                string newHash = (string)item.NewPasswordHash;
+                string? plain = item.NewPlainPassword as string;
+
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.AspNetUsers
+                    SET PasswordHash = @Hash,
+                        SecurityStamp = NEWID()
+                    WHERE Id = @UserId",
+                    new { Hash = newHash, UserId = userId });
+
+                if (!string.IsNullOrEmpty(plain))
+                {
+                    await conn.ExecuteAsync(@"
+                        IF OBJECT_ID('dbo.UserSavedPasswords', 'U') IS NOT NULL
+                        BEGIN
+                            IF EXISTS (SELECT 1 FROM dbo.UserSavedPasswords WHERE UserId = @UserId)
+                                UPDATE dbo.UserSavedPasswords SET PlainPassword = @Plain, UpdatedAt = GETDATE(), UpdatedBy = @By WHERE UserId = @UserId;
+                            ELSE
+                                INSERT INTO dbo.UserSavedPasswords (UserId, PlainPassword, UpdatedAt, UpdatedBy) VALUES (@UserId, @Plain, GETDATE(), @By);
+                        END", new { UserId = userId, Plain = plain, By = adminName });
+                }
+
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.PasswordChangeRequests
+                    SET Status = 'Approved', ReviewedAt = GETDATE(), ReviewedBy = @By, ReviewNote = @Note
+                    WHERE Id = @Id",
+                    new { Id = req.Id, By = adminName, Note = req.Note ?? "Approved" });
+
+                try
+                {
+                    await conn.ExecuteAsync(@"
+                        IF OBJECT_ID('dbo.Notifications', 'U') IS NOT NULL
+                            INSERT INTO dbo.Notifications (UserId, Title, Message, Type, LinkUrl, IsRead, CreatedAt)
+                            VALUES (@UserId, N'تم اعتماد تغيير كلمة المرور', N'تمت موافقة الإدارة على طلب تغيير كلمة المرور الخاصة بك.', 'PasswordChange', '/Home/Profile', 0, GETDATE());",
+                        new { UserId = userId });
+                }
+                catch { }
+
+                return Json(new { success = true, message = "تم اعتماد وتفعيل كلمة المرور الجديدة بنجاح." });
+            }
+            else
+            {
+                string userId = (string)item.UserId;
+                await conn.ExecuteAsync(@"
+                    UPDATE dbo.PasswordChangeRequests
+                    SET Status = 'Rejected', ReviewedAt = GETDATE(), ReviewedBy = @By, ReviewNote = @Note
+                    WHERE Id = @Id",
+                    new { Id = req.Id, By = adminName, Note = req.Note ?? "Rejected" });
+
+                try
+                {
+                    await conn.ExecuteAsync(@"
+                        IF OBJECT_ID('dbo.Notifications', 'U') IS NOT NULL
+                            INSERT INTO dbo.Notifications (UserId, Title, Message, Type, LinkUrl, IsRead, CreatedAt)
+                            VALUES (@UserId, N'تم رفض طلب تغيير كلمة المرور', N'تم رفض طلب تغيير كلمة المرور الخاصة بك من قبل الإدارة.', 'PasswordChange', '/Home/Profile', 0, GETDATE());",
+                        new { UserId = userId });
+                }
+                catch { }
+
+                return Json(new { success = true, message = "تم رفض طلب تغيير كلمة المرور." });
+            }
         }
 
         [HttpGet("Admin/DownloadExamQuestionsTemplate")]

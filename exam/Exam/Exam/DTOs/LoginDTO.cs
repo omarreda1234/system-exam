@@ -6,8 +6,7 @@ namespace Exam.DTOs
     [Keyless]
     public class LoginDTO
     {
-        [Required(ErrorMessage = "Email is required")]
-        [EmailAddress(ErrorMessage = "Invalid email address")]
+        [Required(ErrorMessage = "Email or User Code is required")]
         public string Email { get; set; }
 
         [Required(ErrorMessage = "Password is required")]

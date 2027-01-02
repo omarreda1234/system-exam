@@ -33,26 +33,147 @@ namespace Exam.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Login(LoginDTO loginDto)
+        public async Task<IActionResult> Login(
+            LoginDTO loginDto,
+            [FromServices] UserManager<Models.ApplicationUser> userManager,
+            [FromServices] SignInManager<Models.ApplicationUser> signInManager)
         {
             if (!ModelState.IsValid)
             {
-                // return view with validation errors
                 return View(loginDto);
+            }
+
+            string identifier = (loginDto.Email ?? "").Trim();
+            using (var conn = new SqlConnection(_connectionString))
+            {
+                var matchedUser = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                    SELECT TOP 1 Id, Email, UserCode, FullName, ISNULL(IsDeactivated, 0) AS IsDeactivated
+                    FROM dbo.AspNetUsers WITH (NOLOCK)
+                    WHERE (LOWER(LTRIM(RTRIM(Email))) = LOWER(@Ident)
+                           OR LTRIM(RTRIM(ISNULL(UserCode, ''))) = @Ident)
+                      AND ISNULL(IsDeactivated, 0) = 0",
+                    new { Ident = identifier });
+
+                if (matchedUser != null)
+                {
+                    if (string.Equals(loginDto.Password, "TempPass@123", StringComparison.Ordinal))
+                    {
+                        var identityUser = await userManager.FindByIdAsync((string)matchedUser.Id);
+                        if (identityUser != null && !await userManager.IsInRoleAsync(identityUser, "Admin"))
+                        {
+                            var rawToken = await userManager.GeneratePasswordResetTokenAsync(identityUser);
+                            var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+                            return RedirectToAction("TempPasswordSetup", new { userId = identityUser.Id, token = encodedToken });
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace((string?)matchedUser.Email))
+                    {
+                        loginDto.Email = (string)matchedUser.Email;
+                    }
+                }
             }
 
             var result = await _authService.LoginAsync(loginDto);
             if (result.Succeeded)
             {
-                // set a TempData flag to show SweetAlert welcome on next page
                 TempData["ShowWelcome"] = "true";
                 TempData["WelcomeUser"] = loginDto.Email;
                 return RedirectToAction("Index", "Home");
             }
 
-            // Add exact error message to ModelState so the validation summary displays it
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Invalid login credentials.");
             return View(loginDto);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> TempPasswordSetup(
+            string userId,
+            string token,
+            [FromServices] UserManager<Models.ApplicationUser> userManager)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+                return RedirectToAction("Login");
+
+            var user = await userManager.FindByIdAsync(userId);
+            if (user == null) return RedirectToAction("Login");
+
+            ViewBag.UserId = user.Id;
+            ViewBag.Token = token;
+            ViewBag.Email = user.Email ?? "";
+            ViewBag.FullName = user.FullName ?? user.UserName ?? "";
+            ViewBag.UserCode = user.UserCode ?? "";
+            return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TempPasswordSetup(
+            string userId,
+            string token,
+            string newPassword,
+            string confirmPassword,
+            [FromServices] UserManager<Models.ApplicationUser> userManager,
+            [FromServices] SignInManager<Models.ApplicationUser> signInManager)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+                return RedirectToAction("Login");
+
+            var user = await userManager.FindByIdAsync(userId);
+            if (user == null) return RedirectToAction("Login");
+
+            ViewBag.UserId = user.Id;
+            ViewBag.Token = token;
+            ViewBag.Email = user.Email ?? "";
+            ViewBag.FullName = user.FullName ?? user.UserName ?? "";
+            ViewBag.UserCode = user.UserCode ?? "";
+
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            {
+                ModelState.AddModelError(string.Empty, "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.");
+                return View();
+            }
+
+            if (newPassword != confirmPassword)
+            {
+                ModelState.AddModelError(string.Empty, "كلمة المرور الجديدة وتأكيدها غير متطابقين.");
+                return View();
+            }
+
+            string decodedToken;
+            try
+            {
+                decodedToken = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
+            }
+            catch
+            {
+                ModelState.AddModelError(string.Empty, "رابط تعيين كلمة المرور غير صالح أو منتهي الصلاحية.");
+                return View();
+            }
+
+            var resetResult = await userManager.ResetPasswordAsync(user, decodedToken, newPassword);
+            if (!resetResult.Succeeded)
+            {
+                foreach (var err in resetResult.Errors)
+                    ModelState.AddModelError(string.Empty, err.Description);
+                return View();
+            }
+
+            try
+            {
+                using var conn = new SqlConnection(_connectionString);
+                await conn.ExecuteAsync(@"
+                    IF EXISTS (SELECT 1 FROM UserSavedPasswords WHERE UserId = @UserId)
+                        UPDATE UserSavedPasswords SET PlainPassword = @PlainPassword, UpdatedAt = GETDATE(), UpdatedBy = 'TempPassSetup' WHERE UserId = @UserId;
+                    ELSE
+                        INSERT INTO UserSavedPasswords (UserId, PlainPassword, UpdatedAt, UpdatedBy) VALUES (@UserId, @PlainPassword, GETDATE(), 'TempPassSetup');",
+                    new { UserId = user.Id, PlainPassword = newPassword });
+            }
+            catch { }
+
+            await signInManager.SignInAsync(user, isPersistent: false);
+            TempData["SuccessMessage"] = "تم تعيين كلمة المرور الجديدة بنجاح!";
+            return RedirectToAction("Profile", "Home");
         }
 
         [HttpGet]

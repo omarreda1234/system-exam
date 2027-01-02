@@ -111,6 +111,17 @@
                         }
                     </div>
                 </div>
+
+                <!-- Change Password Request Button -->
+                <button type="button" onclick="openProfilePasswordModal()" class="bg-amber-50 hover:bg-amber-100 rounded-2xl px-4 py-2.5 border border-amber-200 text-left transition-all flex items-center gap-2.5 group">
+                    <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm group-hover:scale-105 transition-transform shadow-xs">
+                        <i class="fas fa-key"></i>
+                    </span>
+                    <div>
+                        <span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider block">Security</span>
+                        <span class="text-xs font-black text-amber-900">تغيير الباسورد</span>
+                    </div>
+                </button>
             </div>
 
         </div>
@@ -1416,5 +1427,70 @@
         const activeSubBtn = document.querySelector('.assign-subfilter-btn.bg-indigo-600');
         const status = activeSubBtn ? activeSubBtn.getAttribute('data-filter') : 'all';
         filterProfileAssignments(status, activeSubBtn);
+    }
+
+    async function openProfilePasswordModal() {
+        let statusHtml = '';
+        try {
+            const stRes = await fetch('/Home/GetMyPasswordChangeStatus');
+            if (stRes.ok) {
+                const st = await stRes.json();
+                if (st.hasPending) {
+                    statusHtml = `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold text-right" dir="rtl">
+                        <i class="fas fa-clock mr-1"></i> لديك طلب تغيير كلمة مرور قيد المراجعة لدى الإدارة منذ (${st.requestedAt || ''}).
+                    </div>`;
+                }
+            }
+        } catch { }
+
+        Swal.fire({
+            title: '<span class="text-base font-black">طلب تغيير كلمة المرور (Change Password)</span>',
+            html: `
+                <div class="text-right space-y-3" dir="rtl">
+                    ${statusHtml}
+                    <p class="text-[11px] font-semibold text-slate-500">سيتم إرسال طلبك للإدارة للموافقة (Confirmation) قبل تفعيل كلمة المرور الجديدة.</p>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور الجديدة (New Password):</label>
+                        <input type="password" id="profNewPass" minlength="6" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-600" dir="ltr" placeholder="••••••••" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">تأكيد كلمة المرور (Confirm Password):</label>
+                        <input type="password" id="profConfirmPass" minlength="6" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-600" dir="ltr" placeholder="••••••••" />
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'إرسال الطلب للإدارة',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#059669',
+            showLoaderOnConfirm: true,
+            preConfirm: async () => {
+                const newPassword = (document.getElementById('profNewPass').value || '').trim();
+                const confirmPassword = (document.getElementById('profConfirmPass').value || '').trim();
+                if (!newPassword || newPassword.length < 6) {
+                    Swal.showValidationMessage('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.');
+                    return false;
+                }
+                if (newPassword !== confirmPassword) {
+                    Swal.showValidationMessage('كلمة المرور وتأكيدها غير متطابقين.');
+                    return false;
+                }
+                const res = await fetch('/Home/RequestPasswordChange', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPassword, confirmPassword })
+                });
+                const data = await res.json();
+                if (!data || !data.success) {
+                    Swal.showValidationMessage((data && data.message) || 'تعذر إرسال الطلب.');
+                    return false;
+                }
+                return data;
+            }
+        }).then((r) => {
+            if (r.isConfirmed && r.value) {
+                Swal.fire('تم الإرسال', r.value.message, 'success');
+            }
+        });
     }
 </script>
